@@ -22,12 +22,12 @@
 /**
   Read the PCI header type field.
 
-  @param[in] PciIo     Pci Io Protocol.
-  @param[out] HeaderType The header type.
+  @param[in] PciIo        Pci Io Protocol.
+  @param[out] HeaderType  The header type.
 
-  @retval EFI_SUCCESS The header type was read successfully.
-  @retval EFI_INVALID_PARAMETER PciIo or HeaderType is NULL.
-  @retval Other       The header type could not be read.
+  @retval EFI_SUCCESS            The header type was read successfully.
+  @retval EFI_INVALID_PARAMETER  PciIo or HeaderType is NULL.
+  @retval Other                  The header type could not be read.
 
 **/
 EFI_STATUS
@@ -72,8 +72,8 @@ PcieLibGetHeaderType (
   @param[in] PciIo       Pci Io Protocol.
   @param[in] HeaderType  The header type to check for.
 
-  @retval TRUE         Header is of the given type.
-  @retval FALSE        Header is not of the given type, or could not be read.
+  @retval TRUE   Header is of the given type.
+  @retval FALSE  Header is not of the given type, or could not be read.
 
 **/
 BOOLEAN
@@ -105,13 +105,100 @@ PcieLibIsHeaderType (
 }
 
 /**
+  Read the PCI header BARs.
+
+  Pass in an array of 6 UINT64s to hold the BARs.
+  Indexes into the array correspond to the BAR at 0x10, 0x14, 0x18, 0x1C, 0x20, 0x24.
+  Each index will be populated with one of:
+  - PCIE_UNUSED_BAR
+  - The 32-bit BAR at that offset
+  - The 64-bit BAR at that offset, with the next index populated with PCIE_UNUSED_BAR
+    because that offset was used for the upper bits of the previous BAR.
+
+  Note: If bit 0 is set in the output, it indicates the BAR is in IO space.
+
+  @param[in] PciIo    Pci Io Protocol.
+  @param[in] MaxBars  On input, pointer to the number of BARs to read. On output,
+                      the number of BARs read.
+  @param[out] Bars    The Buffer to hold the BARs.
+
+  @retval EFI_SUCCESS            The bars were read successfully.
+  @retval EFI_INVALID_PARAMETER  PciIo or Bars is NULL.
+  @retval Other                  The bars could not be read.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibReadBars (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  IN UINT32               *MaxBars,
+  OUT UINT64              *Bars
+  )
+{
+  EFI_STATUS         Status;
+  UINT32             BarIndex;
+  PCIE_BAR_REGISTER  BarRegister;
+  BOOLEAN            Is64BitBar;
+  UINT32             LocalMaxBars;
+
+  if ((PciIo == NULL) || (MaxBars == NULL) || (Bars == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  LocalMaxBars = MIN (*MaxBars, PcieLibIsHeaderType (PciIo, 0) ? PCIE_MAX_TYPE0_BARS : PCIE_MAX_TYPE1_BARS);
+
+  // Read the Bars
+  Is64BitBar = FALSE;
+  for (BarIndex = 0; BarIndex < LocalMaxBars; BarIndex++) {
+    Status = PciIo->Pci.Read (
+                          PciIo,
+                          EfiPciIoWidthUint32,
+                          PCI_BASE_ADDRESSREG_OFFSET + sizeof (UINT32) * BarIndex,
+                          1,
+                          &BarRegister
+                          );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: PCI BAR at index %u read failed with error %r\n", __FUNCTION__, BarIndex, Status));
+      return Status;
+    }
+
+    if (Is64BitBar) {
+      ASSERT (BarIndex > 0);
+      Bars[BarIndex-1] += ((UINT64)BarRegister.Uint32) << 32;
+      Bars[BarIndex]    = PCIE_UNUSED_BAR;
+      Is64BitBar        = FALSE;
+    } else if (BarRegister.IoBits.MemorySpaceIndicator == PCIE_BAR_MEMORY_SPACE_INDICATOR_IO) {
+      // IO Bars are always 32 bit, and have MemorySpaceIndicator set
+      Bars[BarIndex] = (UINT64)BarRegister.Uint32;
+    } else if (BarRegister.MemBits.MemoryType == PCIE_BAR_MEMORY_TYPE_32BIT) {
+      Bars[BarIndex] = ((UINT64)BarRegister.MemBits.Addr31_4) << 4;
+    } else if (BarRegister.MemBits.MemoryType == PCIE_BAR_MEMORY_TYPE_64BIT) {
+      Bars[BarIndex] = ((UINT64)BarRegister.MemBits.Addr31_4) << 4;
+      Is64BitBar     = TRUE;
+    } else {
+      DEBUG ((DEBUG_ERROR, "%a: Unknown PCIE BAR memory type %x at index %u\n", __FUNCTION__, BarRegister.MemBits.MemoryType, BarIndex));
+      return EFI_DEVICE_ERROR;
+    }
+  }
+
+  ASSERT (!Is64BitBar);
+
+  for (BarIndex = 0; BarIndex < LocalMaxBars; BarIndex++) {
+    DEBUG ((DEBUG_VERBOSE, "%a: BAR %u: 0x%lx\n", __FUNCTION__, BarIndex, Bars[BarIndex]));
+  }
+
+  *MaxBars = LocalMaxBars;
+  return EFI_SUCCESS;
+}
+
+/**
   Read the PCI class code field into the supplied array.
 
-  @param[in] PciIo     Pci Io Protocol.
-  @param[out] Class    Pointer to the class code array to populate.
+  @param[in] PciIo   Pci Io Protocol.
+  @param[out] Class  Pointer to the class code array to populate.
 
-  @retval EFI_SUCCESS The header type was read successfully.
-  @retval Other       The header type could not be read.
+  @retval EFI_SUCCESS  The header type was read successfully.
+  @retval Other        The header type could not be read.
 
 **/
 EFI_STATUS
@@ -144,11 +231,11 @@ PcieLibGetClassCode (
 /**
   Check if the PCI class code matches the given class code.
 
-  @param[in] PciIo       Pci Io Protocol.
-  @param[in] Class       Pointer to the class code array to check against.
+  @param[in] PciIo  Pci Io Protocol.
+  @param[in] Class  Pointer to the class code array to check against.
 
-  @retval TRUE           Class code matches.
-  @retval FALSE          Class code does not match, could not be read, or an input is NULL.
+  @retval TRUE   Class code matches.
+  @retval FALSE  Class code does not match, could not be read, or an input is NULL.
 
 **/
 BOOLEAN
@@ -183,10 +270,10 @@ PcieLibIsClassCode (
  * Adapted from PciCommand.c
   Check if capability is supported.
 
-  @param[in] PciIo     Pci Io Protocol
+  @param[in] PciIo  Pci Io Protocol
 
-  @retval TRUE         Capability supported.
-  @retval FALSE        Capability not supported or could not be read.
+  @retval TRUE   Capability supported.
+  @retval FALSE  Capability not supported or could not be read.
 
 **/
 BOOLEAN
@@ -226,15 +313,15 @@ PcieLibCapabilitySupport (
   When searching for multiple capabilities of the same ID, pass in the NextCap
   offset from the previous call as the starting offset.
 
-  @param[in] PciIo         Pci Io Protocol.
-  @param[in] CapId         The capability ID to locate.
-  @param[inout] Offset     Starting offset on entry, found offset on success.
-  @param[out] NextCap      Offset to the next capability.
+  @param[in] PciIo      Pci Io Protocol.
+  @param[in] CapId      The capability ID to locate.
+  @param[inout] Offset  Starting offset on entry, found offset on success.
+  @param[out] NextCap   Offset to the next capability.
 
-  @retval EFI_SUCCESS      Successfully located capability register block.
-  @retval EFI_UNSUPPORTED  Pci device does not support capability.
-  @retval EFI_INVALID_PARAMETER PciIo is NULL or Offset is NULL
-  @retval EFI_NOT_FOUND    Pci device support but can not find capability register block.
+  @retval EFI_SUCCESS            Successfully located capability register block.
+  @retval EFI_UNSUPPORTED        Pci device does not support capability.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or Offset is NULL
+  @retval EFI_NOT_FOUND          Pci device support but can not find capability register block.
 
 **/
 EFI_STATUS
@@ -318,15 +405,15 @@ PcieLibLocatePciCapability (
   When searching for multiple capabilities of the same ID, pass in the NextCap
   offset from the previous call as the starting offset.
 
-  @param[in] CfgBase       Config space base address.
-  @param[in] CapId         The capability ID to locate.
-  @param[inout] Offset     Starting offset on entry, found offset on success.
-  @param[out] NextCap      Offset to the next capability.
+  @param[in] CfgBase    Config space base address.
+  @param[in] CapId      The capability ID to locate.
+  @param[inout] Offset  Starting offset on entry, found offset on success.
+  @param[out] NextCap   Offset to the next capability.
 
-  @retval EFI_SUCCESS      Successfully located capability register block.
-  @retval EFI_UNSUPPORTED  Pci device does not support capability.
-  @retval EFI_INVALID_PARAMETER CfgBase is 0 or Offset is NULL
-  @retval EFI_NOT_FOUND    Pci device support but can not find capability register block.
+  @retval EFI_SUCCESS            Successfully located capability register block.
+  @retval EFI_UNSUPPORTED        Pci device does not support capability.
+  @retval EFI_INVALID_PARAMETER  CfgBase is 0 or Offset is NULL
+  @retval EFI_NOT_FOUND          Pci device support but can not find capability register block.
 
 **/
 EFI_STATUS
@@ -391,13 +478,13 @@ PcieLibLocatePciCapabilityViaConfig (
 /**
   Get the Device Port Type of the Pcie device.
 
-  @param[in] PciIo         Pci Io Protocol.
-  @param[out] NextCap      The Device Port Type.
+  @param[in] PciIo     Pci Io Protocol.
+  @param[out] NextCap  The Device Port Type.
 
-  @retval EFI_SUCCESS      Successfully read Device Port Type.
-  @retval EFI_UNSUPPORTED  Pci device does not support capability.
-  @retval EFI_INVALID_PARAMETER PciIo is NULL or DevicePortType is NULL.
-  @retval Others           Other error.
+  @retval EFI_SUCCESS            Successfully read Device Port Type.
+  @retval EFI_UNSUPPORTED        Pci device does not support capability.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or DevicePortType is NULL.
+  @retval Others                 Other error.
 
 **/
 EFI_STATUS
@@ -457,15 +544,15 @@ PcieLibGetDevicePortType (
   When searching for multiple capabilities of the same ID, pass in the NextCap
   offset from the previous call as the starting offset.
 
-  @param[in] PciIo       Pci Io Protocol.
-  @param[in] CapId       The capability ID to locate.
-  @param[inout] Offset   Starting offset on entry, found offset on success.
-  @param[out] NextCap    Offset to the next capability.
+  @param[in] PciIo      Pci Io Protocol.
+  @param[in] CapId      The capability ID to locate.
+  @param[inout] Offset  Starting offset on entry, found offset on success.
+  @param[out] NextCap   Offset to the next capability.
 
-  @retval EFI_SUCCESS      Successfully located capability register block.
-  @retval EFI_UNSUPPORTED  Pcie device does not support capability.
-  @retval EFI_INVALID_PARAMETER PciIo is NULL or Offset is NULL.
-  @retval EFI_NOT_FOUND    Pcie device support but can not find register block.
+  @retval EFI_SUCCESS            Successfully located capability register block.
+  @retval EFI_UNSUPPORTED        Pcie device does not support capability.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or Offset is NULL.
+  @retval EFI_NOT_FOUND          Pcie device support but can not find register block.
 
 **/
 EFI_STATUS
