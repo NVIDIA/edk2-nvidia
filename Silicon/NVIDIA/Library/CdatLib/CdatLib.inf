@@ -1,0 +1,26 @@
+#
+#  SPDX-FileCopyrightText:  Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = CdatLib
+  FILE_GUID                      = 0a26a687-b56d-479b-967e-7f5af7edab72
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = CdatLib
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  DebugLib
+
+[Sources.common]
+  CdatLib.c
+
+[Protocols]
+

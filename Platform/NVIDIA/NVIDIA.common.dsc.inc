@@ -295,6 +295,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   PcieLib|Silicon/NVIDIA/Library/PcieLib/PcieLib.inf
   CxlLib|Silicon/NVIDIA/Library/CxlLib/CxlLib.inf
   SmmuLib|Silicon/NVIDIA/Library/SmmuLib/SmmuLib.inf
+  CdatLib|Silicon/NVIDIA/Library/CdatLib/CdatLib.inf
 
   OemMiscLib|Silicon/NVIDIA/Library/OemMiscLib/OemMiscLib.inf
   SmbiosMiscLib|Silicon/NVIDIA/Library/SmbiosMiscLib/SmbiosMiscLib.inf
