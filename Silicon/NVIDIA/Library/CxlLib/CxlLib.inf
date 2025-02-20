@@ -19,6 +19,7 @@
 [LibraryClasses]
   DebugLib
   PcieLib
+  TimerLib
 
 [Sources.common]
   CxlLib.c

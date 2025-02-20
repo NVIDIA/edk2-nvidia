@@ -60,11 +60,12 @@ CxlType3 (
     // Optional Offsets for Type 3 device
     [DVSEC_GPF_CXL_DEVICE] = CXL_DVSEC_ID_GPF_DVSEC_FOR_CXL_DEVICES
   };
-  UINT32                              DvsecOffsets[MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT] = { 0 };
+  UINT32                              DvsecOffsets[MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT]   = { 0 };
+  INT8                                DvsecRevisions[MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT] = { 0 };
   UINTN                               OffsetIndex;
   CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS  PortStatus;
   UINT8                               DevicePortType;
-  CXL_ENTITY_PROTOCOL                 *CxlEntityProtocol;
+  CXL_ENTITY_PROTOCOL                 *CxlEntityProtocol = NULL;
 
   // Make sure PCIE header says this is a device
   if (!PcieLibIsHeaderType (PciIo, HEADER_TYPE_DEVICE)) {
@@ -89,7 +90,7 @@ CxlType3 (
   }
 
   // Locate the CXL DVSEC capabilities
-  Status = CxlLibFindCxlDvsecIds (PciIo, MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT, DvsecIds, DvsecOffsets);
+  Status = CxlLibFindCxlDvsecIds (PciIo, MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT, DvsecIds, DvsecOffsets, DvsecRevisions);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_INFO, "%a: Failed to find any required CXL DVSEC IDs: %r\n", __FUNCTION__, Status));
     return EFI_UNSUPPORTED;
@@ -101,6 +102,18 @@ CxlType3 (
       DEBUG ((DEBUG_INFO, "%a: Didn't find a CXL DVSEC offset for mandatory CXL DVSEC ID 0x%x\n", __FUNCTION__, DvsecIds[OffsetIndex]));
       return EFI_UNSUPPORTED;
     }
+  }
+
+  // Make sure CXL DEVICE revision is 1 or higher
+  if (DvsecRevisions[DVSEC_CXL_DEVICE] < CXL_DVSEC_CXL_DEVICE_REVISION_1) {
+    DEBUG ((DEBUG_INFO, "%a: Only CXL DEVICE revision %d or higher is supported, but found revision %d\n", __FUNCTION__, CXL_DVSEC_CXL_DEVICE_REVISION_1, DvsecRevisions[DVSEC_CXL_DEVICE]));
+    return EFI_UNSUPPORTED;
+  }
+
+  // Make sure CXL FLEX BUS PORT revision is 1 or higher
+  if (DvsecRevisions[DVSEC_FLEX_BUS_PORT] < 1) {
+    DEBUG ((DEBUG_INFO, "%a: Only FLEX_BUS_PORT revision %d or higher is supported, but found revision %d\n", __FUNCTION__, 1, DvsecRevisions[DVSEC_FLEX_BUS_PORT]));
+    return EFI_UNSUPPORTED;
   }
 
   // Make sure we trained as CXL.mem and not CXL.cache
@@ -121,7 +134,8 @@ CxlType3 (
   CxlEntityProtocol = AllocateZeroPool (sizeof (CXL_ENTITY_PROTOCOL));
   if (CxlEntityProtocol == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to allocate CxlEntity protocol\n", __FUNCTION__));
-    return EFI_OUT_OF_RESOURCES;
+    Status = EFI_OUT_OF_RESOURCES;
+    goto CleanupAndReturn;
   }
 
   CxlEntityProtocol->Handle                       = Controller;
@@ -140,11 +154,15 @@ CxlType3 (
                   );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Got %r installing CxlEntity protocol\n", __FUNCTION__, Status));
-    FreePool (CxlEntityProtocol);
-    return Status;
+    goto CleanupAndReturn;
   }
 
-  return EFI_SUCCESS;
+CleanupAndReturn:
+  if (EFI_ERROR (Status) && (CxlEntityProtocol != NULL)) {
+    FreePool (CxlEntityProtocol);
+  }
+
+  return Status;
 }
 
 REGISTER_CXL_PARSER_FUNCTION (CxlType3, "skip-cxl-type3");
