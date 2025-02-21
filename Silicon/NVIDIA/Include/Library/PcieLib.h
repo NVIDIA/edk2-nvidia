@@ -17,6 +17,8 @@
 
 #define PCIE_UNUSED_BAR  MAX_UINT64
 
+#define PCI_EXPRESS_EXTENDED_CAPABILITY_DESIGNATED_VENDOR_SPECIFIC_VER1  0x1
+
 // PCI Express Base Specification Revision 6.0
 // 7.5.1.2.1 Base Address Registers (Offset 10h - 24h)
 #define PCIE_MAX_TYPE0_BARS  6
@@ -262,6 +264,7 @@ PcieLibGetLinkPortNumber (
   @param[in] PciIo      Pci Io Protocol.
   @param[in] CapId      The capability ID to locate.
   @param[inout] Offset  Starting offset on entry, found offset on success.
+  @param[out] Version   Version of the capability.
   @param[out] NextCap   Offset to the next capability.
 
   @retval EFI_SUCCESS            Successfully located capability register block.
@@ -276,6 +279,7 @@ PcieLibLocatePciExpressCapability (
   IN     EFI_PCI_IO_PROTOCOL  *PciIo,
   IN     UINT16               CapId,
   IN OUT UINT32               *Offset,
+  OUT UINT8                   *Version OPTIONAL,
   OUT UINT32                  *NextCap OPTIONAL
   );
 

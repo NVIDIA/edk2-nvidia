@@ -63,6 +63,7 @@ CxlLibLocateCxlDvsec (
 {
   EFI_STATUS                                                    Status;
   UINT32                                                        DvsecOffset;
+  UINT8                                                         Version;
   UINT32                                                        NextCapOffset;
   PCI_EXPRESS_EXTENDED_CAPABILITIES_DESIGNATED_VENDOR_SPECIFIC  DvsecHeader;
 
@@ -83,9 +84,20 @@ CxlLibLocateCxlDvsec (
                PciIo,
                PCI_EXPRESS_EXTENDED_CAPABILITY_DESIGNATED_VENDOR_SPECIFIC_ID,
                &DvsecOffset,
+               &Version,
                &NextCapOffset
                );
     if (EFI_ERROR (Status)) {
+      break;
+    }
+
+    if (Version == 0) {
+      DEBUG ((DEBUG_INFO, "DVSEC version 0 is not supported by PCIE spec, but ignoring that issue\r\n"));
+      Version = PCI_EXPRESS_EXTENDED_CAPABILITY_DESIGNATED_VENDOR_SPECIFIC_VER1;
+    }
+
+    if (Version < PCI_EXPRESS_EXTENDED_CAPABILITY_DESIGNATED_VENDOR_SPECIFIC_VER1) {
+      DEBUG ((DEBUG_INFO, "CXL DVSEC version %u not supported\r\n", Version));
       break;
     }
 

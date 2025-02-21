@@ -606,6 +606,7 @@ PcieLibGetLinkPortNumber (
   @param[in] PciIo      Pci Io Protocol.
   @param[in] CapId      The capability ID to locate.
   @param[inout] Offset  Starting offset on entry, found offset on success.
+  @param[out] Version   Version of the capability.
   @param[out] NextCap   Offset to the next capability.
 
   @retval EFI_SUCCESS            Successfully located capability register block.
@@ -620,6 +621,7 @@ PcieLibLocatePciExpressCapability (
   IN     EFI_PCI_IO_PROTOCOL  *PciIo,
   IN     UINT16               CapId,
   IN OUT UINT32               *Offset,
+  OUT UINT8                   *Version OPTIONAL,
   OUT UINT32                  *NextCap OPTIONAL
   )
 {
@@ -676,6 +678,10 @@ PcieLibLocatePciExpressCapability (
       *Offset = CapabilityOffset;
       if (NextCap != NULL) {
         *NextCap = CapabilityEntry.NextCapabilityOffset;
+      }
+
+      if (Version != NULL) {
+        *Version = CapabilityEntry.CapabilityVersion;
       }
 
       return EFI_SUCCESS;

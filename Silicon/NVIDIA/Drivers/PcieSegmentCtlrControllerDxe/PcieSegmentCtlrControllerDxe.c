@@ -577,6 +577,7 @@ PcieEnableErrorReporting (
                    PciIo,
                    PCI_EXPRESS_EXTENDED_CAPABILITY_ADVANCED_ERROR_REPORTING_ID,
                    &AerCapOffset,
+                   NULL,
                    NULL
                    );
 
@@ -695,6 +696,7 @@ PcieEnableErrorReporting (
                  PciIo,
                  PCI_EXPRESS_EXTENDED_CAPABILITY_DPC_ID,
                  &Offset,
+                 NULL,
                  NULL
                  );
 
@@ -776,6 +778,7 @@ PcieEnableErrorReporting (
                              PciIo,
                              PCI_EXPRESS_EXTENDED_CAPABILITY_DPC_ID,
                              &RpDpcCapOffset,
+                             NULL,
                              NULL
                              );
 
@@ -1003,6 +1006,7 @@ PcieEnableECRC (
                    PciIo,
                    PCI_EXPRESS_EXTENDED_CAPABILITY_ADVANCED_ERROR_REPORTING_ID,
                    &AerCapOffset,
+                   NULL,
                    NULL
                    );
 
