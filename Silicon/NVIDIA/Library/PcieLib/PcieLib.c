@@ -478,8 +478,8 @@ PcieLibLocatePciCapabilityViaConfig (
 /**
   Get the Device Port Type of the Pcie device.
 
-  @param[in] PciIo     Pci Io Protocol.
-  @param[out] NextCap  The Device Port Type.
+  @param[in] PciIo            Pci Io Protocol.
+  @param[out] DevicePortType  The Device Port Type.
 
   @retval EFI_SUCCESS            Successfully read Device Port Type.
   @retval EFI_UNSUPPORTED        Pci device does not support capability.
@@ -531,6 +531,65 @@ PcieLibGetDevicePortType (
   DEBUG ((DEBUG_VERBOSE, "%a: DevicePortType is 0x%x\n", __FUNCTION__, CapabilityBlock.Capability.Bits.DevicePortType));
 
   *DevicePortType = CapabilityBlock.Capability.Bits.DevicePortType;
+  return EFI_SUCCESS;
+}
+
+/**
+  Get the Link Port Number of the Pcie device.
+
+  @param[in] PciIo            Pci Io Protocol.
+  @param[out] LinkPortNumber  The Link Port Number.
+
+  @retval EFI_SUCCESS            Successfully read Link Port Number.
+  @retval EFI_UNSUPPORTED        Pci device does not support capability.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or LinkPortNumber is NULL.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibGetLinkPortNumber (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  OUT UINT8               *LinkPortNumber
+  )
+{
+  EFI_STATUS             Status;
+  UINT8                  CapabilityOffset;
+  PCI_CAPABILITY_PCIEXP  CapabilityBlock;
+
+  if (PciIo == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (LinkPortNumber == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  CapabilityOffset = 0;
+  Status           = PcieLibLocatePciCapability (
+                       PciIo,
+                       EFI_PCI_CAPABILITY_ID_PCIEXP,
+                       &CapabilityOffset,
+                       NULL
+                       );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = PciIo->Pci.Read (
+                        PciIo,
+                        EfiPciIoWidthUint32,
+                        CapabilityOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, LinkCapability),
+                        1,
+                        &CapabilityBlock.LinkCapability
+                        );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: LinkPortNumber is 0x%x\n", __FUNCTION__, CapabilityBlock.LinkCapability.Bits.PortNumber));
+
+  *LinkPortNumber = CapabilityBlock.LinkCapability.Bits.PortNumber;
   return EFI_SUCCESS;
 }
 

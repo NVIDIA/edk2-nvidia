@@ -214,8 +214,8 @@ PcieLibLocatePciCapabilityViaConfig (
 /**
   Get the Device Port Type of the Pcie device.
 
-  @param[in] PciIo     Pci Io Protocol.
-  @param[out] NextCap  The Device Port Type.
+  @param[in] PciIo            Pci Io Protocol.
+  @param[out] DevicePortType  The Device Port Type.
 
   @retval EFI_SUCCESS            Successfully read Device Port Type.
   @retval EFI_UNSUPPORTED        Pci device does not support capability.
@@ -228,6 +228,25 @@ EFIAPI
 PcieLibGetDevicePortType (
   IN EFI_PCI_IO_PROTOCOL  *PciIo,
   OUT UINT8               *DevicePortType
+  );
+
+/**
+  Get the Link Port Number of the Pcie device.
+
+  @param[in] PciIo            Pci Io Protocol.
+  @param[out] LinkPortNumber  The Link Port Number.
+
+  @retval EFI_SUCCESS            Successfully read Link Port Number.
+  @retval EFI_UNSUPPORTED        Pci device does not support capability.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or LinkPortNumber is NULL.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibGetLinkPortNumber (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  OUT UINT8               *LinkPortNumber
   );
 
 //
