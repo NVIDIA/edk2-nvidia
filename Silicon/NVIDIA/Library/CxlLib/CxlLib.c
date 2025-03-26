@@ -448,6 +448,90 @@ CxlLibGetPortStatus (
 }
 
 /**
+  Read the Device Control for the CXL Device capability at the given offset.
+
+  @param[in] PciIo                   Pci Io Protocol.
+  @param[in] DeviceDvsecOffset       Offset to the CXL Device capability.
+  @param[out] DeviceControl          The CXL Device Control.
+
+  @retval EFI_SUCCESS            Successfully read the CXL Device Control.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or DeviceDvsecOffset is 0.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibGetDeviceControl (
+  IN EFI_PCI_IO_PROTOCOL                 *PciIo,
+  IN UINT32                              DeviceDvsecOffset,
+  OUT CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL  *DeviceControl
+  )
+{
+  EFI_STATUS                     Status;
+  CXL_1_1_DVSEC_FLEX_BUS_DEVICE  DeviceDvsec;
+
+  if ((PciIo == NULL) || (DeviceDvsecOffset == 0)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  // Read the CXL Device Control
+  Status = PciIo->Pci.Read (
+                        PciIo,
+                        EfiPciIoWidthUint16,
+                        DeviceDvsecOffset + OFFSET_OF (CXL_1_1_DVSEC_FLEX_BUS_DEVICE, DeviceControl),
+                        1,
+                        &DeviceDvsec.DeviceControl
+                        );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  DeviceControl->Uint16 = DeviceDvsec.DeviceControl.Uint16;
+  return EFI_SUCCESS;
+}
+
+/**
+  Write the Device Control for the CXL Device capability at the given offset.
+
+  @param[in] PciIo                   Pci Io Protocol.
+  @param[in] DeviceDvsecOffset       Offset to the CXL Device capability.
+  @param[in] DeviceControl           The CXL Device Control.
+
+  @retval EFI_SUCCESS            Successfully wrote the CXL Device Control.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or DeviceDvsecOffset is 0.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibWriteDeviceControl (
+  IN EFI_PCI_IO_PROTOCOL                *PciIo,
+  IN UINT32                             DeviceDvsecOffset,
+  IN CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL  *DeviceControl
+  )
+{
+  EFI_STATUS  Status;
+
+  if ((PciIo == NULL) || (DeviceDvsecOffset == 0)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  // Write the CXL Device Control
+  Status = PciIo->Pci.Write (
+                        PciIo,
+                        EfiPciIoWidthUint16,
+                        DeviceDvsecOffset + OFFSET_OF (CXL_1_1_DVSEC_FLEX_BUS_DEVICE, DeviceControl),
+                        1,
+                        DeviceControl
+                        );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
   Read the Register locator capability at the given offset.
 
   @param[in] PciIo                       Pci Io Protocol.
@@ -701,6 +785,47 @@ CxlLibLocateCxlCachememCapability (
 
   if (CapabilityAddress != NULL) {
     *CapabilityAddress = LocalCapabilityAddress;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Search for a CXL Device capability header with the given CXL Capability ID.
+
+  @param[in] DeviceBase                Base address of the Device Registers.
+  @param[in] McapId                    The Mcap ID to locate.
+  @param[in] McapType                  The Mcap Type to locate.
+  @param[out] CapabilityHeaderAddress  Address of the capability's header.
+  @param[out] Version                  Version of the capability.
+
+  @retval EFI_SUCCESS            Successfully located CXL Device capability header.
+  @retval EFI_INVALID_PARAMETER  DeviceBase is 0.
+  @retval EFI_NOT_FOUND          Mcap ID not found.
+  @retval EFI_DEVICE_ERROR       Unable to locate Mcap header.
+  @retval EFI_UNSUPPORTED        Mcap Type or Device version not supported.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibLocateCxlDeviceCapabilityHeader (
+  IN UINT64   DeviceBase,
+  IN UINT16   McapId,
+  IN UINT8    McapType,
+  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8    *Version OPTIONAL
+  )
+{
+  EFI_STATUS  Status;
+
+  if (DeviceBase == 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = PcieLibLocateMcapHeader (DeviceBase, McapId, McapType, PCIE_CXL_VENDOR_ID, CapabilityHeaderAddress, Version);
+  if (EFI_ERROR (Status)) {
+    return Status;
   }
 
   return EFI_SUCCESS;

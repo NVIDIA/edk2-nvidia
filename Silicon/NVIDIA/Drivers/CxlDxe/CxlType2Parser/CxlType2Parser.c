@@ -66,6 +66,7 @@ CxlType2 (
   CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS  PortStatus;
   UINT8                               DevicePortType;
   CXL_ENTITY_PROTOCOL                 *CxlEntityProtocol;
+  CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL   DeviceControl;
 
   // Make sure PCIE header says this is a device
   if (!PcieLibIsHeaderType (PciIo, HEADER_TYPE_DEVICE)) {
@@ -129,6 +130,23 @@ CxlType2 (
   }
 
   DEBUG ((DEBUG_ERROR, "TODO: %a Parser still needs to be implemented\n", __FUNCTION__));
+
+  // Enable Cache & Memory
+  Status = CxlLibGetDeviceControl (PciIo, DvsecOffsets[DVSEC_CXL_DEVICE], &DeviceControl);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get device control: %r\n", __FUNCTION__, Status));
+    return EFI_UNSUPPORTED;
+  }
+
+  if ((DeviceControl.Bits.MemEnable == 0) || (DeviceControl.Bits.CacheEnable == 0)) {
+    DeviceControl.Bits.MemEnable   = 1;
+    DeviceControl.Bits.CacheEnable = 1;
+    Status                         = CxlLibWriteDeviceControl (PciIo, DvsecOffsets[DVSEC_CXL_DEVICE], &DeviceControl);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to write device control: %r\n", __FUNCTION__, Status));
+      return EFI_UNSUPPORTED;
+    }
+  }
 
   // Register the protocol for this entity
   CxlEntityProtocol = AllocateZeroPool (sizeof (CXL_ENTITY_PROTOCOL));

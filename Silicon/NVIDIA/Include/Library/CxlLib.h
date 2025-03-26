@@ -124,6 +124,14 @@ typedef enum {
 // 8.2.4.20.12 Committing Decoder Programming
 #define CXL_HDM_DECODER_COMMIT_TIMEOUT_MS  10
 
+// Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.9.5.1.1 Memory Device Status Register (Memory Device Status Registers Capability Offset + 00h)
+#define CXL_MEM_DEVICE_RESET_NEEDED_NONE  0x0
+#define CXL_MEM_DEVICE_RESET_NEEDED_COLD  0x1
+#define CXL_MEM_DEVICE_RESET_NEEDED_WARM  0x2
+#define CXL_MEM_DEVICE_RESET_NEEDED_HOT   0x3
+#define CXL_MEM_DEVICE_RESET_NEEDED_CXL   0x4
+
 extern CONST UINT8  mCxlType3ClassCode[3];
 
 /**
@@ -275,6 +283,46 @@ CxlLibGetPortStatus (
   );
 
 /**
+  Read the Device Control for the CXL Device capability at the given offset.
+
+  @param[in] PciIo                   Pci Io Protocol.
+  @param[in] DeviceDvsecOffset       Offset to the CXL Device capability.
+  @param[out] DeviceControl          The CXL Device Control.
+
+  @retval EFI_SUCCESS            Successfully read the CXL Device Control.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or DeviceDvsecOffset is 0.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibGetDeviceControl (
+  IN EFI_PCI_IO_PROTOCOL                 *PciIo,
+  IN UINT32                              DeviceDvsecOffset,
+  OUT CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL  *DeviceControl
+  );
+
+/**
+  Write the Device Control for the CXL Device capability at the given offset.
+
+  @param[in] PciIo                   Pci Io Protocol.
+  @param[in] DeviceDvsecOffset       Offset to the CXL Device capability.
+  @param[in] DeviceControl           The CXL Device Control.
+
+  @retval EFI_SUCCESS            Successfully wrote the CXL Device Control.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or DeviceDvsecOffset is 0.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibWriteDeviceControl (
+  IN EFI_PCI_IO_PROTOCOL                *PciIo,
+  IN UINT32                             DeviceDvsecOffset,
+  IN CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL  *DeviceControl
+  );
+
+/**
   Read the Register locator capability at the given offset.
 
   @param[in] PciIo                       Pci Io Protocol.
@@ -347,6 +395,33 @@ CxlLibLocateCxlCachememCapability (
   IN UINT64   ComponentBase,
   IN UINT16   CxlCapabilityId,
   OUT UINT64  *CapabilityAddress OPTIONAL,
+  OUT INT8    *Version OPTIONAL
+  );
+
+/**
+  Search for a CXL Device capability header with the given CXL Capability ID.
+
+  @param[in] DeviceBase                Base address of the Device Registers.
+  @param[in] McapId                    The Mcap ID to locate.
+  @param[in] McapType                  The Mcap Type to locate.
+  @param[out] CapabilityHeaderAddress  Address of the capability's header.
+  @param[out] Version                  Version of the capability.
+
+  @retval EFI_SUCCESS            Successfully located CXL Device capability header.
+  @retval EFI_INVALID_PARAMETER  DeviceBase is 0.
+  @retval EFI_NOT_FOUND          Mcap ID not found.
+  @retval EFI_DEVICE_ERROR       Unable to locate Mcap header.
+  @retval EFI_UNSUPPORTED        Mcap Type or Device version not supported.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibLocateCxlDeviceCapabilityHeader (
+  IN UINT64   DeviceBase,
+  IN UINT16   McapId,
+  IN UINT8    McapType,
+  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
   OUT INT8    *Version OPTIONAL
   );
 
