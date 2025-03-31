@@ -29,6 +29,7 @@
   ArmMmuLib
   FdtLib
   DeviceTreeFdtBootHelperLib
+  MpCoreInfoLib
 
 [Sources.common]
   PlatformResourceConfig.c

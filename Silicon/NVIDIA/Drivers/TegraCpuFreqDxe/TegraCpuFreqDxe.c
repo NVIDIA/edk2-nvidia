@@ -282,6 +282,7 @@ GetCpuCppcOffsets (
   EFI_GUID    *DeviceGuid;
   UINT32      Cluster;
   UINT32      Core;
+  UINT32      Thread;
 
   if (CppcOffsets == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: CppcOffsets is NULL.\n", __func__));
@@ -302,7 +303,7 @@ GetCpuCppcOffsets (
     return Status;
   }
 
-  Status = MpCoreInfoGetProcessorLocation (Mpidr, NULL, &Cluster, &Core, NULL);
+  Status = MpCoreInfoGetProcessorLocation (Mpidr, NULL, &Cluster, &Core, &Thread);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to get cluster and core for CPU frequency controller.\n", __func__));
     return EFI_NOT_FOUND;
@@ -322,19 +323,19 @@ GetCpuCppcOffsets (
     CppcOffsets->DesiredPerformance   = T264_SCRATCH_FREQ_CORE_REG (Cluster);
     CppcBitWidths->DesiredPerformance = 32;
   } else if (CompareGuid (DeviceGuid, &gNVIDIACpuFreqT410)) {
-    CppcOffsets->MaximumPerformance                 = T410_CPPC_MAX_PERF_REG (Cluster, Core);
+    CppcOffsets->MaximumPerformance                 = T410_CPPC_MAX_PERF_REG (Cluster, Thread);
     CppcBitWidths->MaximumPerformance               = T410_CPPC_MAX_PERF_BITS;
-    CppcOffsets->MinimumPerformance                 = T410_CPPC_MIN_PERF_REG (Cluster, Core);
+    CppcOffsets->MinimumPerformance                 = T410_CPPC_MIN_PERF_REG (Cluster, Thread);
     CppcBitWidths->MinimumPerformance               = T410_CPPC_MIN_PERF_BITS;
-    CppcOffsets->EnergyPerformancePreference        = T410_CPPC_EPP_REG (Cluster, Core);
+    CppcOffsets->EnergyPerformancePreference        = T410_CPPC_EPP_REG (Cluster, Thread);
     CppcBitWidths->EnergyPerformancePreference      = T410_CPPC_EPP_BITS;
-    CppcOffsets->AutonomousSelectionEnable          = T410_CPPC_AUTONOMOUS_SELECT_REG (Cluster, Core);
+    CppcOffsets->AutonomousSelectionEnable          = T410_CPPC_AUTONOMOUS_SELECT_REG (Cluster, Thread);
     CppcBitWidths->AutonomousSelectionEnable        = T410_CPPC_AUTONOMOUS_SELECT_BITS;
-    CppcOffsets->AutonomousActivityWindowRegister   = T410_CPPC_TIME_WINDOW_REG (Cluster, Core);
+    CppcOffsets->AutonomousActivityWindowRegister   = T410_CPPC_TIME_WINDOW_REG (Cluster, Thread);
     CppcBitWidths->AutonomousActivityWindowRegister = T410_CPPC_TIME_WINDOW_BITS;
-    CppcOffsets->PerformanceLimited                 = T410_CPPC_PERF_LIMITED_REG (Cluster, Core);
+    CppcOffsets->PerformanceLimited                 = T410_CPPC_PERF_LIMITED_REG (Cluster, Thread);
     CppcBitWidths->PerformanceLimited               = T410_CPPC_PERF_LIMITED_BITS;
-    CppcOffsets->DesiredPerformance                 = T410_CPPC_DESIRED_PERF_REG (Cluster, Core);
+    CppcOffsets->DesiredPerformance                 = T410_CPPC_DESIRED_PERF_REG (Cluster, Thread);
     CppcBitWidths->DesiredPerformance               = T410_CPPC_DESIRED_PERF_BITS;
   } else {
     DEBUG ((DEBUG_ERROR, "%a: Unsupported CPU frequency controller.\n", __func__));

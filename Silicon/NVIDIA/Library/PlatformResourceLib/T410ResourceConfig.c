@@ -21,11 +21,13 @@
 #include <Library/FdtLib.h>
 
 #include <T410/T410Definitions.h>
+#include <Library/MpCoreInfoLib.h>
 #include "CommonResourceConfig.h"
 
 #include "Library/DeviceTreeHelperLibFdtBoot.h"
 #include "PlatformResourceConfig.h"
 #include "T410ResourceConfigPrivate.h"
+#include "Uefi/UefiBaseType.h"
 #include <Library/HobLib.h>
 
 #define T410_MAX_CORE_DISABLE_WORDS       4
@@ -1219,7 +1221,28 @@ SocSupportsSoftwareCoreDisable (
   OUT UINT32  *TotalCoreCount
   )
 {
-  return EFI_UNSUPPORTED;
+  EFI_STATUS  Status;
+  UINT32      NumEnabledCores;
+  UINT32      MaxThread;
+
+  if (TotalCoreCount == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (Socket >= T410_MAX_SOCKETS) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = MpCoreInfoGetSocketInfo (Socket, &NumEnabledCores, NULL, NULL, &MaxThread, NULL);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Socket %u MpCoreInfoGetSocketInfo failed: %r\n", __FUNCTION__, Socket, Status));
+    return EFI_UNSUPPORTED;
+  }
+
+  // Maxthread count is 0-based, so add 1 to get the total number of threads per core
+  *TotalCoreCount = NumEnabledCores / (MaxThread + 1);
+
+  return EFI_SUCCESS;
 }
 
 /**
