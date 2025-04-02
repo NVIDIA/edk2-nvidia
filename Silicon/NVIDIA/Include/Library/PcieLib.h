@@ -14,7 +14,7 @@
 #include <Uefi.h>
 
 #include <Protocol/PciIo.h>
-
+#include <IndustryStandard/Pci.h>
 #define PCIE_UNUSED_BAR  MAX_UINT64
 
 #define PCI_EXPRESS_EXTENDED_CAPABILITY_DESIGNATED_VENDOR_SPECIFIC_VER1  0x1
@@ -44,6 +44,125 @@ typedef union {
   } IoBits;
   UINT32    Uint32;
 } PCIE_BAR_REGISTER;
+
+// 6.3-1.0-PUB — PCI Express® Base Specification Revision 6.3
+//   6.35.1.1 MCAP Array Register (Offset 00h)
+// AND
+// Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.9.2 CXL Device Capability Header Register (Offset: Varies)
+
+typedef union {
+  struct {
+    // Word 0
+    UINT32    McapId           : 16;
+    UINT32    McapArrayVersion : 8;
+    UINT32    McapType         : 4;
+    UINT32    Reserved         : 4;
+    // Word 1
+    UINT32    McapCount        : 16;
+  } Bits;
+  UINT32    Uint32[4];
+} PCIE_MCAP_ARRAY_REGISTER;
+
+#define PCIE_MCAP_ARRAY_REGISTER_ID         0x0000
+#define PCIE_MCAP_ARRAY_REGISTER_VERSION_1  0x01
+
+#define PCIE_MCAP_ARRAY_REGISTER_TYPE_INFERRED                   0x0
+#define PCIE_MCAP_ARRAY_REGISTER_TYPE_MEMORY_DEVICE_CAPABILITY   0x1
+#define PCIE_MCAP_ARRAY_REGISTER_TYPE_FM_MAILBOX_CCI_CAPABILITY  0x2
+
+//
+// 6.3-1.0-PUB — PCI Express® Base Specification Revision 6.3
+//   6.35.1.1 MCAP Array Register (Offset 00h)
+// AND
+// Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.9.2 CXL Device Capability Header Register (Offset: Varies)
+typedef union {
+  struct {
+    // Word 0
+    UINT32    McapId       : 16;                 // bit 0..15
+    UINT32    McapVersion  : 8;                  // bit 16..23
+    UINT32    Reserved     : 8;                  // bit 24..31
+    // Word 1
+    UINT32    McapOffset   : 32;                 // bit 32..63
+    // Word 2
+    UINT32    McapLength   : 32;                 // bit 64..95
+    // Word 3
+    UINT32    McapVendorId : 16;                 // bit 96..111
+    UINT32    Reserved2    : 16;                 // bit 112..127
+  } Bits;
+  UINT32    Uint32[4];
+} PCIE_MCAP_HEADER_REGISTER;
+
+#define PCIE_CXL_VENDOR_ID         0x1E98
+#define PCIE_CXL_LEGACY_VENDOR_ID  0x0000
+
+#define IS_CXL_VENDOR_ID(VendorId)  ((VendorId == PCIE_CXL_VENDOR_ID) || (VendorId == PCIE_CXL_LEGACY_VENDOR_ID))
+
+#define PCIE_MCAP_TYPED_ID_MIN  0x4000
+#define PCIE_MCAP_TYPED_ID_MAX  0x7FFF
+
+// With McapVendorId == 0x0001
+#define PCIE_MCAP_MMIO_MAILBOX_ID                    0x0001
+#define PCIE_MCAP_MANAGEMENT_MESSAGE_PASSTHROUGH_ID  0x0002
+
+// With McapVendorId == 0x0000 or 0x1E98
+//   With McapType == 0x0 (Inferred)
+#define PCIE_MCAP_DEVICE_STATUS_REGISTERS_ID       0x0001
+#define PCIE_MCAP_DEVICE_STATUS_REGISTERS_VERSION  0x02
+
+#define PCIE_MCAP_PRIMARY_MAILBOX_REGISTERS_ID       0x0002
+#define PCIE_MCAP_PRIMARY_MAILBOX_REGISTERS_VERSION  0x01
+
+#define PCIE_MCAP_SECONDARY_MAILBOX_REGISTERS_ID       0x0003
+#define PCIE_MCAP_SECONDARY_MAILBOX_REGISTERS_VERSION  0x01
+
+// With McapVendorId == 0x0000 or 0x1E98
+//   With McapType == 0x1 (Memory Device Capability)
+#define PCIE_MCAP_MEMORY_DEVICE_STATUS_REGISTERS_ID         0x4000
+#define PCIE_MCAP_MEMORY_DEVICE_STATUS_REGISTERS_VERSION_1  0x01
+
+// With McapVendorId == 0x0000 or 0x1E98
+//   With McapType == 0x2 (FM Mailbox CCI Capability)
+#define PCIE_MCAP_FM_MAILBOX_CCI_STATUS_REGISTER_ID         0x4000
+#define PCIE_MCAP_FM_MAILBOX_CCI_STATUS_REGISTER_VERSION_1  0x01
+
+//
+// 6.3-1.0-PUB — PCI Express® Base Specification Revision 6.3
+//   7.9.30.1 MRBL Extended Capability Header (Offset 00h)
+#define PCI_EXPRESS_EXTENDED_CAPABILITY_MRBL_ID       0x0036
+#define PCI_EXPRESS_EXTENDED_CAPABILITY_MRBL_VERSION  0x01
+
+#define PCIE_MBRL_REGISTER_BLOCK_INVALID_ID  0x00
+#define PCIE_MBRL_REGISTER_BLOCK_MCAP_ID     0x01
+#define PCIE_MBRL_REGISTER_BLOCK_MDVS_ID     0xFF
+
+typedef union {
+  struct {
+    UINT32    MrblStructureLength : 12;
+    UINT32    Reserved            : 20;
+  } Bits;
+  UINT32    Uint32;
+} PCI_EXPRESS_MRBL_CAPABILITIES_REGISTER;
+
+typedef union {
+  struct {
+    UINT64    RegisterBir             : 3;
+    UINT64    Reserved                : 5;
+    UINT64    RegisterBlockId         : 8;
+    UINT64    RegisterBlockOffsetLow  : 16;
+    UINT64    RegisterBlockOffsetHigh : 32;
+  } Bits;
+  UINT64    Uint64;
+} PCI_EXPRESS_MRBL_LOCATOR_REGISTER;
+
+#define PCI_EXPRESS_MRBL_LOCATOR_REGISTER_OFFSET_MASK  0xFFFFFFFFFFFF0000
+
+typedef struct {
+  PCI_EXPRESS_EXTENDED_CAPABILITIES_HEADER    Header;
+  PCI_EXPRESS_MRBL_CAPABILITIES_REGISTER      Capabilities;
+  PCI_EXPRESS_MRBL_LOCATOR_REGISTER           Locator[0];
+} PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL;
 
 //
 // Functions that deal with PCI
@@ -281,6 +400,57 @@ PcieLibLocatePciExpressCapability (
   IN OUT UINT32               *Offset,
   OUT UINT8                   *Version OPTIONAL,
   OUT UINT32                  *NextCap OPTIONAL
+  );
+
+/**
+  Search for an Mcap header. McapType and VendorId are
+  only relevant for some Mcap IDs.
+
+  @param[in] RegisterBlockAddress      Base address of the Register Block.
+  @param[in] McapId                    The Mcap ID to locate.
+  @param[in] McapType                  The Mcap Type to locate.
+  @param[in] VendorId                  The Vendor ID to locate.
+  @param[out] CapabilityHeaderAddress  Address of the capability's header.
+  @param[out] CapabilityVersion        Version of the capability.
+
+  @retval EFI_SUCCESS            Successfully located Mcap header.
+  @retval EFI_INVALID_PARAMETER  RegisterBlockAddress is 0 or McapType is invalid.
+  @retval EFI_NOT_FOUND          Mcap ID not found.
+  @retval EFI_DEVICE_ERROR       Unable to locate Mcap header.
+  @retval EFI_UNSUPPORTED        Mcap Type or Device version not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibLocateMcapHeader (
+  IN UINT64   RegisterBlockAddress,
+  IN UINT16   McapId,
+  IN UINT8    McapType,
+  IN UINT16   VendorId,
+  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8    *CapabilityVersion OPTIONAL
+  );
+
+/**
+  Search for a MMIO Register Block.
+
+  @param[in] PciIo                  Pci Io Protocol.
+  @param[in] RegisterBlockId        The Register Block ID to locate.
+  @param[out] RegisterBlockAddress  Address of the Register Block.
+
+  @retval EFI_SUCCESS            Successfully located Register Block.
+  @retval EFI_INVALID_PARAMETER  PciIo or RegisterBlockAddress is NULL or RegisterBlockId is invalid.
+  @retval EFI_NOT_FOUND          Register Block not found.
+  @retval EFI_DEVICE_ERROR       Register Block points to invalid BAR.
+  @retval EFI_UNSUPPORTED        Register Block version not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibLocateMmioRegisterBlock (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  IN UINT16               RegisterBlockId,
+  OUT UINT64              *RegisterBlockAddress
   );
 
 #endif // __PCIE_LIB_H__

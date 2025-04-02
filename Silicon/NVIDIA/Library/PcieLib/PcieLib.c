@@ -8,6 +8,7 @@
 
 **/
 
+#include "Uefi/UefiBaseType.h"
 #include <IndustryStandard/Pci.h>
 
 #include <Library/BaseMemoryLib.h>
@@ -691,4 +692,228 @@ PcieLibLocatePciExpressCapability (
   }
 
   return EFI_NOT_FOUND;
+}
+
+/**
+  Search for an Mcap header. McapType and VendorId are
+  only relevant for some Mcap IDs.
+
+  @param[in] RegisterBlockAddress      Base address of the Register Block.
+  @param[in] McapId                    The Mcap ID to locate.
+  @param[in] McapType                  The Mcap Type to locate.
+  @param[in] VendorId                  The Vendor ID to locate.
+  @param[out] CapabilityHeaderAddress  Address of the capability's header.
+  @param[out] CapabilityVersion        Version of the capability.
+
+  @retval EFI_SUCCESS            Successfully located Mcap header.
+  @retval EFI_INVALID_PARAMETER  RegisterBlockAddress is 0 or McapType is invalid.
+  @retval EFI_NOT_FOUND          Mcap ID not found.
+  @retval EFI_DEVICE_ERROR       Unable to locate Mcap header.
+  @retval EFI_UNSUPPORTED        Mcap Type or Device version not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibLocateMcapHeader (
+  IN UINT64   RegisterBlockAddress,
+  IN UINT16   McapId,
+  IN UINT8    McapType,
+  IN UINT16   VendorId,
+  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8    *CapabilityVersion OPTIONAL
+  )
+{
+  UINT64                     HeaderAddress = RegisterBlockAddress;
+  PCIE_MCAP_ARRAY_REGISTER   McapArrayRegister;
+  PCIE_MCAP_HEADER_REGISTER  McapHeaderRegister;
+  UINT32                     NumCapabilities;
+  UINT32                     CapabilityIndex;
+
+  if (RegisterBlockAddress == 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if ((McapId >= PCIE_MCAP_TYPED_ID_MIN) && (McapId <= PCIE_MCAP_TYPED_ID_MAX)) {
+    if ((McapType != PCIE_MCAP_ARRAY_REGISTER_TYPE_INFERRED) &&
+        !((VendorId == PCIE_CXL_VENDOR_ID) || (VendorId == PCIE_CXL_LEGACY_VENDOR_ID)))
+    {
+      DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap type invalid. PCIE Mcap type %d not supported for non-CXL vendor ID 0x%x\n", __FUNCTION__, McapType, VendorId));
+      return EFI_INVALID_PARAMETER;
+    }
+  }
+
+  MmioReadBuffer32 (HeaderAddress, sizeof (PCIE_MCAP_ARRAY_REGISTER), &McapArrayRegister.Uint32[0]);
+
+  if (McapArrayRegister.Bits.McapId != PCIE_MCAP_ARRAY_REGISTER_ID) {
+    DEBUG ((DEBUG_ERROR, "%a: Mcap Array Register not found\n", __FUNCTION__));
+    DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap Array Register address 0x%lx, Mcap Array Register Value 0x%08x %08x\n", __FUNCTION__, HeaderAddress, McapArrayRegister.Uint32[0], McapArrayRegister.Uint32[1]));
+    return EFI_DEVICE_ERROR;
+  }
+
+  if (McapArrayRegister.Bits.McapArrayVersion < PCIE_MCAP_ARRAY_REGISTER_VERSION_1) {
+    DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap version not supported. Found PCIE Mcap version %u\n", __FUNCTION__, McapArrayRegister.Bits.McapArrayVersion));
+    return EFI_UNSUPPORTED;
+  }
+
+  if ((McapId >= PCIE_MCAP_TYPED_ID_MIN) && (McapId <= PCIE_MCAP_TYPED_ID_MAX)) {
+    if (McapArrayRegister.Bits.McapType != McapType) {
+      DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap type not supported. Requested PCIE Mcap type %u, found PCIE Mcap type %u\n", __FUNCTION__, McapType, McapArrayRegister.Bits.McapType));
+      return EFI_NOT_FOUND;
+    }
+  }
+
+  // Don't need to search if asking for the header itself
+  if (McapId == PCIE_MCAP_ARRAY_REGISTER_ID) {
+    if (CapabilityHeaderAddress != NULL) {
+      *CapabilityHeaderAddress = HeaderAddress;
+    }
+
+    if (CapabilityVersion != NULL) {
+      *CapabilityVersion = McapArrayRegister.Bits.McapArrayVersion;
+    }
+
+    return EFI_SUCCESS;
+  }
+
+  NumCapabilities = McapArrayRegister.Bits.McapCount;
+
+  ASSERT (sizeof (PCIE_MCAP_ARRAY_REGISTER) == sizeof (PCIE_MCAP_HEADER_REGISTER));
+  for (CapabilityIndex = 1; CapabilityIndex <= NumCapabilities; CapabilityIndex++) {
+    HeaderAddress = RegisterBlockAddress + (CapabilityIndex * sizeof (PCIE_MCAP_HEADER_REGISTER));
+    MmioReadBuffer32 (HeaderAddress, sizeof (PCIE_MCAP_HEADER_REGISTER), &McapHeaderRegister.Uint32[0]);
+    if (McapHeaderRegister.Bits.McapId == McapId) {
+      if ((VendorId == McapHeaderRegister.Bits.McapVendorId) ||
+          (IS_CXL_VENDOR_ID (McapHeaderRegister.Bits.McapVendorId) &&
+           IS_CXL_VENDOR_ID (VendorId)))
+      {
+        break;
+      }
+    }
+  }
+
+  if (CapabilityIndex > NumCapabilities) {
+    return EFI_NOT_FOUND;
+  }
+
+  if (CapabilityHeaderAddress != NULL) {
+    *CapabilityHeaderAddress = HeaderAddress;
+  }
+
+  if (CapabilityVersion != NULL) {
+    *CapabilityVersion = McapHeaderRegister.Bits.McapVersion;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Search for a MMIO Register Block.
+
+  @param[in] PciIo                  Pci Io Protocol.
+  @param[in] RegisterBlockId        The Register Block ID to locate.
+  @param[out] RegisterBlockAddress  Address of the Register Block.
+
+  @retval EFI_SUCCESS            Successfully located Register Block.
+  @retval EFI_INVALID_PARAMETER  PciIo or RegisterBlockAddress is NULL or RegisterBlockId is invalid.
+  @retval EFI_NOT_FOUND          Register Block not found.
+  @retval EFI_DEVICE_ERROR       Register Block points to invalid BAR.
+  @retval EFI_UNSUPPORTED        Register Block version not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibLocateMmioRegisterBlock (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  IN UINT16               RegisterBlockId,
+  OUT UINT64              *RegisterBlockAddress
+  )
+{
+  EFI_STATUS                              Status;
+  UINT32                                  CapabilityOffset;
+  UINT8                                   Version;
+  PCI_EXPRESS_MRBL_CAPABILITIES_REGISTER  Capabilities;
+  UINT32                                  BlockCount;
+  UINT64                                  BlockAddress;
+  UINT32                                  BlockIndex;
+  PCI_EXPRESS_MRBL_LOCATOR_REGISTER       BlockLocator;
+  UINT64                                  Bars[MAX (PCIE_MAX_TYPE0_BARS, PCIE_MAX_TYPE1_BARS)];
+  UINT32                                  NumBars;
+
+  if (PciIo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: PciIo is NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (RegisterBlockAddress == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: RegisterBlockAddress is NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  CapabilityOffset = 0;
+
+  // Locate the MRBL capability
+  Status = PcieLibLocatePciExpressCapability (
+             PciIo,
+             PCI_EXPRESS_EXTENDED_CAPABILITY_MRBL_ID,
+             &CapabilityOffset,
+             &Version,
+             NULL // There should be only one MRBL per device
+             );
+
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to locate MRBL capability - %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  if (Version < PCI_EXPRESS_EXTENDED_CAPABILITY_MRBL_VERSION) {
+    DEBUG ((DEBUG_ERROR, "%a: PCIE MRBL version not supported. Found PCIE MRBL version %u\n", __FUNCTION__, Version));
+    return EFI_UNSUPPORTED;
+  }
+
+  // Get the number of blocks in the MRBL
+  Status = PciIo->Pci.Read (
+                        PciIo,
+                        EfiPciIoWidthUint32,
+                        CapabilityOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL, Capabilities),
+                        1,
+                        &Capabilities.Uint32
+                        );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to read MRBL capabilities - %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  BlockCount = (Capabilities.Bits.MrblStructureLength - OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL, Locator[0])) / sizeof (PCI_EXPRESS_MRBL_LOCATOR_REGISTER);
+  DEBUG ((DEBUG_INFO, "%a: Structure length is %u, BlockCount is %u\n", __FUNCTION__, Capabilities.Bits.MrblStructureLength, BlockCount));
+
+  // Find the register block id
+  for (BlockIndex = 0; BlockIndex < BlockCount; BlockIndex++) {
+    BlockAddress        = CapabilityOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL, Locator[BlockIndex]);
+    BlockLocator.Uint64 = MmioRead64 (BlockAddress);
+    DEBUG ((DEBUG_VERBOSE, "%a: Block %u, RegisterBlockId is 0x%x\n", __FUNCTION__, BlockIndex, BlockLocator.Bits.RegisterBlockId));
+    if (BlockLocator.Bits.RegisterBlockId == RegisterBlockId) {
+      break;
+    }
+  }
+
+  if (BlockIndex >= BlockCount) {
+    return EFI_NOT_FOUND;
+  }
+
+  // Read the PCI header BARs
+  NumBars = ARRAY_SIZE (Bars);
+  Status  = PcieLibReadBars (PciIo, &NumBars, Bars);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (Bars[BlockLocator.Bits.RegisterBir] == PCIE_UNUSED_BAR) {
+    DEBUG ((DEBUG_ERROR, "%a: Block index %u (ID %u) points to invalid bar index %u.\n", __FUNCTION__, BlockIndex, BlockLocator.Bits.RegisterBlockId, BlockLocator.Bits.RegisterBir));
+    return EFI_DEVICE_ERROR;
+  }
+
+  // Calculate the address of the register block
+  *RegisterBlockAddress = Bars[BlockLocator.Bits.RegisterBir] + (BlockLocator.Uint64 & PCI_EXPRESS_MRBL_LOCATOR_REGISTER_OFFSET_MASK);
+  DEBUG ((DEBUG_VERBOSE, "%a: Register block address for RegisterBlockId 0x%x is 0x%lx\n", __FUNCTION__, RegisterBlockId, *RegisterBlockAddress));
+  return EFI_SUCCESS;
 }
