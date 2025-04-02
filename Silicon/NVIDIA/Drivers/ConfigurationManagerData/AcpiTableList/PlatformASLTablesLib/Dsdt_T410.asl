@@ -96,10 +96,14 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
             And (CAP0, Not (OSC_CAP_OS_INITIATED_LPI), CAP0)
             Or (STS0, OSC_STS_CAPABILITY_MASKED, STS0)
           }
+          Or (CAP0, 0x10, CAP0) // Bit [4] - APEI Support
         } Else {
           And (STS0, Not (OSC_STS_MASK), STS0)
           Or (STS0, Or (OSC_STS_FAILURE, OSC_STS_UNRECOGNIZED_REV), STS0)
         }
+      } ElseIf (LEqual (Arg0, ToUUID("ED855E0C-6C90-47BF-A62A-26DE0FC5AD5C"))) {
+        // WHEA UUID for APEI
+        Or (CAP0, 0x10, CAP0) // Bit [4] - APEI Support
       } Else {
         And (STS0, Not (OSC_STS_MASK), STS0)
         Or (STS0, Or (OSC_STS_FAILURE, OSC_STS_UNRECOGNIZED_UUID), STS0)
@@ -228,6 +232,61 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
       })
 
       // _STA(): Report device status (0xF: Present, 0x0: Absent)
+      Method (_STA) {
+        Return (0xF)
+      }
+    }
+    //---------------------------------------------------------------------
+    // GED to receive RAS events
+    //---------------------------------------------------------------------
+    Device(GED0)
+    {
+      Name(_HID, "ACPI0013") /* Generic Event Device */
+      Name(_UID, 0)
+
+      Name (_CRS, ResourceTemplate () {
+        Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) {
+          T410_SW_IO4_INTR
+        }
+      })
+
+      OperationRegion (LIC4, SystemMemory, T410_SW_IO4_BASE, T410_SW_IO4_SIZE)
+      Field (LIC4, DWordAcc, NoLock, Preserve)
+      {
+        STAT, 32,
+        SET, 32,
+        CLR, 32,
+        RSVD, 32,
+        DALO, 32,
+        DAHI, 32,
+      }
+
+      Method (_INI)
+      {
+        Store (0x1, CLR)
+      }
+
+      Method (_EVT, 1) {
+        Switch(Arg0) {
+          Case(T410_SW_IO4_INTR) {
+            Store (0x1, CLR)
+            Notify (\_SB.RASD, 0x80)
+          }
+        }
+      }
+
+      Method (_STA) {
+        Return (0xF)
+      }
+    }
+    //---------------------------------------------------------------------
+    // Standard error device
+    //---------------------------------------------------------------------
+    Device (\_SB.RASD)
+    {
+      Name (_HID, "PNP0C33") /* ACPI Error Device */
+      Name (_UID, 0)
+
       Method (_STA) {
         Return (0xF)
       }
