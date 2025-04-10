@@ -594,6 +594,67 @@ PcieLibGetLinkPortNumber (
   return EFI_SUCCESS;
 }
 
+/**
+  Set the enable bits in the command register.
+
+  @param[in] PciIo        Pci Io Protocol.
+  @param[in] EnableMask   The mask of the enable bits to set.
+
+  @retval EFI_SUCCESS            The enable bits were set successfully.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or EnableMask is 0.
+  @retval Other                  The enable bits could not be set.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibSetCommandRegister (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  IN UINT16               EnableMask
+  )
+{
+  EFI_STATUS  Status;
+  UINT16      PciCommand;
+
+  if (PciIo == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (EnableMask == 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  // Check if this is a device
+  Status = PciIo->Pci.Read (
+                        PciIo,
+                        EfiPciIoWidthUint16,
+                        PCI_COMMAND_OFFSET,
+                        1,
+                        &PciCommand
+                        );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: PCI Command read failed with error %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: PCI Command was 0x%x, enabling 0x%x\n", __FUNCTION__, PciCommand, EnableMask));
+  PciCommand |= EnableMask;
+  Status      = PciIo->Pci.Write (
+                             PciIo,
+                             EfiPciIoWidthUint16,
+                             PCI_COMMAND_OFFSET,
+                             1,
+                             &PciCommand
+                             );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: PCI Command write failed with error %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: PCI Command is set to 0x%x\n", __FUNCTION__, PciCommand));
+
+  return EFI_SUCCESS;
+}
+
 //
 // Functions that deal with PCIE
 //

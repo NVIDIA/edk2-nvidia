@@ -370,6 +370,24 @@ PcieLibGetLinkPortNumber (
   OUT UINT8               *LinkPortNumber
   );
 
+/**
+  Set the enable bits in the command register.
+
+  @param[in] PciIo        Pci Io Protocol.
+  @param[in] EnableMask   The mask of the enable bits to set.
+
+  @retval EFI_SUCCESS            The enable bits were set successfully.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or EnableMask is 0.
+  @retval Other                  The enable bits could not be set.
+
+**/
+EFI_STATUS
+EFIAPI
+PcieLibSetCommandRegister (
+  IN EFI_PCI_IO_PROTOCOL  *PciIo,
+  IN UINT16               EnableMask
+  );
+
 //
 // Functions that deal with PCIE
 //

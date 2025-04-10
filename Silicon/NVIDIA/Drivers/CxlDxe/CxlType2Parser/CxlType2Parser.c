@@ -65,7 +65,7 @@ CxlType2 (
   UINTN                               OffsetIndex;
   CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS  PortStatus;
   UINT8                               DevicePortType;
-  CXL_ENTITY_PROTOCOL                 *CxlEntityProtocol;
+  CXL_ENTITY_PROTOCOL                 *CxlEntityProtocol = NULL;
   CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL   DeviceControl;
 
   // Make sure PCIE header says this is a device
@@ -148,7 +148,13 @@ CxlType2 (
     }
   }
 
-  // Register the protocol for this entity
+  Status = PcieLibSetCommandRegister (PciIo, EFI_PCI_COMMAND_MEMORY_SPACE | EFI_PCI_COMMAND_IO_SPACE | EFI_PCI_COMMAND_BUS_MASTER);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to set command register to enable memory and io space: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  // Create the protocol for this entity
   CxlEntityProtocol = AllocateZeroPool (sizeof (CXL_ENTITY_PROTOCOL));
   if (CxlEntityProtocol == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to allocate CxlEntity protocol\n", __FUNCTION__));
@@ -171,11 +177,15 @@ CxlType2 (
                   );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Got %r installing CxlEntity protocol\n", __FUNCTION__, Status));
-    FreePool (CxlEntityProtocol);
-    return Status;
+    goto CleanupAndReturn;
   }
 
-  return EFI_SUCCESS;
+CleanupAndReturn:
+  if (EFI_ERROR (Status) && (CxlEntityProtocol != NULL)) {
+    FreePool (CxlEntityProtocol);
+  }
+
+  return Status;
 }
 
 REGISTER_CXL_PARSER_FUNCTION (CxlType2, "skip-cxl-type2");

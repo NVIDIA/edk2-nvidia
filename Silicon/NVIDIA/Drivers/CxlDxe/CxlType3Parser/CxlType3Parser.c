@@ -147,7 +147,13 @@ CxlType3 (
     }
   }
 
-  // Register the protocol for this entity
+  Status = PcieLibSetCommandRegister (PciIo, EFI_PCI_COMMAND_MEMORY_SPACE | EFI_PCI_COMMAND_IO_SPACE | EFI_PCI_COMMAND_BUS_MASTER);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to set command register to enable memory and io space: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  // Create the protocol for this entity
   CxlEntityProtocol = AllocateZeroPool (sizeof (CXL_ENTITY_PROTOCOL));
   if (CxlEntityProtocol == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to allocate CxlEntity protocol\n", __FUNCTION__));
