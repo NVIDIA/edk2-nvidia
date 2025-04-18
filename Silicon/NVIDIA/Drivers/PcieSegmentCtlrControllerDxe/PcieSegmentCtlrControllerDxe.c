@@ -1885,9 +1885,10 @@ ParseRpNode (
     }
   }
 
-  RpInfo->PcieRootBridgeConfigurationIo.OSCCtrl = (PCIE_FW_OSC_CTRL_PCIE_NATIVE_HP |
-                                                   PCIE_FW_OSC_CTRL_PCIE_CAP_STRUCTURE |
-                                                   PCIE_FW_OSC_CTRL_LTR);
+  RpInfo->PcieRootBridgeConfigurationIo.IsCxlRootBridge = TRUE;
+  RpInfo->PcieRootBridgeConfigurationIo.OSCCtrl         = (PCIE_FW_OSC_CTRL_PCIE_NATIVE_HP |
+                                                           PCIE_FW_OSC_CTRL_PCIE_CAP_STRUCTURE |
+                                                           PCIE_FW_OSC_CTRL_LTR);
   // TODO: Give AER and DPC capabilities to OS based on early boot vars (when they are available)
 
   RootBridge->Segment               = Private->Segment;

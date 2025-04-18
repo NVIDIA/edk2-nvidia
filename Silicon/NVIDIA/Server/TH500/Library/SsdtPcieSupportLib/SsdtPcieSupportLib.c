@@ -306,6 +306,75 @@ UpdateLOC (
   return Status;
 }
 
+STATIC
+EFI_STATUS
+EFIAPI
+UpdateCidNode (
+  IN  OUT        AML_OBJECT_NODE_HANDLE  PciNode
+  )
+{
+  EFI_STATUS              Status;
+  AML_OBJECT_NODE_HANDLE  CidNode;
+  AML_OBJECT_NODE_HANDLE  PackageNode;
+  UINT32                  EisaId;
+
+  // Find the _CID node
+  Status = AmlFindNode (PciNode, "_CID", &CidNode);
+  if (!EFI_ERROR (Status)) {
+    // Detach the existing _CID node
+    Status = AmlDetachNode (CidNode);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    // Delete the detached node
+    AmlDeleteTree (CidNode);
+  }
+
+  // Create a new _CID node with a package
+  Status = AmlCodeGenNamePackage ("_CID", NULL, &PackageNode);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  // Get EISAID for "PNP0A03"
+  Status = AmlGetEisaIdFromString ("PNP0A03", &EisaId);
+  if (EFI_ERROR (Status)) {
+    AmlDeleteTree (PackageNode);
+    return Status;
+  }
+
+  // Add the first EISAID to the package
+  Status = AmlAddIntegerToNamedPackage (EisaId, PackageNode);
+  if (EFI_ERROR (Status)) {
+    AmlDeleteTree (PackageNode);
+    return Status;
+  }
+
+  // Get EISAID for "PNP0A08"
+  Status = AmlGetEisaIdFromString ("PNP0A08", &EisaId);
+  if (EFI_ERROR (Status)) {
+    AmlDeleteTree (PackageNode);
+    return Status;
+  }
+
+  // Add the second EISAID to the package
+  Status = AmlAddIntegerToNamedPackage (EisaId, PackageNode);
+  if (EFI_ERROR (Status)) {
+    AmlDeleteTree (PackageNode);
+    return Status;
+  }
+
+  // Attach the new _CID node to the PciNode
+  Status = AmlAttachNode (PciNode, PackageNode);
+  if (EFI_ERROR (Status)) {
+    AmlDeleteTree (PackageNode);
+    return Status;
+  }
+
+  return EFI_SUCCESS;
+}
+
 /** Generate Pci slots devices.
 
   PCI Firmware Specification - Revision 3.3,
@@ -331,36 +400,37 @@ GeneratePciSlots (
   IN  OUT       AML_OBJECT_NODE_HANDLE                PciNode
   )
 {
-  EFI_STATUS                              Status;
-  EFI_STATUS                              Status1;
-  EFI_ACPI_DESCRIPTION_HEADER             *SsdtPcieTemplate;
-  AML_ROOT_NODE_HANDLE                    TemplateRoot;
-  AML_OBJECT_NODE_HANDLE                  GpuNode;
-  AML_OBJECT_NODE_HANDLE                  DsdNode;
-  AML_OBJECT_NODE_HANDLE                  RpNode;
-  EFI_HANDLE                              *HandleBuffer = NULL;
-  UINTN                                   NumberOfHandles;
-  UINTN                                   HandleIndex;
-  EFI_PCI_IO_PROTOCOL                     *PciIo;
-  UINTN                                   SegmentNumber;
-  UINTN                                   BusNumber;
-  UINTN                                   DeviceNumber;
-  UINTN                                   FunctionNumber;
-  NVIDIA_GPU_DSD_AML_GENERATION_PROTOCOL  *GpuDsdGeneration;
-  PCI_DEVICE_PATH                         *PciDevicePathNode;
-  EFI_DEVICE_PATH_PROTOCOL                *DevicePath;
-  AML_OBJECT_NODE_HANDLE                  CurrentNode;
-  AML_OBJECT_NODE_HANDLE                  SwitchNode;
-  CHAR8                                   SwitchName[5];
-  UINT8                                   SwitchNumber;
-  BOOLEAN                                 GpuNodeIsDetached;
-  EFI_HANDLE                              *Handles = NULL;
-  UINTN                                   CurrentHandle;
-  UINT32                                  SocketID     = 0xFFFFFFFF;
-  UINT32                                  ControllerID = 0xFFFFFFFF;
-  UINT32                                  RpID         = 0xFFFFFFFF;
-  UINTN                                   ChipId;
-  CHAR8                                   PCIeAslName[AML_NAME_SEG_SIZE + 1];
+  EFI_STATUS                                        Status;
+  EFI_STATUS                                        Status1;
+  EFI_ACPI_DESCRIPTION_HEADER                       *SsdtPcieTemplate;
+  AML_ROOT_NODE_HANDLE                              TemplateRoot;
+  AML_OBJECT_NODE_HANDLE                            GpuNode;
+  AML_OBJECT_NODE_HANDLE                            DsdNode;
+  AML_OBJECT_NODE_HANDLE                            RpNode;
+  EFI_HANDLE                                        *HandleBuffer = NULL;
+  UINTN                                             NumberOfHandles;
+  UINTN                                             HandleIndex;
+  EFI_PCI_IO_PROTOCOL                               *PciIo;
+  UINTN                                             SegmentNumber;
+  UINTN                                             BusNumber;
+  UINTN                                             DeviceNumber;
+  UINTN                                             FunctionNumber;
+  NVIDIA_GPU_DSD_AML_GENERATION_PROTOCOL            *GpuDsdGeneration;
+  PCI_DEVICE_PATH                                   *PciDevicePathNode;
+  EFI_DEVICE_PATH_PROTOCOL                          *DevicePath;
+  AML_OBJECT_NODE_HANDLE                            CurrentNode;
+  AML_OBJECT_NODE_HANDLE                            SwitchNode;
+  CHAR8                                             SwitchName[5];
+  UINT8                                             SwitchNumber;
+  BOOLEAN                                           GpuNodeIsDetached;
+  EFI_HANDLE                                        *Handles = NULL;
+  UINTN                                             CurrentHandle;
+  UINT32                                            SocketID     = 0xFFFFFFFF;
+  UINT32                                            ControllerID = 0xFFFFFFFF;
+  UINT32                                            RpID         = 0xFFFFFFFF;
+  UINTN                                             ChipId;
+  CHAR8                                             PCIeAslName[AML_NAME_SEG_SIZE + 1];
+  NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo = NULL;
 
   ChipId = TegraGetChipID ();
 
@@ -419,7 +489,6 @@ GeneratePciSlots (
   }
 
   for (CurrentHandle = 0; CurrentHandle < NumberOfHandles; CurrentHandle++) {
-    NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo = NULL;
     Status = gBS->HandleProtocol (
                     Handles[CurrentHandle],
                     &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
@@ -481,6 +550,40 @@ GeneratePciSlots (
         __FUNCTION__,
         PciInfo->PciSegmentGroupNumber
         ));
+      goto error_handler;
+    }
+  }
+
+  if (RootBridgeCfgIo->IsCxlRootBridge) {
+    AML_OBJECT_NODE_HANDLE  HidNode;
+
+    DEBUG ((DEBUG_INFO, "%a: CXL Root Bridge detected\r\n", __FUNCTION__));
+
+    Status = AmlFindNode (PciNode, "_HID", &HidNode);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to find _HID node\r\n", __FUNCTION__));
+      goto error_handler;
+    }
+
+    // Detach the existing _HID node
+    Status = AmlDetachNode (HidNode);
+    if (EFI_ERROR (Status)) {
+      goto error_handler;
+    }
+
+    // Delete the detached node
+    AmlDeleteTree (HidNode);
+
+    Status = AmlCodeGenNameString ("_HID", "ACPI0016", PciNode, NULL);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to generate _HID node\r\n", __FUNCTION__));
+      goto error_handler;
+    }
+
+    // Update the _CID node with a package of nameintegers
+    Status = UpdateCidNode (PciNode);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to update _CID node\r\n", __FUNCTION__));
       goto error_handler;
     }
   }

@@ -91,6 +91,7 @@ struct _NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL {
   /// exposing an open slot.
   ///
   BOOLEAN                                                    IsExternalFacingPort;
+  BOOLEAN                                                    IsCxlRootBridge;
 
   ///
   /// HBM memory range for connected GPU over C2C
