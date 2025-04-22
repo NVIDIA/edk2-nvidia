@@ -14,7 +14,7 @@
 // SOCKETS
 #define T410_PRIMARY_SOCKET  0
 #define T410_MAX_SOCKETS     2
-#define T410_SOCKET_MASK     0x1
+#define T410_SOCKET_MASK     0x3
 #define T410_SOCKET_SHFT     38
 
 // PCIE

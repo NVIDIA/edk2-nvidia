@@ -30,6 +30,7 @@
 
 #define T410_MAX_CORE_DISABLE_WORDS       4
 #define T410_MAX_SCF_CACHE_DISABLE_WORDS  4
+#define T410_MMIO_ALLOCTION_ENTRIES       (6 + T410_MAX_SEGMENT_CTLR_PER_SOCKET)
 
 STATIC UINT64  T410SocketScratchBaseAddr[T410_MAX_SOCKETS] = {
   T410_SCRATCH_BASE_SOCKET_0,
@@ -698,7 +699,7 @@ T410GetMmioBaseAndSize (
 
   MmioInfo = AllocateZeroPool (
                sizeof (T410MmioInfo) +
-               (T410_MAX_SOCKETS * (6 + T410_MAX_SEGMENT_CTLR_PER_SOCKET) * sizeof (TEGRA_MMIO_INFO))
+               (T410_MAX_SOCKETS * T410_MMIO_ALLOCTION_ENTRIES * sizeof (TEGRA_MMIO_INFO))
                );
   CopyMem (MmioInfo, T410MmioInfo, sizeof (T410MmioInfo));
 
@@ -710,6 +711,7 @@ T410GetMmioBaseAndSize (
       continue;
     }
 
+    // Modify T410_MMIO_ALLOCTION_ENTRIES if adding more sections here
     CopyMem (MmioInfoEnd++, &T410GicRedistributorMmioInfo[Socket], sizeof (TEGRA_MMIO_INFO));
     CopyMem (MmioInfoEnd++, &T410GicItsMmioInfo[Socket], sizeof (TEGRA_MMIO_INFO));
     CopyMem (MmioInfoEnd++, &T410SocketScratchMmioInfo[Socket], sizeof (TEGRA_MMIO_INFO));
