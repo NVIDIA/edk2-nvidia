@@ -1303,6 +1303,7 @@ SetupIortNodeForPciRc (
   IORT_PROP_NODE                         *IortPropNode;
   CM_OBJ_DESCRIPTOR                      Desc;
   UINT32                                 IommuMapMask;
+  UINT32                                 PasIdWidth;
 
   IortNode = PropNode->IortNode;
   if (IortNode->Token != CM_NULL_TOKEN) {
@@ -1352,6 +1353,21 @@ SetupIortNodeForPciRc (
     }
   } else {
     IortNode->AtsAttribute = EFI_ACPI_IORT_ROOT_COMPLEX_ATS_UNSUPPORTED;
+  }
+
+  Status = DeviceTreeGetNodePropertyValue32 (PropNode->NodeOffset, "pasid-num-bits", &PasIdWidth);
+  if (!EFI_ERROR (Status)) {
+    if (PasIdWidth <= EFI_ACPI_IORT_ROOT_COMPLEX_PASID_MAX_CAPABILITY) {
+      IortNode->PasidCapabilities = (UINT16)PasIdWidth;
+      IortNode->Flags             = EFI_ACPI_IORT_ROOT_COMPLEX_PASID_SUPPORTED;
+      IortNode->AtsAttribute     |= EFI_ACPI_IORT_ROOT_COMPLEX_PASID_FWD_SUPPORTED;
+    } else {
+      IortNode->PasidCapabilities = 0;
+      IortNode->Flags             = EFI_ACPI_IORT_ROOT_COMPLEX_PASID_UNSUPPORTED;
+    }
+  } else {
+    IortNode->PasidCapabilities = 0;
+    IortNode->Flags             = EFI_ACPI_IORT_ROOT_COMPLEX_PASID_UNSUPPORTED;
   }
 
   Status = DeviceTreeGetNodePropertyValue32 (PropNode->NodeOffset, "linux,pci-domain", &IortNode->PciSegmentNumber);
