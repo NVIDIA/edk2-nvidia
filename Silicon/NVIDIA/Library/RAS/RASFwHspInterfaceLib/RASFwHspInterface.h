@@ -18,6 +18,7 @@
 #include <Library/IoLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/MpCoreInfoLib.h>
 
 /**
  * @brief Request/response API over 128-bit HSP mailbox.

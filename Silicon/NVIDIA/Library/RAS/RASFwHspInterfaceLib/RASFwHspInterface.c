@@ -8,7 +8,8 @@
 #include "RASFwHspInterface.h"
 #include <T410/T410Definitions.h>
 
-RAS_FW_INTERFACE  gRasFwInterface;
+STATIC RAS_FW_INTERFACE  gRasFwInterface;
+STATIC BOOLEAN           gRasFwInterfaceReady = FALSE;
 
 EFI_STATUS
 RasHspApiCall (
@@ -57,6 +58,7 @@ RasHspApiCall (
   @return EFI_SUCCESS               GCD/MMU Updated.
 
 **/
+STATIC
 EFI_STATUS
 AddMemoryRegion (
   IN  UINT64  BaseAddress,
@@ -222,15 +224,18 @@ HspGuidedCommunication (
   return EFI_SUCCESS;
 }
 
+STATIC
 EFI_STATUS
 RASFwInterfaceInit (
-  UINT32            SocketCount,
-  RAS_FW_INTERFACE  **RasFwInterfaceOut
+  VOID
   )
 {
   EFI_STATUS  Status;
+  UINT32      MaxSocketValue, SocketCount;
 
-  ASSERT (RasFwInterfaceOut != NULL);
+  MpCoreInfoGetPlatformInfo (NULL, &MaxSocketValue, NULL, NULL, NULL);
+  SocketCount = MaxSocketValue + 1;
+
   gRasFwInterface.RasFwBufferInfo = AllocateZeroPool (sizeof (RAS_FW_BUFFER) * SocketCount);
   ASSERT (gRasFwInterface.RasFwBufferInfo != NULL);
 
@@ -253,7 +258,24 @@ RASFwInterfaceInit (
   gRasFwInterface.EinjDoorbellAddress = T410_HSP_SHRD_MBOX_RAS_EINJ_SOCKET_0 + RAS_HSP_UEFI_MAILBOX_TAG_OFFSET;
   gRasFwInterface.EinjDoorbellValue   = BIT31;
   gRasFwInterface.EinjDoorbellMask    = BIT31;
-  *RasFwInterfaceOut                  = &gRasFwInterface;
+  gRasFwInterfaceReady                = TRUE;
 
   return EFI_SUCCESS;
+}
+
+RAS_FW_INTERFACE *
+GetRasFwInterface (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+
+  if (!gRasFwInterfaceReady) {
+    Status = RASFwInterfaceInit ();
+    if (EFI_ERROR (Status)) {
+      return NULL;
+    }
+  }
+
+  return &gRasFwInterface;
 }

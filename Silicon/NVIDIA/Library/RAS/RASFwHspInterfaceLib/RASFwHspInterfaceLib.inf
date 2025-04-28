@@ -26,3 +26,4 @@
   TimerLib
   IoLib
   UefiLib
+  MpCoreInfoLib

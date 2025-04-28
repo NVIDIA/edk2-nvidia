@@ -129,7 +129,7 @@ ApeiDxeInitialize (
   BOOLEAN           SkipErst;
   EFI_EVENT         MmCommunication2ReadyEvent;
   UINT32            MaxSocketValue, SocketCount;
-  RAS_FW_INTERFACE  *RasFwInterface;
+  RAS_FW_INTERFACE  *RasFwInterface = NULL;
 
   SkipSdei = FALSE;
   SkipHest = FALSE;
@@ -207,8 +207,8 @@ ApeiDxeInitialize (
 
   DEBUG ((DEBUG_VERBOSE, "%a: Successfully installed NVIDIARasNsCommPcieDpcDataProtocol (%r)\r\n", __FUNCTION__, Status));
 
-  Status = RASFwInterfaceInit (SocketCount, &RasFwInterface);
-  if (EFI_ERROR (Status)) {
+  RasFwInterface = GetRasFwInterface ();
+  if (RasFwInterface == NULL) {
     goto exit;
   }
 

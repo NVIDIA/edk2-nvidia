@@ -9,7 +9,8 @@
 #include <Server/LicSwIo.h>
 #include <TH500/TH500Definitions.h>
 
-RAS_FW_INTERFACE  gRasFwInterface;
+STATIC RAS_FW_INTERFACE  gRasFwInterface;
+STATIC BOOLEAN           gRasFwInterfaceReady = FALSE;
 
 static UINT16  RasFwVmId = 0;
 
@@ -340,15 +341,14 @@ FfaGuidedCommunication (
   return EFI_SUCCESS;
 }
 
+STATIC
 EFI_STATUS
 RASFwInterfaceInit (
-  UINT32            SocketCount,
-  RAS_FW_INTERFACE  **RasFwInterfaceOut
+  VOID
   )
 {
   EFI_STATUS  Status;
 
-  ASSERT (RasFwInterfaceOut != NULL);
   gRasFwInterface.RasFwBufferInfo = AllocateZeroPool (sizeof (RAS_FW_BUFFER));
   ASSERT (gRasFwInterface.RasFwBufferInfo != NULL);
 
@@ -368,7 +368,24 @@ RASFwInterfaceInit (
   gRasFwInterface.EinjDoorbellAddress = TH500_SW_IO0_BASE + INTR_CTLR_SW_IO_N_INTR_STATUS_SET_0_OFFSET;
   gRasFwInterface.EinjDoorbellValue   = BIT0;
   gRasFwInterface.EinjDoorbellMask    = BIT0;
-  *RasFwInterfaceOut                  = &gRasFwInterface;
+  gRasFwInterfaceReady                = TRUE;
 
   return EFI_SUCCESS;
+}
+
+RAS_FW_INTERFACE *
+GetRasFwInterface (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+
+  if (!gRasFwInterfaceReady) {
+    Status = RASFwInterfaceInit ();
+    if (EFI_ERROR (Status)) {
+      return NULL;
+    }
+  }
+
+  return &gRasFwInterface;
 }

@@ -32,10 +32,9 @@ typedef struct {
   GUIDED_COMM      GuidedComm;
 } RAS_FW_INTERFACE;
 
-EFI_STATUS
-RASFwInterfaceInit (
-  UINT32            SocketCount,
-  RAS_FW_INTERFACE  **RasFwInterfaceOut
+RAS_FW_INTERFACE *
+GetRasFwInterface (
+  VOID
   );
 
 #endif /* _RAS_FW_INTERFACE_LIB_H_ */

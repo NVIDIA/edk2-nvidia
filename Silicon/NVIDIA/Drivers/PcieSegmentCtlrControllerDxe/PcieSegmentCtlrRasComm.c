@@ -1,0 +1,45 @@
+/** @file
+
+  PCIe SegmentCtlr Controller Driver
+
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+
+**/
+
+#include "PcieSegmentCtlrRasComm.h"
+
+EFI_STATUS
+PcieUpdatePxirReadinessToRas (
+  IN UINT32  Socket,
+  IN UINT32  SegmentCtlrId,
+  IN UINT32  Segment
+  )
+{
+  EFI_STATUS                 Status           = EFI_SUCCESS;
+  RAS_FW_INTERFACE           *RasFwInterface  = NULL;
+  PCIE_HSP_COMM_DATA         *PcieHspCommData = NULL;
+  EFI_MM_COMMUNICATE_HEADER  CommunicationHeader;
+
+  RasFwInterface = GetRasFwInterface ();
+  if (RasFwInterface == NULL) {
+    return EFI_UNSUPPORTED;
+  }
+
+  CopyGuid (&(CommunicationHeader.HeaderGuid), &gEfiApeiPcieCommGuid);
+  CommunicationHeader.MessageLength = sizeof (PCIE_HSP_COMM_DATA);
+  PcieHspCommData                   = (PCIE_HSP_COMM_DATA *)(RasFwInterface->RasFwBufferInfo[Socket].CommBase + sizeof (CommunicationHeader.HeaderGuid) +
+                                                             sizeof (CommunicationHeader.MessageLength));
+
+  PcieHspCommData->command                    = PXIR_FW_READY;
+  PcieHspCommData->data.pxir_fw_ready.hb_num  = SegmentCtlrId;
+  PcieHspCommData->data.pxir_fw_ready.segment = Segment;
+
+  Status = RasFwInterface->GuidedComm (Socket, &CommunicationHeader, &(RasFwInterface->RasFwBufferInfo[Socket]));
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return Status;
+}

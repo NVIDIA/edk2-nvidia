@@ -22,6 +22,7 @@
   PciPlatformDxe.c
   PcieConfigDxe.c
   PcieSegmentCtlrMailbox.c
+  PcieSegmentCtlrRasComm.c
 
 [Packages]
   ArmPkg/ArmPkg.dec
@@ -50,6 +51,7 @@
   DxeServicesTableLib
   DevicePathLib
   PcieLib
+  RASFwInterfaceLib
 
 [Pcd]
   gNVIDIATokenSpaceGuid.PcdBPMPPCIeControllerEnable
@@ -80,6 +82,7 @@
   gEfiEventExitBootServicesGuid
   gNVIDIAT410MB1DataGuid
   gNVIDIAPublicVariableGuid
+  gEfiApeiPcieCommGuid
 
 [Depex]
   gNVIDIAAllRegulatorsPresentProtocolGuid

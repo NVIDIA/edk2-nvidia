@@ -46,6 +46,7 @@
 #include <T410/T410Definitions.h>
 #include "PcieSegmentCtlrControllerPrivate.h"
 #include "PcieSegmentCtlrMailbox.h"
+#include "PcieSegmentCtlrRasComm.h"
 #include <Protocol/PciPlatform.h>
 
 #define PCIE_CONTROLLER_MAX_REGISTERS  6
@@ -2385,6 +2386,13 @@ ParseSegmentCtlrNode (
     }
 
     DEBUG ((DEBUG_INFO, "PcieSegmentCtlrConfigReady\n"));
+  }
+
+  /* Update the SegmentCtlr readiness to the RAS-FW */
+  Status = PcieUpdatePxirReadinessToRas (Private->SocketId, Private->SegmentCtlrId, Private->Segment);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to update SegmentCtlr readiness to RAS-FW (%r)\r\n", __FUNCTION__, Status));
+    /* Since this is not a fatal error, continue with the rest of the initialization */
   }
 
   FdtForEachSubnode (RpNodeOffset, DeviceTreeNode->DeviceTreeBase, DeviceTreeNode->NodeOffset) {
