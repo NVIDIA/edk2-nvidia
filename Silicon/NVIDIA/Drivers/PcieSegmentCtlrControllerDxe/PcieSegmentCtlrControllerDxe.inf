@@ -21,6 +21,7 @@
   PcieSegmentCtlrControllerPrivate.h
   PciPlatformDxe.c
   PcieConfigDxe.c
+  PcieSegmentCtlrMailbox.c
 
 [Packages]
   ArmPkg/ArmPkg.dec

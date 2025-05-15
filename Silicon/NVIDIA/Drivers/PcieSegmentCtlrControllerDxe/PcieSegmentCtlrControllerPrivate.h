@@ -95,6 +95,8 @@ typedef struct {
   UINT32             Segment;
   UINT64             CxlBrgBase;
   UINT64             CxlBrgSize;
+  UINT64             PxirBase;
+  UINT64             PxirSize;
   PCIE_RP_PRIVATE    RpInfo[T410_MAX_RP_PER_SEGMENT_CTLR];
 } PCIE_CONTROLLER_PRIVATE;
 
@@ -139,6 +141,8 @@ typedef struct {
 #define NV_CXL_BRG_BAR_CNTL_STRIDE               0x24
 
 /* PCIExpress Capability */
+#define PCIE_PREFETCH_MEM_BASE  0x24
+
 #define PCIE_DEV_CAP_ERR_COR_SUB_CLASS  BIT(16)
 
 /* AER Registers */

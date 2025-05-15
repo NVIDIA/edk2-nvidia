@@ -45,6 +45,7 @@
 
 #include <T410/T410Definitions.h>
 #include "PcieSegmentCtlrControllerPrivate.h"
+#include "PcieSegmentCtlrMailbox.h"
 #include <Protocol/PciPlatform.h>
 
 #define PCIE_CONTROLLER_MAX_REGISTERS  6
@@ -328,6 +329,8 @@ InitializeController (
   MmioWrite8 (ConfigBase + PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET, RpInfo->PcieRootBridgeConfigurationIo.MinBusNumber + 1);
   MmioWrite8 (ConfigBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, RpInfo->PcieRootBridgeConfigurationIo.MaxBusNumber);
 
+  MmioWrite32 (ConfigBase + PCIE_PREFETCH_MEM_BASE, 0x10001);
+
   /* Stup command register */
   MmioAndThenOr32 (
     ConfigBase + PCI_COMMAND_OFFSET,
@@ -350,7 +353,13 @@ InitializeController (
     return EFI_NOT_FOUND;
   }
 
-  // TODO: de-assert PERST and inform PXIR-FW
+  if (TegraGetPlatform () != TEGRA_PLATFORM_VDK) {
+    Status = PcieSegmentCtlrMailboxPerstDeassert (Private->PxirBase, RpId);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "Failed to de-assert PERST\n"));
+      return Status;
+    }
+  }
 
   /* Wait for link up */
   PciExpCap = (PCI_CAPABILITY_PCIEXP *)(ConfigBase + RpInfo->PCIeCapOff);
@@ -2323,6 +2332,18 @@ ParseSegmentCtlrNode (
   DEBUG ((DEBUG_INFO, "cxl_brg base = 0x%llx\n", Private->CxlBrgBase));
   DEBUG ((DEBUG_INFO, "cxl_brg size = 0x%llx\n", Private->CxlBrgSize));
 
+  Status = DeviceTreeFindRegisterByName ("pxir", RegisterData, RegisterCount, &RegisterIndex);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Unable to locate pxir address range\n", __FUNCTION__));
+    Status = EFI_UNSUPPORTED;
+    goto CleanupAndReturn;
+  }
+
+  Private->PxirBase = RegisterData[RegisterIndex].BaseAddress;
+  Private->PxirSize = RegisterData[RegisterIndex].Size;
+  DEBUG ((DEBUG_INFO, "pxir base = 0x%llx\n", Private->PxirBase));
+  DEBUG ((DEBUG_INFO, "pxir size = 0x%llx\n", Private->PxirSize));
+
   Status = DeviceTreeGetNodePropertyValue32 (DeviceTreeNode->NodeOffset, "linux,pci-domain", &Private->Segment);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "Entry \"linux,pci-domain\" not found\n"));
@@ -2356,12 +2377,26 @@ ParseSegmentCtlrNode (
     goto CleanupAndReturn;
   }
 
+  if (TegraGetPlatform () != TEGRA_PLATFORM_VDK) {
+    if (!IsPcieSegmentCtlrConfigReady (Private->PxirBase)) {
+      DEBUG ((DEBUG_ERROR, "PcieSegmentCtlrConfigNotReady\n"));
+      Status = EFI_NOT_READY;
+      goto CleanupAndReturn;
+    }
+
+    DEBUG ((DEBUG_INFO, "PcieSegmentCtlrConfigReady\n"));
+  }
+
   FdtForEachSubnode (RpNodeOffset, DeviceTreeNode->DeviceTreeBase, DeviceTreeNode->NodeOffset) {
     Status = ParseRpNode (ControllerHandle, RpNodeOffset, DeviceTreeNode->DeviceTreeBase, Private);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to parse RP node (%u)\r\n", __FUNCTION__, Status));
       goto CleanupAndReturn;
     }
+  }
+
+  if (TegraGetPlatform () != TEGRA_PLATFORM_VDK) {
+    PcieSegmentCtlrMailboxCloseConnection (Private->PxirBase);
   }
 
 CleanupAndReturn:
