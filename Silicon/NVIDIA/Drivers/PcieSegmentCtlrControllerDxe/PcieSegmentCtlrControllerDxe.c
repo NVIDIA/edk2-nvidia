@@ -59,6 +59,19 @@ NVIDIA_COMPATIBILITY_MAPPING  gDeviceCompatibilityMap[] = {
   { NULL,               NULL                                      }
 };
 
+STATIC ACPI_HID_DEVICE_PATH  mPciHostBridgeDevicePathNode = {
+  {
+    ACPI_DEVICE_PATH,
+    ACPI_DP,
+    {
+      (UINT8)(sizeof (ACPI_HID_DEVICE_PATH)),
+      (UINT8)((sizeof (ACPI_HID_DEVICE_PATH)) >> 8)
+    }
+  },
+  EISA_PNP_ID (0x0A08), // PCIE
+  0
+};
+
 STATIC ACPI_HID_DEVICE_PATH  mPciRootBridgeDevicePathNode = {
   {
     ACPI_DEVICE_PATH,
@@ -1755,6 +1768,7 @@ ParseRpNode (
   NVIDIA_CONFIGURATION_MANAGER_TOKEN_PROTOCOL  *CMTokenProtocol  = NULL;
   NVIDIA_DEVICE_TREE_INTERRUPT_MAP_DATA        *InterruptMap     = NULL;
   EFI_DEVICE_PATH_PROTOCOL                     *ParentDevicePath = NULL;
+  EFI_DEVICE_PATH_PROTOCOL                     *DevicePath       = NULL;
   PCIE_RP_PRIVATE                              *RpInfo           = NULL;
   PCI_ROOT_BRIDGE                              *RootBridge       = NULL;
   EFI_HANDLE                                   RpHandle          = NULL;
@@ -2074,9 +2088,19 @@ ParseRpNode (
     goto CleanupAndReturn;
   }
 
+  mPciHostBridgeDevicePathNode.UID = ((Private->SocketId << 8) | (Private->SegmentCtlrId << 4) | (RpInfo->RpId));
+  DevicePath                       = AppendDevicePathNode (
+                                       ParentDevicePath,
+                                       (EFI_DEVICE_PATH_PROTOCOL  *)&mPciHostBridgeDevicePathNode
+                                       );
+  if (DevicePath == NULL) {
+    Status = EFI_OUT_OF_RESOURCES;
+    goto CleanupAndReturn;
+  }
+
   mPciRootBridgeDevicePathNode.UID = ((Private->SocketId << 8) | (Private->SegmentCtlrId << 4) | (RpInfo->RpId));
   RootBridge->DevicePath           = AppendDevicePathNode (
-                                       ParentDevicePath,
+                                       DevicePath,
                                        (EFI_DEVICE_PATH_PROTOCOL  *)&mPciRootBridgeDevicePathNode
                                        );
   if (RootBridge->DevicePath == NULL) {
@@ -2217,6 +2241,8 @@ ParseRpNode (
                   &RpInfo->RepoInfo,
                   &gNVIDIAPciConfigurationDataProtocolGuid,
                   &RpInfo->ConfigSpaceInfo,
+                  &gEfiDevicePathProtocolGuid,
+                  DevicePath,
                   NULL
                   );
   if (EFI_ERROR (Status)) {
@@ -2230,6 +2256,7 @@ CleanupAndReturn:
   FREE_NON_NULL (InterruptMap);
   FREE_NON_NULL (TokenMap);
   if (EFI_ERROR (Status)) {
+    FREE_NON_NULL (DevicePath);
     if (RootBridge != NULL) {
       FREE_NON_NULL (RootBridge->DevicePath);
     }
