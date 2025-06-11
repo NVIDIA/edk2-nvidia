@@ -2183,6 +2183,9 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !ifdef CONFIG_SOC_T41X
       NULL|Silicon/NVIDIA/Drivers/ConfigurationManagerData/LfaInfo/LfaInfo.inf
       NULL|Silicon/NVIDIA/Drivers/ConfigurationManagerData/PmuInfo/PmuInfo.inf
+!ifdef CONFIG_CXL
+      NULL|Silicon/NVIDIA/Drivers/ConfigurationManagerData/CedtParser/CedtParser.inf
+!endif
 !endif
 
 !ifdef CONFIG_SECURITY_MM_SUPPORT
@@ -2211,6 +2214,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   DynamicTablesPkg/Drivers/DynamicTableFactoryDxe/DynamicTableFactoryDxe.inf {
     <LibraryClasses>
 !ifdef CONFIG_ACPI
+      NULL|DynamicTablesPkg/Library/Acpi/Common/AcpiCedtLib/AcpiCedtLib.inf
       NULL|DynamicTablesPkg/Library/Acpi/Common/AcpiDbg2Lib/AcpiDbg2Lib.inf
       NULL|DynamicTablesPkg/Library/Acpi/Common/AcpiFadtLib/AcpiFadtLib.inf
       NULL|DynamicTablesPkg/Library/Acpi/Arm/AcpiGtdtLibArm/AcpiGtdtLibArm.inf

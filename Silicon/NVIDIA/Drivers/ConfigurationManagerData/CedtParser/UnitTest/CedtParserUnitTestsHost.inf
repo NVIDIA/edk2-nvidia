@@ -1,0 +1,50 @@
+## @file
+# Host-based unit tests for CedtParser.
+#
+# gBS function pointers (LocateHandleBuffer, HandleProtocol) are set by each
+# test to control execution paths.  NvCmObjectDescUtility functions and the
+# ConfigManagerDataRepo helper are defined as inline stubs in the test C file.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = CedtParserUnitTestsHost
+  FILE_GUID      = e8b2d047-5f31-4c89-a712-6e0f93d5c1a8
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  CedtParserUnitTests.c
+  CedtParserHost.c
+
+[Packages]
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId
+
+[FixedPcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision
+
+[Protocols]
+  gNVIDIAPciHostBridgeConfigurationProtocolGuid
+  gNVIDIAConfigurationManagerDataProtocolGuid

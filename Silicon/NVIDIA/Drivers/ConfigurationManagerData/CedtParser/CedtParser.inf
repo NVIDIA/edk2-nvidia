@@ -1,0 +1,46 @@
+## @file
+#  CXL Early Discovery Table (CEDT) Parser
+#
+#  This module provides the CEDT parser functionality for dynamically generating
+#  CXL Host Bridge Structures (CHBS) and CXL Fixed Memory Window Structures (CFMWS)
+#  based on NVIDIA PCI Host Bridge Configuration Protocol instances.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010019
+  BASE_NAME      = CedtParser
+  FILE_GUID      = 15485564-2cd2-4a29-a642-fe7b427efc0
+  VERSION_STRING = 1.0
+  MODULE_TYPE    = DXE_DRIVER
+  LIBRARY_CLASS  = NULL|DXE_DRIVER
+  CONSTRUCTOR    = RegisterCedtParser
+
+[Sources]
+  CedtParser.c
+  CedtParser.h
+
+[Packages]
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  ConfigurationManagerDataRepoLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  UefiBootServicesTableLib
+
+[Pcd]
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId
+  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision
+
+[Protocols]
+  gNVIDIAConfigurationManagerDataProtocolGuid
+  gNVIDIAPciHostBridgeConfigurationProtocolGuid
