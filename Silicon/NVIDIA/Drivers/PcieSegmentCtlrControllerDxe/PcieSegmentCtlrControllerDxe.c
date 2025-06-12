@@ -37,6 +37,7 @@
 #include <Library/TegraPlatformInfoLib.h>
 
 #include <Protocol/PciHostBridgeResourceAllocation.h>
+#include <Protocol/PciHostBridgeConfiguration.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
 #include <Protocol/PciRootBridgeIo.h>
 #include <Protocol/PciIo.h>
@@ -2296,12 +2297,16 @@ ParseSegmentCtlrNode (
   IN  CONST NVIDIA_DEVICE_TREE_NODE_PROTOCOL  *DeviceTreeNode
   )
 {
-  EFI_STATUS                        Status   = EFI_SUCCESS;
-  PCIE_CONTROLLER_PRIVATE           *Private = NULL;
-  NVIDIA_DEVICE_TREE_REGISTER_DATA  RegisterData[PCIE_CONTROLLER_MAX_REGISTERS];
-  UINT32                            RegisterCount;
-  UINT32                            RegisterIndex;
-  INT32                             RpNodeOffset;
+  EFI_STATUS                                        Status      = EFI_SUCCESS;
+  PCIE_CONTROLLER_PRIVATE                           *Private    = NULL;
+  NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL     *HostBridge = NULL;
+  NVIDIA_DEVICE_TREE_REGISTER_DATA                  RegisterData[PCIE_CONTROLLER_MAX_REGISTERS];
+  UINT32                                            RegisterCount;
+  UINT32                                            RegisterIndex;
+  INT32                                             RpNodeOffset;
+  STATIC UINT32                                     HostBridgeUid = 0;
+  UINT32                                            RootPortIndex;
+  NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RpConfig;
 
   if (DeviceTreeNode == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: bad DeviceTreeNode\n", __FUNCTION__));
@@ -2407,11 +2412,84 @@ ParseSegmentCtlrNode (
     PcieSegmentCtlrMailboxCloseConnection (Private->PxirBase);
   }
 
+  HostBridge = AllocateZeroPool (sizeof (NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL));
+  if (HostBridge == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate host bridge structure\r\n", __FUNCTION__));
+    Status = EFI_OUT_OF_RESOURCES;
+    goto CleanupAndReturn;
+  }
+
+  HostBridge->SegmentCtlrId = Private->SegmentCtlrId;
+  HostBridge->SocketId      = Private->SocketId;
+  HostBridge->Segment       = Private->Segment;
+  HostBridge->UID           = (PcdGetBool (PcdPciUseSegmentAsUid)) ? Private->Segment : HostBridgeUid++;
+  HostBridge->CxlBrgBase    = Private->CxlBrgBase;
+  HostBridge->CxlBrgSize    = Private->CxlBrgSize;
+
+  // Detect the vCXL window base and size from the configured root ports
+  for (RootPortIndex = 0; RootPortIndex < T410_MAX_RP_PER_SEGMENT_CTLR; RootPortIndex++) {
+    RpConfig = &Private->RpInfo[RootPortIndex].PcieRootBridgeConfigurationIo;
+    if ((RpConfig->IsCxlRootBridge) && (RpConfig->HbmRangeStart != 0) && (RpConfig->HbmRangeSize != 0)) {
+      if (HostBridge->vCxlWindowBase == 0) {
+        // Use the first one we find as a starting point
+        HostBridge->vCxlWindowBase = RpConfig->HbmRangeStart;
+        HostBridge->vCxlWindowSize = RpConfig->HbmRangeSize;
+      } else if (RpConfig->HbmRangeStart < HostBridge->vCxlWindowBase) {
+        // The new one is below the current range, so we need to expand the range down
+        NV_ASSERT_RETURN (
+          RpConfig->HbmRangeStart + RpConfig->HbmRangeSize <= HostBridge->vCxlWindowBase,
+          { Status = EFI_UNSUPPORTED;
+            goto CleanupAndReturn;
+          },
+          "vCXL window base and size overlap: 0x%lx + 0x%lx vs. 0x%lx + 0x%lx\n",
+          HostBridge->vCxlWindowBase,
+          HostBridge->vCxlWindowSize,
+          RpConfig->HbmRangeStart,
+          RpConfig->HbmRangeSize
+          );
+        HostBridge->vCxlWindowSize = HostBridge->vCxlWindowBase + HostBridge->vCxlWindowSize - RpConfig->HbmRangeStart;
+        HostBridge->vCxlWindowBase = RpConfig->HbmRangeStart;
+      } else if (RpConfig->HbmRangeStart >= HostBridge->vCxlWindowBase + HostBridge->vCxlWindowSize) {
+        // The new one is above the current range, so we need to expand the range up
+        HostBridge->vCxlWindowSize = RpConfig->HbmRangeStart + RpConfig->HbmRangeSize - HostBridge->vCxlWindowBase;
+      } else {
+        // The new one is overlapping with the current range, so we need to make sure it falls entirely within the current range
+        NV_ASSERT_RETURN (
+          RpConfig->HbmRangeStart + RpConfig->HbmRangeSize <= HostBridge->vCxlWindowBase + HostBridge->vCxlWindowSize,
+          { Status = EFI_UNSUPPORTED;
+            goto CleanupAndReturn;
+          },
+          "vCXL window base and size partly overlap between root ports: 0x%lx + 0x%lx vs. 0x%lx + 0x%lx\n",
+          HostBridge->vCxlWindowBase,
+          HostBridge->vCxlWindowSize,
+          RpConfig->HbmRangeStart,
+          RpConfig->HbmRangeSize
+          );
+      }
+    }
+  }
+
+  DEBUG ((DEBUG_INFO, "%a: vCXL window base = 0x%lx, size = 0x%lx\n", __FUNCTION__, HostBridge->vCxlWindowBase, HostBridge->vCxlWindowSize));
+
+  Status = gBS->InstallMultipleProtocolInterfaces (
+                  &ControllerHandle,
+                  &gNVIDIAPciHostBridgeConfigurationProtocolGuid,
+                  HostBridge,
+                  NULL
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Unable to install host bridge configuration protocol (%r)\r\n", __FUNCTION__, Status));
+    Status = EFI_UNSUPPORTED;
+    goto CleanupAndReturn;
+  }
+
 CleanupAndReturn:
   if (EFI_ERROR (Status)) {
     if (Private != NULL) {
       FreePool (Private);
     }
+
+    FREE_NON_NULL (HostBridge);
   }
 
   return Status;

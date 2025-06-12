@@ -52,9 +52,11 @@
   DevicePathLib
   PcieLib
   RASFwInterfaceLib
+  PcdLib
 
 [Pcd]
   gNVIDIATokenSpaceGuid.PcdBPMPPCIeControllerEnable
+  gEdkiiDynamicTablesPkgTokenSpaceGuid.PcdPciUseSegmentAsUid
   gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision
   gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId
   gNVIDIATokenSpaceGuid.PcdTegraMaxSockets
@@ -76,6 +78,7 @@
   gNVIDIAPciConfigurationDataProtocolGuid
   gEfiPciPlatformProtocolGuid
   gEfiPciHostBridgeResourceAllocationProtocolGuid
+  gNVIDIAPciHostBridgeConfigurationProtocolGuid
 
 [Guids]
   gNVIDIANonDiscoverableT410PcieDeviceGuid
