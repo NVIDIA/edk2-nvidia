@@ -2588,7 +2588,11 @@ ParseSegmentCtlrNode (
     }
   }
 
-  DEBUG ((DEBUG_INFO, "%a: vCXL window base = 0x%lx, size = 0x%lx\n", __FUNCTION__, HostBridge->vCxlWindowBase, HostBridge->vCxlWindowSize));
+  HostBridge->CxlWindowBase = SIZE_64TB + Private->SocketId*SIZE_16TB + (Private->Segment-1)*SIZE_64GB;
+  HostBridge->CxlWindowSize = SIZE_64GB;
+
+  DEBUG ((DEBUG_INFO, "%a: HostBridge[s%u p%u] vCXL window base = 0x%lx, size = 0x%lx\n", __FUNCTION__, HostBridge->SocketId, HostBridge->SegmentCtlrId, HostBridge->vCxlWindowBase, HostBridge->vCxlWindowSize));
+  DEBUG ((DEBUG_INFO, "%a: HostBridge[s%u p%u] CXL window base = 0x%lx, size = 0x%lx\n", __FUNCTION__, HostBridge->SocketId, HostBridge->SegmentCtlrId, HostBridge->CxlWindowBase, HostBridge->CxlWindowSize));
 
   Status = gBS->InstallMultipleProtocolInterfaces (
                   &ControllerHandle,
