@@ -296,7 +296,9 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   CxlLib|Silicon/NVIDIA/Library/CxlLib/CxlLib.inf
   SmmuLib|Silicon/NVIDIA/Library/SmmuLib/SmmuLib.inf
   CdatLib|Silicon/NVIDIA/Library/CdatLib/CdatLib.inf
-
+  DoeLib|Silicon/NVIDIA/Library/DoeLib/DoeLib.inf
+  CxlMemoryRegionLib|Silicon/NVIDIA/Library/CxlMemoryRegionLib/CxlMemoryRegionLib.inf
+  CxlProtocolLib|Silicon/NVIDIA/Library/CxlProtocolLib/CxlProtocolLib.inf
   OemMiscLib|Silicon/NVIDIA/Library/OemMiscLib/OemMiscLib.inf
   SmbiosMiscLib|Silicon/NVIDIA/Library/SmbiosMiscLib/SmbiosMiscLib.inf
   TegraCpuFreqHelperLib|Silicon/NVIDIA/Library/TegraCpuFreqHelperLib/TegraCpuFreqHelper.inf
@@ -1839,11 +1841,12 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   #
   Silicon/NVIDIA/Drivers/CxlDxe/CxlDxe.inf {
     <LibraryClasses>
-    !ifdef CONFIG_CXL_TYPE_3
-      NULL|Silicon/NVIDIA/Drivers/CxlDxe/CxlType3Parser/CxlType3Parser.inf
-    !endif
+    NULL|Silicon/NVIDIA/Drivers/CxlDxe/CxlRootPortParser/CxlRootPortParser.inf
     !ifdef CONFIG_CXL_TYPE_2
       NULL|Silicon/NVIDIA/Drivers/CxlDxe/CxlType2Parser/CxlType2Parser.inf
+    !endif
+    !ifdef CONFIG_CXL_TYPE_3
+      NULL|Silicon/NVIDIA/Drivers/CxlDxe/CxlType3Parser/CxlType3Parser.inf
     !endif
   }
 !endif

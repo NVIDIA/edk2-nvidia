@@ -13,6 +13,7 @@
 #include <IndustryStandard/Pci.h>
 
 #include <Library/CxlLib.h>
+#include <Library/CxlProtocolLib.h>
 #include <Library/DebugLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/PcieLib.h>
@@ -38,8 +39,9 @@ typedef enum {
 /**
   Function to parse a Type 2 CXL device.
 
-  @param  [in]  Controller        The Controller handle of the device.
-  @param  [in]  PciIo             The PciIo protocol of the device.
+  @param  [in]  Controller        The Controller handle of the entity.
+  @param  [in]  CxlParentHandle   The handle of the entity's parent.
+  @param  [in]  PciIo             The PciIo protocol of the entity.
 
   @retval EFI_SUCCESS             The function completed successfully.
   @retval EFI_INVALID_PARAMETER   Invalid parameter.
@@ -48,6 +50,7 @@ EFI_STATUS
 EFIAPI
 CxlType2 (
   IN  EFI_HANDLE           Controller,
+  IN  EFI_HANDLE           CxlParentHandle,
   IN  EFI_PCI_IO_PROTOCOL  *PciIo
   )
 {
@@ -63,7 +66,20 @@ CxlType2 (
   UINT32                              DvsecOffsets[MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT]   = { 0 };
   INT8                                DvsecRevisions[MANDATORY_IDS_COUNT + OPTIONAL_IDS_COUNT] = { 0 };
   UINTN                               OffsetIndex;
-  CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS  PortStatus;
+  CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS  ExpectedPortStatus = {
+    .Bits           = {
+      .MemEnabled   = 1,
+      .IoEnabled    = 1,
+      .CacheEnabled = 1
+    }
+  };
+  CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS  PortStatusMask = {
+    .Bits           = {
+      .MemEnabled   = 1,
+      .IoEnabled    = 1,
+      .CacheEnabled = 1
+    }
+  };
   UINT8                               DevicePortType;
   CXL_ENTITY_PROTOCOL                 *CxlEntityProtocol = NULL;
   CXL_DVSEC_FLEX_BUS_DEVICE_CONTROL   DeviceControl;
@@ -100,36 +116,31 @@ CxlType2 (
   // Make sure we found all the mandatory CXL DVSEC IDs
   for (OffsetIndex = 0; OffsetIndex < MANDATORY_IDS_COUNT; OffsetIndex++) {
     if (DvsecOffsets[OffsetIndex] == 0) {
-      DEBUG ((DEBUG_INFO, "%a: Didn't find a CXL DVSEC offset for mandatory CXL DVSEC ID 0x%x\n", __FUNCTION__, DvsecIds[OffsetIndex]));
+      DEBUG ((DEBUG_ERROR, "%a: Didn't find a CXL DVSEC offset for mandatory CXL DVSEC ID 0x%x\n", __FUNCTION__, DvsecIds[OffsetIndex]));
       return EFI_UNSUPPORTED;
     }
   }
 
   // Make sure CXL DEVICE revision is 1 or higher
   if (DvsecRevisions[DVSEC_CXL_DEVICE] < CXL_DVSEC_CXL_DEVICE_REVISION_1) {
-    DEBUG ((DEBUG_INFO, "%a: Only CXL DEVICE revision %d or higher is supported, but found revision %d\n", __FUNCTION__, CXL_DVSEC_CXL_DEVICE_REVISION_1, DvsecRevisions[DVSEC_CXL_DEVICE]));
+    DEBUG ((DEBUG_ERROR, "%a: Only CXL DEVICE revision %d or higher is supported, but found revision %d\n", __FUNCTION__, CXL_DVSEC_CXL_DEVICE_REVISION_1, DvsecRevisions[DVSEC_CXL_DEVICE]));
     return EFI_UNSUPPORTED;
   }
 
   // Make sure CXL FLEX BUS PORT revision is 1 or higher
-  if (DvsecRevisions[DVSEC_FLEX_BUS_PORT] < 1) {
-    DEBUG ((DEBUG_INFO, "%a: Only FLEX_BUS_PORT revision %d or higher is supported, but found revision %d\n", __FUNCTION__, 1, DvsecRevisions[DVSEC_FLEX_BUS_PORT]));
+  if (DvsecRevisions[DVSEC_FLEX_BUS_PORT] < CXL_DVSEC_FLEX_BUS_PORT_REVISION_1) {
+    DEBUG ((DEBUG_ERROR, "%a: Only FLEX_BUS_PORT revision %d or higher is supported, but found revision %d\n", __FUNCTION__, CXL_DVSEC_FLEX_BUS_PORT_REVISION_1, DvsecRevisions[DVSEC_FLEX_BUS_PORT]));
     return EFI_UNSUPPORTED;
   }
 
   // Make sure we trained as CXL.mem AND CXL.cache
-  Status = CxlLibGetPortStatus (PciIo, DvsecOffsets[DVSEC_FLEX_BUS_PORT], &PortStatus);
+  Status = CxlProtocolLibCheckPortStatus (PciIo, DvsecOffsets[DVSEC_FLEX_BUS_PORT], ExpectedPortStatus.Uint16, PortStatusMask.Uint16, CxlParentHandle);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_INFO, "%a: Failed to get CXL port status: %r\n", __FUNCTION__, Status));
+    DEBUG ((DEBUG_ERROR, "%a: Failed to check CXL port status: %r\n", __FUNCTION__, Status));
     return EFI_UNSUPPORTED;
   }
 
-  if (!(PortStatus.Bits.CacheEnabled && PortStatus.Bits.MemEnabled && PortStatus.Bits.IoEnabled)) {
-    DEBUG ((DEBUG_INFO, "%a: CXL port is not CXL enabled. Cache: %d Mem: %d IO: %d CXL68bFlitAndVh: %d\n", __FUNCTION__, PortStatus.Bits.CacheEnabled, PortStatus.Bits.MemEnabled, PortStatus.Bits.IoEnabled, PortStatus.Bits.Cxl68bFlitAndVhEnabled));
-    return EFI_UNSUPPORTED;
-  }
-
-  DEBUG ((DEBUG_ERROR, "TODO: %a Parser still needs to be implemented\n", __FUNCTION__));
+  DEBUG ((DEBUG_ERROR, "%a: Determined that this is a CXL Type 2 device\n", __FUNCTION__));
 
   // Enable Cache & Memory
   Status = CxlLibGetDeviceControl (PciIo, DvsecOffsets[DVSEC_CXL_DEVICE], &DeviceControl);
@@ -161,13 +172,45 @@ CxlType2 (
     return EFI_OUT_OF_RESOURCES;
   }
 
-  CxlEntityProtocol->Handle                       = Controller;
-  CxlEntityProtocol->Type                         = CXL_TYPE2_DEVICE;
-  CxlEntityProtocol->PciIo                        = PciIo;
+  CxlEntityProtocol->Handle = Controller;
+  CxlEntityProtocol->Type   = CXL_TYPE2_DEVICE;
+
+  Status = PcieLibGetLinkPortNumber (PciIo, &CxlEntityProtocol->ParentPortNumber);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get link port number: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  Status = PciIo->GetLocation (PciIo, &CxlEntityProtocol->Segment, &CxlEntityProtocol->Bus, &CxlEntityProtocol->Device, &CxlEntityProtocol->Function);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get PCI location: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
   CxlEntityProtocol->DvsecOffsets.Devices         = DvsecOffsets[DVSEC_CXL_DEVICE];
   CxlEntityProtocol->DvsecOffsets.FlexBus         = DvsecOffsets[DVSEC_FLEX_BUS_PORT];
   CxlEntityProtocol->DvsecOffsets.RegisterLocator = DvsecOffsets[DVSEC_REGISTER_LOCATOR];
   CxlEntityProtocol->DvsecOffsets.GpfForDevices   = DvsecOffsets[DVSEC_GPF_CXL_DEVICE];
+
+  Status = CxlProtocolLibGatherRegisterOffsets (CxlEntityProtocol, PciIo);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to populate CxlEntity protocol register offsets: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  Status = CxlProtocolLibGatherMemoryInfo (CxlEntityProtocol, PciIo);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to populate CxlEntity protocol memory info: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  Status = CxlProtocolLibConnectChildToParent (CxlEntityProtocol, CxlParentHandle);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to connect CxlEntity protocol to its parent: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  CxlProtocolLibAddName (CxlEntityProtocol);
 
   Status = gBS->InstallMultipleProtocolInterfaces (
                   &Controller,
@@ -180,9 +223,11 @@ CxlType2 (
     goto CleanupAndReturn;
   }
 
+  CxlProtocolLibDump (CxlEntityProtocol, DEBUG_VERBOSE);
+
 CleanupAndReturn:
   if (EFI_ERROR (Status) && (CxlEntityProtocol != NULL)) {
-    FreePool (CxlEntityProtocol);
+    CxlProtocolLibFree (CxlEntityProtocol);
   }
 
   return Status;

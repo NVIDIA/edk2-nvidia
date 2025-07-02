@@ -18,10 +18,11 @@
 #include <Protocol/PciIo.h>
 
 /**
-  Function to parse a type of CXL device.
+  Function to parse a type of CXL entity.
 
-  @param  [in]  Controller        The Controller handle of the device.
-  @param  [in]  PciIo             The PciIo protocol of the device.
+  @param  [in]  Controller        The Controller handle of the entity.
+  @param  [in]  CxlParentHandle   The handle of the entity's parent.
+  @param  [in]  PciIo             The PciIo protocol of the entity.
 
   @retval EFI_SUCCESS             The function completed successfully.
   @retval EFI_INVALID_PARAMETER   Invalid parameter.
@@ -30,6 +31,7 @@ typedef
 EFI_STATUS
 (EFIAPI *CXL_TYPE_PARSER)(
   IN  EFI_HANDLE                   Controller,
+  IN  EFI_HANDLE                   CxlParentHandle,
   IN  EFI_PCI_IO_PROTOCOL          *PciIo
   );
 

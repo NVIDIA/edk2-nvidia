@@ -1,0 +1,42 @@
+## @file
+#  Cxl Root Port Parser
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010019
+  BASE_NAME      = CxlRootPortParser
+  FILE_GUID      = 0afe5a4a-0ec0-4b10-b66e-b42260113344
+  VERSION_STRING = 1.0
+  MODULE_TYPE    = DXE_DRIVER
+  LIBRARY_CLASS  = NULL|DXE_DRIVER
+  CONSTRUCTOR    = RegisterCxlRootPortParser
+
+[Sources]
+  CxlRootPortParser.c
+  CxlRootPortParser.h
+
+[Packages]
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  CxlLib
+  CxlProtocolLib
+  DebugLib
+  MemoryAllocationLib
+  PcieLib
+  UefiBootServicesTableLib
+
+[Pcd]
+
+[Guids]
+
+[Protocols]
+  gNVIDIACxlEntityProtocolGuid
+

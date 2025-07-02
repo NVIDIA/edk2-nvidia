@@ -173,6 +173,93 @@ CdatLibLocateDsemtsHandle (
   );
 
 /**
+  Locate the DSEMTS structure for the DSMAS Handle.
+
+  When searching for multiple instances of structures, pass in the NextStructure
+  pointer from the previous call as the starting pointer to continue the search.
+
+  Pass in a pointer to NULL to start the search at the beginning.
+
+  @param[in] Cdat             Cdat pointer.
+  @param[in] DsmasHandle      The DSMAS Handle to locate DSEMTS for.
+  @param[inout] Pointer       Starting pointer on entry, found pointer on success.
+  @param[out] NextStructure   Pointer to the next CDAT structure of any type.
+
+  @retval EFI_SUCCESS      Successfully located a DSEMTS structure with the DSMAS Handle.
+  @retval EFI_INVALID_PARAMETER Cdat is NULL or Pointer is NULL.
+  @retval EFI_NOT_FOUND    Structure not found.
+  @retval EFI_UNSUPPORTED  Structure version is too low.
+  @retval Others           Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CdatLibLocateDsemtsHandle (
+  IN CDAT_HEADER                *Cdat,
+  IN UINT8                      DsmasHandle,
+  IN OUT CDAT_STRUCTURE_HEADER  **Pointer,
+  OUT CDAT_STRUCTURE_HEADER     **NextStructure OPTIONAL
+  );
+
+/**
+  Locate the DSLBIS structure for the DSMAS Handle.
+
+  When searching for multiple instances of structures, pass in the NextStructure
+  pointer from the previous call as the starting pointer to continue the search.
+
+  Pass in a pointer to NULL to start the search at the beginning.
+
+  @param[in] Cdat             Cdat pointer.
+  @param[in] DsmasHandle      The DSMAS Handle to locate DSLBIS for.
+  @param[inout] Pointer       Starting pointer on entry, found pointer on success.
+  @param[out] NextStructure   Pointer to the next CDAT structure of any type.
+
+  @retval EFI_SUCCESS      Successfully located a DSLBIS structure with the DSMAS Handle.
+  @retval EFI_INVALID_PARAMETER Cdat is NULL or Pointer is NULL.
+  @retval EFI_NOT_FOUND    Structure not found.
+  @retval EFI_UNSUPPORTED  Structure version is too low.
+  @retval Others           Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CdatLibLocateDslbisHandle (
+  IN CDAT_HEADER                *Cdat,
+  IN UINT8                      DsmasHandle,
+  IN OUT CDAT_STRUCTURE_HEADER  **Pointer,
+  OUT CDAT_STRUCTURE_HEADER     **NextStructure OPTIONAL
+  );
+
+/**
+  Locate the SSLBIS structure for the specified port.
+
+  When searching for multiple instances of structures, pass in the NextStructure
+  pointer from the previous call as the starting pointer to continue the search.
+
+  Pass in a pointer to NULL to start the search at the beginning.
+
+  @param[in] Cdat             Cdat pointer.
+  @param[in] PortId           The Port ID to locate SSLBIS for (0x100 for Upstream, 0xFFFF for any port, or specific port number).
+  @param[inout] Pointer       Starting pointer on entry, found pointer on success.
+  @param[out] NextStructure   Pointer to the next CDAT structure of any type.
+
+  @retval EFI_SUCCESS      Successfully located a SSLBIS structure with the Port ID.
+  @retval EFI_INVALID_PARAMETER Cdat is NULL or Pointer is NULL.
+  @retval EFI_NOT_FOUND    Structure not found.
+  @retval EFI_UNSUPPORTED  Structure version is too low.
+  @retval Others           Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CdatLibLocateSslbisPort (
+  IN CDAT_HEADER                *Cdat,
+  IN UINT16                     PortId,
+  IN OUT CDAT_STRUCTURE_HEADER  **Pointer,
+  OUT CDAT_STRUCTURE_HEADER     **NextStructure OPTIONAL
+  );
+
+/**
   Get the memory requested by the CDAT.
 
   @param[in] Cdat             Cdat pointer.

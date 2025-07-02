@@ -9,16 +9,23 @@
 **/
 
 #include "CxlDxe.h"
+#include "CxlHostBridgeParser/CxlHostBridgeParser.h"
 
 #include <IndustryStandard/Pci.h>
 #include <IndustryStandard/Cxl.h>
 
+#include <PiDxe.h>
+
 #include <Library/BaseMemoryLib.h>
 #include <Library/CxlLib.h>
 #include <Library/DebugLib.h>
+#include <Library/DevicePathLib.h>
 #include <Library/DeviceTreeHelperLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+
+#include <Protocol/PciIo.h>
+#include <Protocol/PciHostBridgeConfiguration.h>
 
 /**
  * A list of all the CXL type parsers that have been registered.
@@ -76,84 +83,111 @@ CxlDriverBindingSupported (
   IN EFI_DEVICE_PATH_PROTOCOL     *RemainingDevicePath
   )
 {
-  EFI_STATUS                Status;
-  EFI_DEVICE_PATH_PROTOCOL  *ParentDevicePath;
-  EFI_PCI_IO_PROTOCOL       *PciIo;
-  UINTN                     Segment;
-  UINTN                     Bus;
-  UINTN                     Device;
-  UINTN                     Function;
-  UINTN                     ParserIndex;
-  UINT32                    ExtCapOffset;
-  VOID                      *Interface;
+  EFI_STATUS                                     Status;
+  EFI_DEVICE_PATH_PROTOCOL                       *DevicePath;
+  EFI_PCI_IO_PROTOCOL                            *PciIo;
+  UINTN                                          Segment;
+  UINTN                                          Bus;
+  UINTN                                          Device;
+  UINTN                                          Function;
+  UINTN                                          ParserIndex;
+  UINT32                                         ExtCapOffset;
+  EFI_HANDLE                                     CxlParentHandle;
+  NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL  *PciHbConfig;
 
   if (mCxlTypeParserCount == 0) {
     DEBUG ((DEBUG_WARN, "%a: No CXL type parsers registered\n", __FUNCTION__));
     return EFI_UNSUPPORTED;
   }
 
-  // If we've already installed the protocol we must have determined we support it
-  Status = gBS->HandleProtocol (
+  // Return success if we already have a Cxl Entity for this controller
+  Status = gBS->OpenProtocol (
                   Controller,
                   &gNVIDIACxlEntityProtocolGuid,
-                  (VOID **)&Interface
+                  NULL,
+                  NULL,
+                  NULL,
+                  EFI_OPEN_PROTOCOL_TEST_PROTOCOL
                   );
   if (!EFI_ERROR (Status)) {
     return EFI_SUCCESS;
   }
 
-  // Add RemainingDevicePath path logic here
-
   //
-  // Open the EFI Device Path protocol needed to perform the supported test
+  // Open the EFI Device Path protocol needed to determine the CXL parent of the controller
   //
   Status = gBS->OpenProtocol (
                   Controller,
                   &gEfiDevicePathProtocolGuid,
-                  (VOID **)&ParentDevicePath,
+                  (VOID **)&DevicePath,
                   This->DriverBindingHandle,
                   Controller,
-                  EFI_OPEN_PROTOCOL_BY_DRIVER
+                  EFI_OPEN_PROTOCOL_GET_PROTOCOL // EFI_OPEN_PROTOCOL_BY_DRIVER
                   );
   if (Status == EFI_ALREADY_STARTED) {
-    return EFI_SUCCESS;
+    Status = EFI_SUCCESS;
+    goto Done;
   }
 
   if (EFI_ERROR (Status)) {
-    return Status;
+    goto Done;
   }
 
-  //
-  // Close protocol, don't use device path protocol in the Support() function
-  //
-  gBS->CloseProtocol (
-         Controller,
-         &gEfiDevicePathProtocolGuid,
-         This->DriverBindingHandle,
-         Controller
-         );
+  // Check if this controller is a Host Bridge
+  Status = gBS->OpenProtocol (
+                  Controller,
+                  &gNVIDIAPciHostBridgeConfigurationProtocolGuid,
+                  (VOID **)&PciHbConfig,
+                  This->DriverBindingHandle,
+                  Controller,
+                  EFI_OPEN_PROTOCOL_GET_PROTOCOL // EFI_OPEN_PROTOCOL_BY_DRIVER
+                  );
+  if (!EFI_ERROR (Status)) {
+    Status = CxlHostBridge (Controller, DevicePath, PciHbConfig);
+    if (!EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Segment: 0x%02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x - %a device found\n", __FUNCTION__, PciHbConfig->Segment, 0, 0, 0, "CxlHostBridge"));
+      Status = EFI_SUCCESS;
+    } else {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to parse CXL host bridge - %r\n", __FUNCTION__, Status));
+      Status = EFI_UNSUPPORTED;
+    }
 
-  //
+    goto Done;
+  }
+
+  // Locate the CXL parent
+  Status = gBS->LocateDevicePath (
+                  &gNVIDIACxlEntityProtocolGuid,
+                  &DevicePath,
+                  &CxlParentHandle
+                  );
+  if (EFI_ERROR (Status)) {
+    // If it's not found, this must not be a CXL entity
+    Status = EFI_UNSUPPORTED;
+    goto Done;
+  }
+
+  // If we found ourself, we're done
+  if (CxlParentHandle == Controller) {
+    Status = EFI_SUCCESS;
+    goto Done;
+  }
+
   // Attempt to Open PCI I/O Protocol
-  //
   Status = gBS->OpenProtocol (
                   Controller,
                   &gEfiPciIoProtocolGuid,
                   (VOID **)&PciIo,
                   This->DriverBindingHandle,
                   Controller,
-                  EFI_OPEN_PROTOCOL_BY_DRIVER
+                  EFI_OPEN_PROTOCOL_GET_PROTOCOL
                   );
-  if (Status == EFI_ALREADY_STARTED) {
-    return EFI_SUCCESS;
-  }
-
   if (EFI_ERROR (Status)) {
-    return Status;
+    goto Done;
   }
 
   //
-  // Read Segment, Bus, Device and Function of the CXL device
+  // Read Segment, Bus, Device and Function of the CXL entity
   //
   Status = PciIo->GetLocation (
                     PciIo,
@@ -173,7 +207,7 @@ CxlDriverBindingSupported (
   if (EFI_ERROR (Status)) {
     DEBUG ((
       DEBUG_VERBOSE,
-      "%a: Segment: %02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x - No CXL DVSEC found\n",
+      "%a: Segment: 0x%02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x - No CXL DVSEC found\n",
       __FUNCTION__,
       Segment,
       Bus,
@@ -187,19 +221,19 @@ CxlDriverBindingSupported (
   // Attempt to find a parser that knows how to parse this CXL entity
   Status = EFI_UNSUPPORTED;
   for (ParserIndex = 0; ParserIndex < mCxlTypeParserCount; ParserIndex++) {
-    if (EFI_ERROR (mCxlTypeParsers[ParserIndex].Parser (Controller, PciIo))) {
+    if (EFI_ERROR (mCxlTypeParsers[ParserIndex].Parser (Controller, CxlParentHandle, PciIo))) {
       continue;
     }
 
-    DEBUG ((DEBUG_ERROR, "%a: %a device found\n", __FUNCTION__, mCxlTypeParsers[ParserIndex].ParserName));
     DEBUG ((
       DEBUG_ERROR,
-      "%a: Segment: %02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x\n",
+      "%a: Segment: 0x%02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x - %a device found\n",
       __FUNCTION__,
       Segment,
       Bus,
       Device,
-      Function
+      Function,
+      mCxlTypeParsers[ParserIndex].ParserName
       ));
     Status = EFI_SUCCESS;
     break;
@@ -208,7 +242,7 @@ CxlDriverBindingSupported (
   if (EFI_ERROR (Status)) {
     DEBUG ((
       DEBUG_ERROR,
-      "%a: Segment: %02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x - No suitable CXL parser found, it will be ignored\n",
+      "%a: Segment: 0x%02x\t Bus: 0x%02x\t Device: 0x%02x\t Function: 0x%02x - No suitable CXL parser found, it will be ignored\n",
       __FUNCTION__,
       Segment,
       Bus,
@@ -219,6 +253,16 @@ CxlDriverBindingSupported (
   }
 
 Done:
+  //
+  // Close protocols before returning
+  //
+  gBS->CloseProtocol (
+         Controller,
+         &gEfiDevicePathProtocolGuid,
+         This->DriverBindingHandle,
+         Controller
+         );
+
   gBS->CloseProtocol (
          Controller,
          &gEfiPciIoProtocolGuid,
@@ -338,12 +382,16 @@ InitializeCxlDxe (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  return EfiLibInstallDriverBinding (
-           ImageHandle,
-           SystemTable,
-           &gCxlDriverBinding,
-           ImageHandle
-           );
+  EFI_STATUS  Status;
+
+  Status = EfiLibInstallDriverBinding (
+             ImageHandle,
+             SystemTable,
+             &gCxlDriverBinding,
+             ImageHandle
+             );
+  DEBUG ((DEBUG_ERROR, "%a: CxlDxe installed - %r\n", __FUNCTION__, Status));
+  return Status;
 }
 
 /**

@@ -13,10 +13,12 @@
 
 #include <Uefi/UefiBaseType.h>
 
-#include <Protocol/PciIo.h>
+#include <Library/Cdat_1_04.h>
+#include <IndustryStandard/Cxl.h>
 
 typedef enum {
-  CXL_ROOT_PORT = 0,
+  CXL_HOST_BRIDGE = 0,
+  CXL_ROOT_PORT,
   CXL_UPSTREAM_PORT,
   CXL_DOWNSTREAM_PORT,
   CXL_TYPE1_DEVICE,
@@ -39,10 +41,56 @@ typedef struct {
 } DVSEC_OFFSETS;
 
 typedef struct {
-  UINT64    Base;
-  UINT64    Length;
-  //  UINT8   Flags; // To save Non-volatile, etc.
-} MEMORY_RANGE_INFO;
+  UINT64    ComponentRegisters;               // CXL_REGISTER_BLOCK_ID_COMPONENT
+  UINT64    VirtualizationAclRegisters;       // CXL_REGISTER_BLOCK_ID_BAR_VIRTUALIZATION_ACL
+  UINT64    DeviceRegisters;                  // CXL_REGISTER_BLOCK_ID_DEVICE
+  UINT32    CpmuRegistersCount;
+  UINT64    *CpmuRegisters;                   // CXL_REGISTER_BLOCK_ID_CPMU
+  UINT32    ChmuRegistersCount;
+  UINT64    *ChmuRegisters;                   // CXL_REGISTER_BLOCK_ID_CHMU
+  UINT32    DesignatedVendorSpecificRegistersCount;
+  UINT64    *DesignatedVendorSpecificRegisters; // CXL_REGISTER_BLOCK_ID_DESIGNATED_VENDOR_SPECIFIC
+} CXL_REGISTER_OFFSETS;
+
+// Understanding of how range registers and CDAT interplay:
+// - HDM_Count is the number of ranges registers
+// - DSMAS ranges fall under one of the range registers
+// - If we have 2 range registers, then the 2nd is for NonVolatile memory
+// - If we have 1 range register, that is for everything (hopefully only one volatility)
+// - Range size should report the max requested size for all the DSMAS in the range
+// - Range reports the desired interleave granularity
+// - I should gather the volatile & non-volatile DSMAS separately, and calculate min DPA and max DPA for each
+// - I should compare those DPA ranges to the Range register sizes
+
+typedef struct {
+  UINT32    EfiMemoryType;
+  UINT64    EfiMemoryAttributes;
+  UINT64    DpaOffsetFromDsmas;
+  UINT64    MemorySize;
+} CXL_DSEMTS_INFO;
+
+typedef struct {
+  DSMAS_STRUCTURE    *Dsmas;
+
+  // Memory ranges
+  UINT32             DsemtsCount;
+  CXL_DSEMTS_INFO    *Dsemts;
+} CXL_MEMORY_DSMAS_INFO;
+
+typedef struct {
+  CXL_DVSEC_CXL_DEVICE_RANGE_SIZE_LOW    Attributes;
+
+  // Decoded fields
+  UINT64                                 DesiredSize;
+  UINT32                                 DesiredInterleaveGranularity;
+
+  // CDAT info
+  UINT32                                 DsmasCount;
+  CXL_MEMORY_DSMAS_INFO                  *DsmasInfo;
+
+  // Programming info
+  UINT64                                 HostPhysicalAddress;
+} CXL_MEMORY_RANGE_INFO;
 
 //
 // Define for forward reference.
@@ -51,26 +99,39 @@ typedef struct _CXL_ENTITY_PROTOCOL CXL_ENTITY_PROTOCOL;
 
 // CXL_ENTITY_PROTOCOL protocol structure.
 struct _CXL_ENTITY_PROTOCOL {
-  EFI_HANDLE             Handle;
-  CXL_ENTITY_TYPE        Type;
+  EFI_HANDLE               Handle;
+  CXL_ENTITY_TYPE          Type;
 
-  // To save hierarchy
-  //  CXL_ENTITY_PROTOCOL        *Parent;
-  //  UINT32                     ChildCount;
-  //  CXL_ENTITY_PROTOCOL        *Children;
+  // Hierarchy Info
+  UINTN                    Socket;
+  UINTN                    Segment;
+  UINTN                    Bus;
+  UINTN                    Device;
+  UINTN                    Function;
+  CHAR16                   Name[17]; // S:SE:BU:DE:FU TY\0
 
-  EFI_PCI_IO_PROTOCOL    *PciIo;
-  DVSEC_OFFSETS          DvsecOffsets;
+  CXL_ENTITY_PROTOCOL      *Parent;
+  UINT8                    ParentPortNumber;
+  UINT32                   ChildCount;
+  CXL_ENTITY_PROTOCOL      **Children;
+
+  // Offset Info
+  DVSEC_OFFSETS            DvsecOffsets;
+  CXL_REGISTER_OFFSETS     RegisterOffsets;
 
   // Proximity Info
-  BOOLEAN                ProximityDomainValid;
-  UINT32                 ProximityDomain;
+  BOOLEAN                  ProximityDomainValid;
+  UINT32                   ProximityDomain;
 
   // Memory Info
-  //  UINT32                     DpaRangeCount;
-  //  MEMORY_RANGE_INFO          *DpaRanges;
-  //  UINT32                     HpaRangeCount;
-  //  MEMORY_RANGE_INFO          *HpaRanges;
+  CDAT_HEADER              *Cdat;
+  UINT8                    HdmDecoderCount;
+  UINT32                   RangeCount;
+  CXL_MEMORY_RANGE_INFO    *RangeInfo; // Maps to Range registers in devices, and stores Range info for HDM programming in other types
+
+  // Memory Region Info
+  UINT32                   MemoryRegionCount;
+  EFI_HANDLE               *MemoryRegionHandles;
 };
 
 #endif /* __CXL_ENTITY_PROTOCOL_H__ */

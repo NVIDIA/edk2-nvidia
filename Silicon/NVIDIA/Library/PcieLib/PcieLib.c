@@ -117,15 +117,16 @@ PcieLibIsHeaderType (
   - The 64-bit BAR at that offset, with the next index populated with PCIE_UNUSED_BAR
     because that offset was used for the upper bits of the previous BAR.
 
-  Note: If bit 0 is set in the output, it indicates the BAR is in IO space.
+  The IsIoBar buffer will be populated with TRUE if the BAR at that index is in IO space, FALSE otherwise.
 
-  @param[in] PciIo    Pci Io Protocol.
-  @param[in] MaxBars  On input, pointer to the number of BARs to read. On output,
-                      the number of BARs read.
-  @param[out] Bars    The Buffer to hold the BARs.
+  @param[in] PciIo     Pci Io Protocol.
+  @param[in] MaxBars   On input, pointer to the number of BARs to read. On output,
+                       the number of BARs read.
+  @param[out] Bars     The Buffer to hold the BAR addresses.
+  @param[out] IsIoBar  The Buffer to hold indicator for whether the BAR is in IO space.
 
   @retval EFI_SUCCESS            The bars were read successfully.
-  @retval EFI_INVALID_PARAMETER  PciIo or Bars is NULL.
+  @retval EFI_INVALID_PARAMETER  PciIo or (Bars and IsIoBar) are NULL.
   @retval Other                  The bars could not be read.
 
 **/
@@ -134,7 +135,8 @@ EFIAPI
 PcieLibReadBars (
   IN EFI_PCI_IO_PROTOCOL  *PciIo,
   IN UINT32               *MaxBars,
-  OUT UINT64              *Bars
+  OUT UINT64              *Bars OPTIONAL,
+  OUT BOOLEAN             *IsIoBar OPTIONAL
   )
 {
   EFI_STATUS         Status;
@@ -143,7 +145,7 @@ PcieLibReadBars (
   BOOLEAN            Is64BitBar;
   UINT32             LocalMaxBars;
 
-  if ((PciIo == NULL) || (MaxBars == NULL) || (Bars == NULL)) {
+  if ((PciIo == NULL) || (MaxBars == NULL) || ((Bars == NULL) && (IsIoBar == NULL))) {
     return EFI_INVALID_PARAMETER;
   }
 
@@ -164,19 +166,47 @@ PcieLibReadBars (
       return Status;
     }
 
+    DEBUG ((DEBUG_VERBOSE, "%a: PCI BAR at index %u: 0x%lx\n", __FUNCTION__, BarIndex, BarRegister.Uint32));
+
     if (Is64BitBar) {
       ASSERT (BarIndex > 0);
-      Bars[BarIndex-1] += ((UINT64)BarRegister.Uint32) << 32;
-      Bars[BarIndex]    = PCIE_UNUSED_BAR;
-      Is64BitBar        = FALSE;
-    } else if (BarRegister.IoBits.MemorySpaceIndicator == PCIE_BAR_MEMORY_SPACE_INDICATOR_IO) {
-      // IO Bars are always 32 bit, and have MemorySpaceIndicator set
-      Bars[BarIndex] = (UINT64)BarRegister.Uint32;
+      if (Bars != NULL) {
+        Bars[BarIndex-1] += ((UINT64)BarRegister.Uint32) << 32;
+        Bars[BarIndex]    = PCIE_UNUSED_BAR;
+      }
+
+      if (IsIoBar != NULL) {
+        IsIoBar[BarIndex] = IsIoBar[BarIndex-1];
+      }
+
+      Is64BitBar = FALSE;
+    } else if (BarRegister.IoBits.IoSpaceIndicator == PCIE_BAR_SPACE_INDICATOR_IO) {
+      // IO Bars are always 32 bit, and have IoSpaceIndicator set
+      if (Bars != NULL) {
+        Bars[BarIndex] = (UINT64)BarRegister.IoBits.Addr31_2 << PCIE_BAR_SPACE_IO_SHIFT;
+      }
+
+      if (IsIoBar != NULL) {
+        IsIoBar[BarIndex] = TRUE;
+      }
     } else if (BarRegister.MemBits.MemoryType == PCIE_BAR_MEMORY_TYPE_32BIT) {
-      Bars[BarIndex] = ((UINT64)BarRegister.MemBits.Addr31_4) << 4;
+      if (Bars != NULL) {
+        Bars[BarIndex] = ((UINT64)BarRegister.MemBits.Addr31_4) << PCIE_BAR_SPACE_MEMORY_SHIFT;
+      }
+
+      if (IsIoBar != NULL) {
+        IsIoBar[BarIndex] = FALSE;
+      }
     } else if (BarRegister.MemBits.MemoryType == PCIE_BAR_MEMORY_TYPE_64BIT) {
-      Bars[BarIndex] = ((UINT64)BarRegister.MemBits.Addr31_4) << 4;
-      Is64BitBar     = TRUE;
+      if (Bars != NULL) {
+        Bars[BarIndex] = ((UINT64)BarRegister.MemBits.Addr31_4) << PCIE_BAR_SPACE_MEMORY_SHIFT;
+      }
+
+      if (IsIoBar != NULL) {
+        IsIoBar[BarIndex] = FALSE;
+      }
+
+      Is64BitBar = TRUE;
     } else {
       DEBUG ((DEBUG_ERROR, "%a: Unknown PCIE BAR memory type %x at index %u\n", __FUNCTION__, BarRegister.MemBits.MemoryType, BarIndex));
       return EFI_DEVICE_ERROR;
@@ -186,7 +216,13 @@ PcieLibReadBars (
   ASSERT (!Is64BitBar);
 
   for (BarIndex = 0; BarIndex < LocalMaxBars; BarIndex++) {
-    DEBUG ((DEBUG_VERBOSE, "%a: BAR %u: 0x%lx\n", __FUNCTION__, BarIndex, Bars[BarIndex]));
+    if (Bars != NULL) {
+      DEBUG ((DEBUG_VERBOSE, "%a: BAR %u: 0x%lx\n", __FUNCTION__, BarIndex, Bars[BarIndex]));
+    }
+
+    if (IsIoBar != NULL) {
+      DEBUG ((DEBUG_VERBOSE, "%a: IsIoBar %u: %d\n", __FUNCTION__, BarIndex, IsIoBar[BarIndex]));
+    }
   }
 
   *MaxBars = LocalMaxBars;
@@ -997,7 +1033,7 @@ PcieLibLocateMmioRegisterBlock (
 
   // Read the PCI header BARs
   NumBars = ARRAY_SIZE (Bars);
-  Status  = PcieLibReadBars (PciIo, &NumBars, Bars);
+  Status  = PcieLibReadBars (PciIo, &NumBars, Bars, NULL);
   if (EFI_ERROR (Status)) {
     return Status;
   }

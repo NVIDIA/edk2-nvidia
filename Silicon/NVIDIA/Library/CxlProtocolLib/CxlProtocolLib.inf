@@ -1,0 +1,46 @@
+#
+#  SPDX-FileCopyrightText:  Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = CxlProtocolLib
+  FILE_GUID                      = fae98be6-c531-41c0-ad61-d5f90606a858
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = CxlProtocolLib
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  CdatLib
+  CxlLib
+  CxlMemoryRegionLib
+  DebugLib
+  DevicePathLib
+  DoeLib
+  IoLib
+  PcieLib
+  PrintLib
+  ProtocolHelperLib
+  SortLib
+  UefiBootServicesTableLib
+  TegraPlatformInfoLib
+
+[Sources.common]
+  CxlProtocolLib.c
+  CxlProtocolDumpLib.c
+  HardcodedCdatType2Sim.c
+
+[Protocols]
+  gEfiPciIoProtocolGuid
+  gNVIDIACxlEntityProtocolGuid
+  gNVIDIACxlMemoryRegionProtocolGuid
+  gNVIDIAPciRootBridgeConfigurationIoProtocolGuid
+  gNVIDIAPciHostBridgeConfigurationProtocolGuid

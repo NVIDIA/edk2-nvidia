@@ -27,6 +27,7 @@
 
 [LibraryClasses]
   CxlLib
+  CxlProtocolLib
   DebugLib
   MemoryAllocationLib
   PcieLib

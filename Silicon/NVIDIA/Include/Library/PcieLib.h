@@ -24,11 +24,14 @@
 #define PCIE_MAX_TYPE0_BARS  6
 #define PCIE_MAX_TYPE1_BARS  2
 
-#define PCIE_BAR_MEMORY_SPACE_INDICATOR_MEM  0x0
-#define PCIE_BAR_MEMORY_SPACE_INDICATOR_IO   0x1
+#define PCIE_BAR_SPACE_INDICATOR_MEM  0x0
+#define PCIE_BAR_SPACE_INDICATOR_IO   0x1
 
 #define PCIE_BAR_MEMORY_TYPE_32BIT  0x0
 #define PCIE_BAR_MEMORY_TYPE_64BIT  0x2
+
+#define PCIE_BAR_SPACE_MEMORY_SHIFT  4
+#define PCIE_BAR_SPACE_IO_SHIFT      2
 
 typedef union {
   struct {
@@ -38,9 +41,9 @@ typedef union {
     UINT32    Addr31_4             : 28;
   } MemBits;
   struct {
-    UINT32    MemorySpaceIndicator : 1;
-    UINT32    Reserved_0           : 1;
-    UINT32    Addr31_2             : 30;
+    UINT32    IoSpaceIndicator : 1;
+    UINT32    Reserved_0       : 1;
+    UINT32    Addr31_2         : 30;
   } IoBits;
   UINT32    Uint32;
 } PCIE_BAR_REGISTER;
@@ -164,6 +167,55 @@ typedef struct {
   PCI_EXPRESS_MRBL_LOCATOR_REGISTER           Locator[0];
 } PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL;
 
+#define PCI_EXPRESS_EXTENDED_CAPABILITY_DATA_OBJECT_EXCHANGE_ID  0x002E
+
+typedef struct {
+  union {
+    struct {
+      UINT32    InterruptSupport       : 1;
+      UINT32    InterruptMessageNumber : 11;
+      UINT32    Reserved               : 20;
+    } Bits;
+    UINT32    Uint32;
+  };
+} PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_CAPABILITY_REGISTER_V1;
+
+typedef struct {
+  union {
+    struct {
+      UINT32    Abort           : 1;
+      UINT32    InterruptEnable : 1;
+      UINT32    Reserved        : 29;
+      UINT32    Go              : 1;
+    } Bits;
+    UINT32    Uint32;
+  };
+} PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_CONTROL_REGISTER_V1;
+
+typedef struct {
+  union {
+    struct {
+      UINT32    Busy            : 1;
+      UINT32    InterruptStatus : 1;
+      UINT32    Error           : 1;
+      UINT32    Reserved        : 28;
+      UINT32    DataObjectReady : 1;
+    } Bits;
+    UINT32    Uint32;
+  };
+} PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_STATUS_REGISTER_V1;
+
+typedef struct {
+  PCI_EXPRESS_EXTENDED_CAPABILITIES_HEADER                        Header;
+  PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_CAPABILITY_REGISTER_V1    Capability;
+  PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_CONTROL_REGISTER_V1       Control;
+  PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_STATUS_REGISTER_V1        Status;
+  UINT32                                                          WriteDataMailbox;
+  UINT32                                                          ReadDataMailbox;
+} PCI_EXPRESS_EXTENDED_CAPABILITIES_DOE_V1;
+
+#define PCI_EXPRESS_EXTENDED_CAPABILITY_DATA_OBJECT_EXCHANGE_VERSION  0x01
+
 //
 // Functions that deal with PCI
 //
@@ -213,15 +265,16 @@ PcieLibIsHeaderType (
   - The 64-bit BAR at that offset, with the next index populated with PCIE_UNUSED_BAR
     because that offset was used for the upper bits of the previous BAR.
 
-  Note: If bit 0 is set in the output, it indicates the BAR is in IO space.
+  The IsIoBar buffer will be populated with TRUE if the BAR at that index is in IO space, FALSE otherwise.
 
   @param[in] PciIo     Pci Io Protocol.
   @param[in] MaxBars   On input, pointer to the number of BARs to read. On output,
                        the number of BARs read.
   @param[out] Bars     The Buffer to hold the BARs.
+  @param[out] IsIoBar  The Buffer to hold indicator for whether the BAR is in IO space.
 
   @retval EFI_SUCCESS            The bars were read successfully.
-  @retval EFI_INVALID_PARAMETER  PciIo or Bars is NULL.
+  @retval EFI_INVALID_PARAMETER  PciIo or (Bars and IsIoBar) are NULL.
   @retval Other                  The bars could not be read.
 
 **/
@@ -230,7 +283,8 @@ EFIAPI
 PcieLibReadBars (
   IN EFI_PCI_IO_PROTOCOL  *PciIo,
   IN UINT32               *MaxBars,
-  OUT UINT64              *Bars
+  OUT UINT64              *Bars OPTIONAL,
+  OUT BOOLEAN             *IsIoBar OPTIONAL
   );
 
 /**

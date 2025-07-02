@@ -103,6 +103,64 @@ CdatLibLocateDsemtsByDsmasHandle (
 }
 
 /**
+  Determine whether the CDAT structure is DSLBIS type and matches the DsmasHandle.
+
+  @param[in] Cdat               Cdat pointer.
+  @param[in] DsmasHandle        The DsmasHandle to check for.
+
+  @retval TRUE              Cdat is DSLBIS with the given DsmasHandle.
+  @retval FALSE             Cdat is not DSLBIS or does not match the given DsmasHandle.
+**/
+STATIC
+BOOLEAN
+CdatLibLocateDslbisByDsmasHandle (
+  IN CDAT_STRUCTURE_HEADER  *CdatStructure,
+  IN UINT32                 DsmasHandle
+  )
+{
+  if (CdatStructure->Type == CDAT_STRUCTURE_TYPE_DSLBIS) {
+    return ((DSLBIS_STRUCTURE *)CdatStructure)->Handle == DsmasHandle;
+  } else {
+    return FALSE;
+  }
+}
+
+/**
+  Determine whether the CDAT structure is SSLBIS type and matches the PortId.
+
+  @param[in] Cdat               Cdat pointer.
+  @param[in] PortId             The PortId to check for.
+
+  @retval TRUE              Cdat is SSLBIS with the given PortId.
+  @retval FALSE             Cdat is not SSLBIS or does not match the given PortId.
+**/
+STATIC
+BOOLEAN
+CdatLibLocateSslbisByPortId (
+  IN CDAT_STRUCTURE_HEADER  *CdatStructure,
+  IN UINT32                 PortId
+  )
+{
+  if (CdatStructure->Type == CDAT_STRUCTURE_TYPE_SSLBIS) {
+    SSLBIS_STRUCTURE  *Sslbis = (SSLBIS_STRUCTURE *)CdatStructure;
+    // Check if any entry matches the PortId
+    UINT32  EntryCount = (Sslbis->Header.Length - sizeof (SSLBIS_STRUCTURE)) / sizeof (SSLB_ENTRY);
+    for (UINT32 i = 0; i < EntryCount; i++) {
+      if ((Sslbis->Entry[i].PortXId == (UINT16)PortId) ||
+          (Sslbis->Entry[i].PortYId == (UINT16)PortId) ||
+          (Sslbis->Entry[i].PortXId == SSLB_ENTRY_PORT_ANY) ||
+          (Sslbis->Entry[i].PortYId == SSLB_ENTRY_PORT_ANY) ||
+          (PortId == SSLB_ENTRY_PORT_ANY))
+      {
+        return TRUE;
+      }
+    }
+  }
+
+  return FALSE;
+}
+
+/**
   Get the pointer to the next CDAT structure matching the condition.
 
   When searching for multiple instances of structures, pass in the NextStructure
@@ -298,6 +356,70 @@ CdatLibLocateDsemtsHandle (
 }
 
 /**
+  Get the pointer to the next CDAT DSLBIS structure matching the DsmasHandle.
+
+  When searching for multiple instances of structures, pass in the NextStructure
+  pointer from the previous call as the starting pointer to continue the search.
+
+  Pass in a pointer to NULL to start the search at the beginning.
+
+  @param[in] Cdat             Cdat pointer.
+  @param[in] DsmasHandle      The DsmasHandle to locate.
+  @param[inout] Pointer       Starting pointer on entry, found pointer on success.
+  @param[out] NextStructure   Pointer to the next CDAT structure of any type.
+
+  @retval EFI_SUCCESS      Successfully located a DSLBIS structure with the DsmasHandle.
+  @retval EFI_INVALID_PARAMETER Cdat is NULL or Pointer is NULL.
+  @retval EFI_NOT_FOUND    Structure not found.
+  @retval EFI_UNSUPPORTED  Structure version is too low.
+  @retval Others           Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CdatLibLocateDslbisHandle (
+  IN CDAT_HEADER                *Cdat,
+  IN UINT8                      DsmasHandle,
+  IN OUT CDAT_STRUCTURE_HEADER  **Pointer,
+  OUT CDAT_STRUCTURE_HEADER     **NextStructure OPTIONAL
+  )
+{
+  return CdatLibLocateCdat (Cdat, CdatLibLocateDslbisByDsmasHandle, DsmasHandle, Pointer, NextStructure);
+}
+
+/**
+  Get the pointer to the next CDAT SSLBIS structure matching the PortId.
+
+  When searching for multiple instances of structures, pass in the NextStructure
+  pointer from the previous call as the starting pointer to continue the search.
+
+  Pass in a pointer to NULL to start the search at the beginning.
+
+  @param[in] Cdat             Cdat pointer.
+  @param[in] PortId           The PortId to locate
+  @param[inout] Pointer       Starting pointer on entry, found pointer on success.
+  @param[out] NextStructure   Pointer to the next CDAT structure of any type.
+
+  @retval EFI_SUCCESS      Successfully located a SSLBIS structure with the PortId.
+  @retval EFI_INVALID_PARAMETER Cdat is NULL or Pointer is NULL.
+  @retval EFI_NOT_FOUND    Structure not found.
+  @retval EFI_UNSUPPORTED  Structure version is too low.
+  @retval Others           Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CdatLibLocateSslbisPort (
+  IN CDAT_HEADER                *Cdat,
+  IN UINT16                     PortId,
+  IN OUT CDAT_STRUCTURE_HEADER  **Pointer,
+  OUT CDAT_STRUCTURE_HEADER     **NextStructure OPTIONAL
+  )
+{
+  return CdatLibLocateCdat (Cdat, CdatLibLocateSslbisByPortId, PortId, Pointer, NextStructure);
+}
+
+/**
   Get the memory requested by the CDAT.
 
   @param[in] Cdat             Cdat pointer.
@@ -373,6 +495,7 @@ CdatLibDumpCdat (
 {
   CDAT_STRUCTURE_HEADER  *StructureHeader;
   UINT32                 *Data;
+  UINT32                 EntryIndex;
 
   if (Cdat == NULL) {
     DEBUG ((DebugLevel, "%a: Cdat is NULL\n", __FUNCTION__));
@@ -395,10 +518,10 @@ CdatLibDumpCdat (
     switch (StructureHeader->Type) {
       case CDAT_STRUCTURE_TYPE_DSMAS:
         DEBUG ((DebugLevel, "%a:     DSMAS\n", __FUNCTION__));
-        DEBUG ((DebugLevel, "%a:     DsmadHandle = 0x%02x\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->DsmadHandle));
-        DEBUG ((DebugLevel, "%a:     Flags = 0x%02x\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->Flags.Uint8));
-        DEBUG ((DebugLevel, "%a:     DpaBase = 0x%016llx\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->DpaBase));
-        DEBUG ((DebugLevel, "%a:     DpaLength = 0x%016llx\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->DpaLength));
+        DEBUG ((DebugLevel, "%a:       DsmadHandle = 0x%02x\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->DsmadHandle));
+        DEBUG ((DebugLevel, "%a:       Flags = 0x%02x\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->Flags.Uint8));
+        DEBUG ((DebugLevel, "%a:       DpaBase = 0x%016llx\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->DpaBase));
+        DEBUG ((DebugLevel, "%a:       DpaLength = 0x%016llx\n", __FUNCTION__, ((DSMAS_STRUCTURE *)StructureHeader)->DpaLength));
         break;
       case CDAT_STRUCTURE_TYPE_DSLBIS:
         DEBUG ((DebugLevel, "%a:     DSLBIS\n", __FUNCTION__));
@@ -412,9 +535,20 @@ CdatLibDumpCdat (
         break;
       case CDAT_STRUCTURE_TYPE_DSMSCIS:
         DEBUG ((DebugLevel, "%a:     DSMSCIS\n", __FUNCTION__));
+        DEBUG ((DebugLevel, "%a:       DsmasHandle = 0x%02x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->DsmasHandle));
+        DEBUG ((DebugLevel, "%a:       MemorySideCacheSize = 0x%016llx\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->MemorySideCacheSize));
+        DEBUG ((DebugLevel, "%a:       CacheAttributes = 0x%08x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->CacheAttributes.Uint32));
+        DEBUG ((DebugLevel, "%a:       TotalCacheLevels = 0x%02x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->CacheAttributes.Bits.TotalCacheLevels));
+        DEBUG ((DebugLevel, "%a:       CacheLevel = 0x%02x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->CacheAttributes.Bits.CacheLevel));
+        DEBUG ((DebugLevel, "%a:       CacheAssociativity = 0x%02x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->CacheAttributes.Bits.CacheAssociativity));
+        DEBUG ((DebugLevel, "%a:       WritePolicy = 0x%02x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->CacheAttributes.Bits.WritePolicy));
+        DEBUG ((DebugLevel, "%a:       CacheLineSize = 0x%04x\n", __FUNCTION__, ((DSMSCIS_STRUCTURE *)StructureHeader)->CacheAttributes.Bits.CacheLineSize));
         break;
       case CDAT_STRUCTURE_TYPE_DSIS:
         DEBUG ((DebugLevel, "%a:     DSIS\n", __FUNCTION__));
+        DEBUG ((DebugLevel, "%a:       Handle = 0x%02x\n", __FUNCTION__, ((DSIS_STRUCTURE *)StructureHeader)->Handle));
+        DEBUG ((DebugLevel, "%a:       Flags = 0x%02x\n", __FUNCTION__, ((DSIS_STRUCTURE *)StructureHeader)->Flags.Uint8));
+        DEBUG ((DebugLevel, "%a:       InitiatorWithMemoryAttached = 0x%01x\n", __FUNCTION__, ((DSIS_STRUCTURE *)StructureHeader)->Flags.Bits.InitiatorWithMemoryAttached));
         break;
       case CDAT_STRUCTURE_TYPE_DSEMTS:
         DEBUG ((DebugLevel, "%a:     DSEMTS\n", __FUNCTION__));
@@ -425,6 +559,14 @@ CdatLibDumpCdat (
         break;
       case CDAT_STRUCTURE_TYPE_SSLBIS:
         DEBUG ((DebugLevel, "%a:     SSLBIS\n", __FUNCTION__));
+        DEBUG ((DebugLevel, "%a:       DataType = 0x%02x\n", __FUNCTION__, ((SSLBIS_STRUCTURE *)StructureHeader)->DataType));
+        DEBUG ((DebugLevel, "%a:       EntryBaseUnit = 0x%016llx\n", __FUNCTION__, ((SSLBIS_STRUCTURE *)StructureHeader)->EntryBaseUnit));
+        for (EntryIndex = 0; EntryIndex < ((StructureHeader->Length - OFFSET_OF (SSLBIS_STRUCTURE, Entry[0])) / sizeof (SSLB_ENTRY)); EntryIndex++) {
+          DEBUG ((DebugLevel, "%a:       Entry[%u].PortXId = 0x%04x\n", __FUNCTION__, EntryIndex, ((SSLBIS_STRUCTURE *)StructureHeader)->Entry[EntryIndex].PortXId));
+          DEBUG ((DebugLevel, "%a:       Entry[%u].PortYId = 0x%04x\n", __FUNCTION__, EntryIndex, ((SSLBIS_STRUCTURE *)StructureHeader)->Entry[EntryIndex].PortYId));
+          DEBUG ((DebugLevel, "%a:       Entry[%u].LatencyOrBandwidth = 0x%04x\n", __FUNCTION__, EntryIndex, ((SSLBIS_STRUCTURE *)StructureHeader)->Entry[EntryIndex].LatencyOrBandwidth));
+        }
+
         break;
       default:
         DEBUG ((DebugLevel, "%a:     Unknown type 0x%02x\n", __FUNCTION__, StructureHeader->Type));
@@ -432,7 +574,7 @@ CdatLibDumpCdat (
     }
 
     for (int i = 0; i < ((StructureHeader->Length - sizeof (CDAT_STRUCTURE_HEADER)) / sizeof (UINT32)); i++) {
-      DEBUG ((DebugLevel, "%a:     Data[%d] = 0x%08x\n", __FUNCTION__, i, Data[i]));
+      DEBUG ((DebugLevel, "%a:     RawData[%d] = 0x%08x\n", __FUNCTION__, i, Data[i]));
     }
 
     StructureHeader = (CDAT_STRUCTURE_HEADER *)((UINT8 *)StructureHeader + StructureHeader->Length);

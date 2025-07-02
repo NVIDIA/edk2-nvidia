@@ -32,6 +32,20 @@ typedef struct {
   BOOLEAN                       TargetDomain;
 } NUMA_INFO_DOMAIN_INFO;
 
+typedef struct {
+  UINT64    ReadLatencyBase;
+  UINT64    WriteLatencyBase;
+  UINT64    ReadBandwidthBase;
+  UINT64    WriteBandwidthBase;
+} NUMA_DISTANCE_BASES;
+
+typedef struct {
+  UINT16    ReadLatency;
+  UINT16    WriteLatency;
+  UINT16    ReadBandwidth;
+  UINT16    WriteBandwidth;
+} NUMA_DISTANCES;
+
 /**
   Returns limits of the proximity domains
 

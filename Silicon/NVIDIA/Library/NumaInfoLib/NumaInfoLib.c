@@ -383,7 +383,6 @@ NumaInfoLibConstructor (
   EFI_HANDLE                                        *GpuHandleBuffer   = NULL;
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo;
   EFI_PCI_IO_PROTOCOL                               *PciIo;
-  UINTN                                             SocketId;
   UINTN                                             SegmentNumber;
   UINTN                                             BusNumber;
   UINTN                                             DeviceNumber;
@@ -660,35 +659,6 @@ NumaInfoLibConstructor (
         continue;
       }
 
-      Status = CxlEntityProtocol->PciIo->GetLocation (CxlEntityProtocol->PciIo, &SegmentNumber, &BusNumber, &DeviceNumber, &FunctionNumber);
-      if (EFI_ERROR (Status)) {
-        continue;
-      }
-
-      SocketId = -1;
-      for (RootBridgeIndex = 0; RootBridgeIndex < NumberOfRootBridges; RootBridgeIndex++) {
-        Status = gBS->HandleProtocol (
-                        RootBridgeHandles[RootBridgeIndex],
-                        &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
-                        (VOID **)&RootBridgeCfgIo
-                        );
-        if (EFI_ERROR (Status)) {
-          continue;
-        }
-
-        if (SegmentNumber != RootBridgeCfgIo->SegmentNumber) {
-          continue;
-        }
-
-        SocketId = RootBridgeCfgIo->SocketID;
-        break;
-      }
-
-      if (SocketId == -1) {
-        DEBUG ((DEBUG_ERROR, "%a: Failed to determine SocketId for Cxl Entity - skipping\n", __FUNCTION__));
-        continue;
-      }
-
       mNumaInfo[NumaIndex].DeviceType = NUMA_INFO_TYPE_PCIE;
       // JDS TODO - should we read the cxl.cache (initiator) and cxl.memory (target) fields instead?
       switch (CxlEntityProtocol->Type) {
@@ -717,10 +687,10 @@ NumaInfoLibConstructor (
         CxlDomainIndex++;
       }
 
-      mNumaInfo[NumaIndex].SocketId                      = SocketId;
+      mNumaInfo[NumaIndex].SocketId                      = CxlEntityProtocol->Socket;
       mNumaInfo[NumaIndex].DeviceHandleType              = EFI_ACPI_6_6_PCI_DEVICE_HANDLE;
-      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = SwapBytes16 (BusNumber << 8 | DeviceNumber << 3 | FunctionNumber);
-      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = SegmentNumber;
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = SwapBytes16 (CxlEntityProtocol->Bus << 8 | CxlEntityProtocol->Device << 3 | CxlEntityProtocol->Function);
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = CxlEntityProtocol->Segment;
       NumaIndex++;
     }
   }

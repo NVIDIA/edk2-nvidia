@@ -1,0 +1,29 @@
+#
+#  SPDX-FileCopyrightText:  Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = CxlMemoryRegionLib
+  FILE_GUID                      = 650f20dd-1004-48d9-a944-f12e51ae0a82
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = CxlMemoryRegionLib
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+
+[Sources.common]
+  CxlMemoryRegionLib.c
+
+[Protocols]
+  gNVIDIACxlMemoryRegionProtocolGuid
