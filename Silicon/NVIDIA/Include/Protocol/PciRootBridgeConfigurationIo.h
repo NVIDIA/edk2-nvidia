@@ -84,6 +84,7 @@ struct _NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL {
   UINT8                                                      RpID;
 
   UINT32                                                     OSCCtrl;
+  UINT32                                                     CxlOSCCtrl;
   UINT64                                                     EcamBase;
 
   ///

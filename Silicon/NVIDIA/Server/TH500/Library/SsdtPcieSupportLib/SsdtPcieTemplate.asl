@@ -1,7 +1,7 @@
 /** @file
   SSDT Pci Osc (Operating System Capabilities)
 
-  SPDX-FileCopyrightText: Copyright (c) 2022-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
   Copyright (c) 2021, Arm Limited. All rights reserved.<BR>
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -36,18 +36,25 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
     //
     // OS Control Handoff
     //
-    Local1 = Zero // PCI _OSC Control Field value
+    Local1 = Zero // PCI/CXL _OSC Control Field value
+
+    // Store UUID comparisons for reuse
+    Local2 = LEqual (Arg0, ToUUID ("33DB4D5B-1FF7-401C-9657-7441C03DD766")) // PCIe
+    Local3 = LEqual (Arg0, ToUUID ("68F2D50B-C469-4D8A-BD3D-941A103FD3FC")) // CXL
 
     // It gets overwritten runtime based on the approach selected
     // Currently we have two approaches supported viz. Firmware-First and OS-First
     Name (OSCC, 0x0)
+    // Similar to OSCC, but for CXL
+    Name (COSC, 0x0)
 
-    // Create DWord-addressable fields from the Capabilities Buffer
+    // Create DWord-addressable fields from the Capabilities Buffer for PCIe
     CreateDWordField (Arg3, 0, CDW1)
     CreateDWordField (Arg3, 8, CDW3)
 
-    // Check for proper UUID
-    If (LEqual (Arg0,ToUUID ("33DB4D5B-1FF7-401C-9657-7441C03DD766"))) {
+    // Check for PCIe or CXL UUID
+    If (Local2 || Local3) {
+      // Handle the common PCIe portion
 
       // Save Capabilities DWord3
       Store (CDW3, Local1)
@@ -64,6 +71,32 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
 
       // Update DWORD3 in the buffer
       Store (Local1,CDW3)
+
+      If (Local3) { // CXL UUID
+        // CXL fields
+        CreateDWordField (Arg3, 12, CDW4)
+        CreateDWordField (Arg3, 16, CDW5)
+
+        // Check for VH capability (bit1 set), since spec says either that or RCD/RCH is required, and we don't support RCD/RCH
+        Store (CDW4, Local1)
+        And(Local1,0x2,Local1)
+        If (LNotEqual (Local1, 0x2)) {
+          // If VH is not supported by OS, don't give OS any control
+          Store (0x0, Local1)
+        } Else {
+          // If VH is supported, mask control with what we allow
+          Store (CDW5, Local1)
+          And(Local1,COSC,Local1)
+        }
+
+        If (LNotEqual (CDW5, Local1)) {  // Capabilities bits were masked
+          Or (CDW1, 0x10, CDW1)
+        }
+
+        // Update DWORD5 in the buffer
+        Store (Local1,CDW5)
+      }
+
       Return (Arg3)
     } Else {
       Or (CDW1, 4, CDW1) // Unrecognized UUID

@@ -64,8 +64,8 @@ GeneratePciDSDForExtPort (
   EFI_HANDLE              *Handles = NULL;
   UINTN                   NumberOfHandles;
   UINTN                   CurrentHandle;
-  BOOLEAN                 IsExternalFacingPort;
-  EFI_GUID                ExtPortGUID = DSD_EXTERNAL_FACING_PORT_GUID;
+  BOOLEAN                 IsExternalFacingPort = FALSE;
+  EFI_GUID                ExtPortGUID          = DSD_EXTERNAL_FACING_PORT_GUID;
 
   Status = gBS->LocateHandleBuffer (
                   ByProtocol,
@@ -954,6 +954,19 @@ AddOscMethod (
       Status = AmlNameOpUpdateInteger (OSCCNode, RootBridgeCfgIo->OSCCtrl);
       if (EFI_ERROR (Status)) {
         goto error_handler;
+      }
+
+      if (RootBridgeCfgIo->IsCxlRootBridge) {
+        AML_OBJECT_NODE_HANDLE  CxlOSCCNode;
+        Status = AmlFindNode (OscNode, "COSC", &CxlOSCCNode);
+        if (EFI_ERROR (Status)) {
+          goto error_handler;
+        }
+
+        Status = AmlNameOpUpdateInteger (CxlOSCCNode, RootBridgeCfgIo->CxlOSCCtrl);
+        if (EFI_ERROR (Status)) {
+          goto error_handler;
+        }
       }
 
       break;

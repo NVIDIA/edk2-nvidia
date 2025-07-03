@@ -1904,7 +1904,10 @@ ParseRpNode (
   RpInfo->PcieRootBridgeConfigurationIo.OSCCtrl         = (PCIE_FW_OSC_CTRL_PCIE_NATIVE_HP |
                                                            PCIE_FW_OSC_CTRL_PCIE_CAP_STRUCTURE |
                                                            PCIE_FW_OSC_CTRL_LTR);
+
   // TODO: Give AER and DPC capabilities to OS based on early boot vars (when they are available)
+
+  RpInfo->PcieRootBridgeConfigurationIo.CxlOSCCtrl = 0;
 
   RootBridge->Segment               = Private->Segment;
   RootBridge->Supports              = 0;
