@@ -50,3 +50,4 @@
   gNVIDIATokenSpaceGuid.PcdEthernetBaseAddr
   gNVIDIATokenSpaceGuid.PcdEthernetSize
   gNVIDIATokenSpaceGuid.PcdEthernetIntrId
+  gNVIDIATokenSpaceGuid.PcdLfaIntrId

@@ -17,7 +17,7 @@ DefinitionBlock("SsdtLfa_t410.aml", "SSDT", 2, "NVIDIA", "HF_T410", 0x00000001) 
 
       Name (_CRS, ResourceTemplate () {
       // Interrupt signaling the updated Firmware Store.
-      Interrupt(ResourceConsumer, Edge, ActiveHigh, Exclusive) { 861 } // Per ATF team Interrupt#885 will be used for LFA Kernal notification.
+      Interrupt(ResourceConsumer, Edge, ActiveHigh, Exclusive) { FixedPcdGet32(PcdLfaIntrId) }
       })
       // _DSD -- Holds map between field names and objects within the _CRS
       Name (_DSD, Package () {

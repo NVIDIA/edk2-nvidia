@@ -635,6 +635,9 @@
 # halt boot if cross-socket FW mismatch is detected
   gNVIDIATokenSpaceGuid.PcdHaltOnCrossSocketFwVersionMismatch|FALSE|BOOLEAN|0x000001A6
 
+#LFA Interrupt ID
+  gNVIDIATokenSpaceGuid.PcdLfaIntrId|0|UINT32|0x0000017C
+
 [PcdsFeatureFlag]
 #OPTEE presence
   gNVIDIATokenSpaceGuid.PcdOpteePresent|FALSE|BOOLEAN|0x00000067

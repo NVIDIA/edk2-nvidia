@@ -1655,6 +1655,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !ifdef CONFIG_SOC_T41X
 [PcdsFixedAtBuild]
   gNVIDIATokenSpaceGuid.PcdMpamSocketShift|38
+  gNVIDIATokenSpaceGuid.PcdLfaIntrId|961
 
 [PcdsDynamicDefault.common.T410]
   # SBSA Watchdog
