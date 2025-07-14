@@ -36,7 +36,7 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
     //
     // OS Control Handoff
     //
-    Local1 = Zero // PCI/CXL _OSC Control Field value
+    Local1 = Zero // Scratch space for local calculations
 
     // Store UUID comparisons for reuse
     Local2 = LEqual (Arg0, ToUUID ("33DB4D5B-1FF7-401C-9657-7441C03DD766")) // PCIe
@@ -50,6 +50,14 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
 
     // Create DWord-addressable fields from the Capabilities Buffer for PCIe
     CreateDWordField (Arg3, 0, CDW1)
+
+    // Check for the correct number of capability DWORDs (3 for PCIe, 5 for
+    // CXL) before creating the fields that read past the first one
+    If ((Local2 && LLess (Arg2, 3)) || (Local3 && LLess (Arg2, 5))) {
+      Or (CDW1, 2, CDW1) // Bit 1: _OSC failure (request/query could not be processed)
+      Return (Arg3)
+    }
+
     CreateDWordField (Arg3, 8, CDW3)
 
     // Check for PCIe or CXL UUID
@@ -72,7 +80,7 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
       // Update DWORD3 in the buffer
       Store (Local1,CDW3)
 
-      If (Local3) { // CXL UUID
+      If (LGreaterEqual (Arg2, 5)) { // CXL arguments are present
         // CXL fields
         CreateDWordField (Arg3, 12, CDW4)
         CreateDWordField (Arg3, 16, CDW5)
