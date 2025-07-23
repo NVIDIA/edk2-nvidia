@@ -1213,6 +1213,13 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
   gEfiMdeModulePkgTokenSpaceGuid.PcdFindLoadOptionIgnoreDescription|TRUE
 
+  #
+  # SBSA Watchdog - always override the ArmPkg.dec values
+  #
+  gArmTokenSpaceGuid.PcdGenericWatchdogControlBase|0
+  gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase|0
+  gArmTokenSpaceGuid.PcdGenericWatchdogEl2IntrNum|0
+
 [PcdsDynamicExDefault]
 !ifdef CONFIG_NVIDIA_DISPLAY
 !ifdef CONFIG_SOC_T23X
@@ -1355,13 +1362,6 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   # Hsp Doorbell Region Size
   #
   gNVIDIATokenSpaceGuid.PcdHspDoorbellRegionSize|0x100
-
-  #
-  # SBSA Watchdog - always override the ArmPkg.dec values
-  #
-  gArmTokenSpaceGuid.PcdGenericWatchdogControlBase|0
-  gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase|0
-  gArmTokenSpaceGuid.PcdGenericWatchdogEl2IntrNum|0
 
   #
   #  NVIDIA system firmware image GUIDs
@@ -1576,6 +1576,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 [PcdsFixedAtBuild]
   gNVIDIATokenSpaceGuid.PcdEthernetIntrId|0xFA
   gNVIDIATokenSpaceGuid.PcdMpamSocketShift|43
+  # SBSA Watchdog
+  gArmTokenSpaceGuid.PcdGenericWatchdogControlBase|0x000000000c6ab000
+  gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase|0x000000000c6aa000
+  gArmTokenSpaceGuid.PcdGenericWatchdogEl2IntrNum|39
 
   # FADT Fixed Feature Flags. TH500 declares a control-method power button
   # (PNP0C0C, \_SB.PWRB in Dsdt_TH500.asl), so PWR_BUTTON (BIT4 = 0x10) must
@@ -1636,11 +1640,6 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString|L"$(BUILDID_STRING)"
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareReleaseDateString|L"$(BUILD_DATE_TIME)"
 
-  # SBSA Watchdog
-  gArmTokenSpaceGuid.PcdGenericWatchdogControlBase|0x000000000c6ab000
-  gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase|0x000000000c6aa000
-  gArmTokenSpaceGuid.PcdGenericWatchdogEl2IntrNum|39
-
 [PcdsDynamicHii.common.TH500]
   gNVIDIATokenSpaceGuid.PcdEnabledPcieNicTopology|L"EnabledPcieNicTopology"|gNVIDIAPublicVariableGuid|0x0|{ 0x0, 0x0, 0x0, 0x0, 0x0 }|BS,NV
 
@@ -1656,12 +1655,12 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 [PcdsFixedAtBuild]
   gNVIDIATokenSpaceGuid.PcdMpamSocketShift|38
   gNVIDIATokenSpaceGuid.PcdLfaIntrId|961
-
-[PcdsDynamicDefault.common.T410]
   # SBSA Watchdog
   gArmTokenSpaceGuid.PcdGenericWatchdogControlBase|0x0000fe140363b000
   gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase|0x0000fe140363a000
   gArmTokenSpaceGuid.PcdGenericWatchdogEl2IntrNum|228
+
+[PcdsDynamicDefault.common.T410]
   # Firmware version
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString|L"$(BUILDID_STRING)"
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareReleaseDateString|L"$(BUILD_DATE_TIME)"

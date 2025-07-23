@@ -104,8 +104,8 @@
 #define T410_CPU_FLOORSWEEPING_DISABLE_SHFT_3  0
 
 // WDT
-#define T410_WDT_CTRL_BASE   0x0C6AB000
-#define T410_WDT_RFRSH_BASE  0x0C6AA000
+#define T410_WDT_CTRL_BASE   FixedPcdGet64 (PcdGenericWatchdogControlBase)
+#define T410_WDT_RFRSH_BASE  FixedPcdGet64 (PcdGenericWatchdogRefreshBase)
 
 // Platform SatMC Core
 #define T410_CPU_FLOORSWEEPING_SATMC_CORE_BIT_LO   25

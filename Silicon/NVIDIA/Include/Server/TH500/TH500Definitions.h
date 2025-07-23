@@ -91,8 +91,8 @@
 #define TH500_GIC_ITS_BASE_SOCKET_3  0x300022040000
 
 // WDT
-#define TH500_WDT_CTRL_BASE   0x0C6AB000
-#define TH500_WDT_RFRSH_BASE  0x0C6AA000
+#define TH500_WDT_CTRL_BASE   FixedPcdGet64 (PcdGenericWatchdogControlBase)
+#define TH500_WDT_RFRSH_BASE  FixedPcdGet64 (PcdGenericWatchdogRefreshBase)
 
 // SCRATCH
 #define TH500_SCRATCH_BASE_SOCKET_0  0x00000C390000ULL

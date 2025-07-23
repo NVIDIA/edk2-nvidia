@@ -49,6 +49,8 @@
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel
   gNVIDIATokenSpaceGuid.PcdCapsulePartitionEnabled
   gNVIDIATokenSpaceGuid.PcdCapsulePartitionSize
+  gArmTokenSpaceGuid.PcdGenericWatchdogControlBase
+  gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase
 
 [Pcd]
   gNVIDIATokenSpaceGuid.PcdNvFdtBlobBase
