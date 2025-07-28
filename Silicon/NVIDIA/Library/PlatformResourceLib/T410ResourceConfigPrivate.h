@@ -33,10 +33,10 @@
 #define BOOT_CHAIN_BAD           1
 
 /* Permanent carveouts */
-#define CARVEOUT_ROOT_RMM            1
-#define CARVEOUT_CSWP                2
-#define CARVEOUT_RAS_APEI            3
-#define CARVEOUT_GPT                 4
+#define CARVEOUT_ROOT_RMM  1
+#define CARVEOUT_CSWP      2
+#define CARVEOUT_RAS_APEI  3
+/* 4 Reserved */
 #define CARVEOUT_BPMP_RAS            5
 #define CARVEOUT_BPMP                6
 #define CARVEOUT_BPMP_ROOT           7
@@ -52,7 +52,8 @@
 #define CARVEOUT_PSC_CPUTZ           17
 #define CARVEOUT_LFA_STAGING_NVAUXP  18
 #define CARVEOUT_LFA_STAGING_CCPLEX  19
-/* 20 to 32 reserved */
+#define CARVEOUT_PSC_SYSRAM          20
+/* 21 to 32 reserved */
 #define CARVEOUT_ROOT_SRAM                33
 #define CARVEOUT_RAS_UEFIMM               34
 #define CARVEOUT_RMM                      35
@@ -70,8 +71,12 @@
 #define CARVEOUT_OS             46
 #define CARVEOUT_PRE_UEFI_DIAG  47
 /* Other carveouts */
-#define CARVEOUT_IST_USB  48
-/* 40 to 60 reserved */
+#define CARVEOUT_CCPLEX_LA_BUFFERS  48
+#define CARVEOUT_GPT                49
+/* IST carveouts */
+#define CARVEOUT_IST_USB   50
+#define CARVEOUT_BPMP_IST  51
+/* 52 to 60 reserved */
 #define CARVEOUT_OEM_COUNT  60
 
 #define CARVEOUT_ONE  CARVEOUT_ROOT_RMM
