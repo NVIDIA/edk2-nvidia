@@ -12,9 +12,10 @@
 
 EFI_STATUS
 PcieUpdatePxirReadinessToRas (
-  IN UINT32  Socket,
-  IN UINT32  SegmentCtlrId,
-  IN UINT32  Segment
+  IN UINT32   Socket,
+  IN UINT32   SegmentCtlrId,
+  IN UINT32   Segment,
+  IN BOOLEAN  OsNativeAER
   )
 {
   EFI_STATUS                 Status           = EFI_SUCCESS;
@@ -32,9 +33,12 @@ PcieUpdatePxirReadinessToRas (
   PcieHspCommData                   = (PCIE_HSP_COMM_DATA *)(RasFwInterface->RasFwBufferInfo[Socket].CommBase + sizeof (CommunicationHeader.HeaderGuid) +
                                                              sizeof (CommunicationHeader.MessageLength));
 
-  PcieHspCommData->command                    = PXIR_FW_READY;
-  PcieHspCommData->data.pxir_fw_ready.hb_num  = SegmentCtlrId;
-  PcieHspCommData->data.pxir_fw_ready.segment = Segment;
+  PcieHspCommData->Command                      = PXIR_FW_READY;
+  PcieHspCommData->Data.PxirFwReady.HbNum       = SegmentCtlrId;
+  PcieHspCommData->Data.PxirFwReady.Segment     = Segment;
+  PcieHspCommData->Data.PxirFwReady.OsNativeAER = OsNativeAER;
+
+  DEBUG ((DEBUG_INFO, "PcieUpdatePxirReadinessToRas: Socket: %u, SegmentCtlrId: %u, Segment: %u, OsNativeAER: %u\n", Socket, SegmentCtlrId, Segment, OsNativeAER));
 
   Status = RasFwInterface->GuidedComm (Socket, &CommunicationHeader, &(RasFwInterface->RasFwBufferInfo[Socket]));
   if (EFI_ERROR (Status)) {

@@ -27,7 +27,7 @@
  * @brief PCIe HSP communication commands
  */
 typedef enum {
-  PXIR_FW_READY = 0x1                   /**< Notification from PXIR-FW that it is ready */
+  PXIR_FW_READY = 0x1            /* Notification from PXIR-FW that it is ready */
 } PCIE_HSP_COMMANDS;
 
 /**
@@ -35,17 +35,18 @@ typedef enum {
  */
 typedef union {
   struct {
-    UINT8     hb_num;                                   /**< Host bridge/SegmentCtlr number */
-    UINT16    segment;                                  /**< Segment number of the host bridge */
-  } pxir_fw_ready;
+    UINT8      HbNum;          /* Host bridge/SegmentCtlr number */
+    UINT16     Segment;        /* Segment number of the host bridge */
+    BOOLEAN    OsNativeAER;    /* Whether the Error handling is done by the OS or RAS-FW */
+  } PxirFwReady;
 } PCIE_HSP_DATA;
 
 /**
  * @brief A structure to represent PCIe communication data with HSP
  */
 typedef struct {
-  PCIE_HSP_COMMANDS    command;
-  PCIE_HSP_DATA        data;
+  PCIE_HSP_COMMANDS    Command;
+  PCIE_HSP_DATA        Data;
 } PCIE_HSP_COMM_DATA;
 
 /**
@@ -59,9 +60,10 @@ typedef struct {
  */
 EFI_STATUS
 PcieUpdatePxirReadinessToRas (
-  IN UINT32  Socket,
-  IN UINT32  SegmentCtlrId,
-  IN UINT32  Segment
+  IN UINT32   Socket,
+  IN UINT32   SegmentCtlrId,
+  IN UINT32   Segment,
+  IN BOOLEAN  OsNativeAER
   );
 
 #endif /* __PCIE_SEGMENT_CTLR_RAS_COMM_H__ */

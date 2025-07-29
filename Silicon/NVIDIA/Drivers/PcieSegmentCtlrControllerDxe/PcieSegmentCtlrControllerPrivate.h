@@ -95,6 +95,8 @@ typedef struct {
   UINT32             SegmentCtlrId;
   UINT32             SocketId;
   UINT32             Segment;
+  UINT32             OSCCtrl;
+  UINT32             CxlOSCCtrl;
   UINT64             CxlBrgBase;
   UINT64             CxlBrgSize;
   UINT64             PxirBase;

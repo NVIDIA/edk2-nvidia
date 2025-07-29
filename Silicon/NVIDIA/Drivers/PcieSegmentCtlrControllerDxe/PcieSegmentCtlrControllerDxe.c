@@ -1901,13 +1901,8 @@ ParseRpNode (
   }
 
   RpInfo->PcieRootBridgeConfigurationIo.IsCxlRootBridge = TRUE;
-  RpInfo->PcieRootBridgeConfigurationIo.OSCCtrl         = (PCIE_FW_OSC_CTRL_PCIE_NATIVE_HP |
-                                                           PCIE_FW_OSC_CTRL_PCIE_CAP_STRUCTURE |
-                                                           PCIE_FW_OSC_CTRL_LTR);
-
-  // TODO: Give AER and DPC capabilities to OS based on early boot vars (when they are available)
-
-  RpInfo->PcieRootBridgeConfigurationIo.CxlOSCCtrl = 0;
+  RpInfo->PcieRootBridgeConfigurationIo.OSCCtrl         = Private->OSCCtrl;
+  RpInfo->PcieRootBridgeConfigurationIo.CxlOSCCtrl      = Private->CxlOSCCtrl;
 
   RootBridge->Segment               = Private->Segment;
   RootBridge->Supports              = 0;
@@ -2314,6 +2309,7 @@ ParseSegmentCtlrNode (
   STATIC UINT32                                     HostBridgeUid = 0;
   UINT32                                            RootPortIndex;
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RpConfig;
+  BOOLEAN                                           OsNativeAER;
 
   if (DeviceTreeNode == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: bad DeviceTreeNode\n", __FUNCTION__));
@@ -2400,8 +2396,21 @@ ParseSegmentCtlrNode (
     DEBUG ((DEBUG_INFO, "PcieSegmentCtlrConfigReady\n"));
   }
 
+  Private->OSCCtrl = (PCIE_FW_OSC_CTRL_PCIE_NATIVE_HP |
+                      PCIE_FW_OSC_CTRL_PCIE_CAP_STRUCTURE |
+                      PCIE_FW_OSC_CTRL_LTR);
+
+  Private->CxlOSCCtrl = 0;
+
+  // TODO: Give AER and DPC capabilities to OS based on early boot vars (when they are available)
+  OsNativeAER = 0;
+  if (OsNativeAER) {
+    Private->OSCCtrl |= (PCIE_FW_OSC_CTRL_PCIE_AER |
+                         PCIE_FW_OSC_CTRL_PCIE_DPC);
+  }
+
   /* Update the SegmentCtlr readiness to the RAS-FW */
-  Status = PcieUpdatePxirReadinessToRas (Private->SocketId, Private->SegmentCtlrId, Private->Segment);
+  Status = PcieUpdatePxirReadinessToRas (Private->SocketId, Private->SegmentCtlrId, Private->Segment, OsNativeAER);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to update SegmentCtlr readiness to RAS-FW (%r)\r\n", __FUNCTION__, Status));
     /* Since this is not a fatal error, continue with the rest of the initialization */
