@@ -556,8 +556,8 @@ CommonFloorSweepScfCache (
       UINT32  DisableScratchReg;
 
       DisableScratchReg   = MmioRead32 (ScratchBase + Scf->ScfDisableOffset[ScfScratchWord]);
-      DisableScratchReg >>= Scf->ScfDisableShift[ScfScratchWord];
       DisableScratchReg  &= ~Scf->ScfDisableMask[ScfScratchWord];
+      DisableScratchReg >>= Scf->ScfDisableShift[ScfScratchWord];
       ScfCacheCount      -= BitsSet (DisableScratchReg);
     }
 
