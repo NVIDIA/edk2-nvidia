@@ -820,6 +820,14 @@
   #
   Silicon/NVIDIA/Library/SmmuLib/UnitTest/SmmuLibUnitTestsHost.inf
 
+  Silicon/NVIDIA/Library/DeviceTreeFdtBootHelperLib/UnitTest/DeviceTreeFdtBootHelperLibGoogleTest.inf {
+    <LibraryClasses>
+      DeviceTreeHelperLib|Silicon/NVIDIA/Test/Mock/Library/GoogleTest/MockDeviceTreeHelperLib/MockDeviceTreeHelperLib.inf
+      DeviceTreeFdtBootHelperLib|Silicon/NVIDIA/Library/DeviceTreeFdtBootHelperLib/DeviceTreeFdtBootHelperLib.inf
+      FdtLib|MdePkg/Test/Mock/Library/GoogleTest/MockFdtLib/MockFdtLib.inf
+      DtPlatformDtbLoaderLib|EmbeddedPkg/Test/Mock/Library/GoogleTest/MockDtPlatformDtbLoaderLib/MockDtPlatformDtbLoaderLib.inf
+  }
+
 
 [PcdsDynamicDefault]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableSize|0x00010000

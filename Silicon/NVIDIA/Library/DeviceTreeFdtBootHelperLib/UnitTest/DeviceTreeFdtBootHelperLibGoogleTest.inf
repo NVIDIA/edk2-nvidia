@@ -1,0 +1,34 @@
+/** @file
+  Unit test for DeviceTreeFdtBootHelperLib.
+
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = DeviceTreeFdtBootHelperLibGoogleTest
+  FILE_GUID                      = 2e8a36e9-34db-44a7-aa23-41cb318f2088
+  MODULE_TYPE                    = HOST_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = GoogleTestEntryPoint
+
+[Sources]
+  DeviceTreeFdtBootHelperLibGoogleTest.cpp
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+
+[LibraryClasses]
+  GoogleTestLib
+  DeviceTreeFdtBootHelperLib
+  DeviceTreeHelperLib
+  FdtLib
+  PlatformResourceLib
+  DtPlatformDtbLoaderLib
+
+[Pcd]
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask
