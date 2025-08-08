@@ -128,9 +128,6 @@ typedef struct {
 #define EINJ_MAX_TIMING_SHIFT     32
 #define EINJ_NOMINAL_TIMING_MASK  0xFFFFFFFF
 
-#define MAX_SOCKETS      4
-#define PCIE_PER_SOCKET  10
-
 /*
  * The NS buffer shared between RAS-FW and Non-Secure world is going to have
  * the data in this structure format for all the PCIe controllers of all
@@ -142,9 +139,5 @@ typedef struct {
   UINT32    SegmentID;
   UINT32    ErrSrc;
 } RAS_FW_PCIE_DPC_INFO;
-
-typedef struct {
-  RAS_FW_PCIE_DPC_INFO    PcieDpcInfo[MAX_SOCKETS][PCIE_PER_SOCKET];
-} RAS_FW_PCIE_DPC_COMM_STRUCT;
 
 #endif

@@ -182,31 +182,6 @@ ApeiDxeInitialize (
     goto exit;
   }
 
-  NVIDIARasNsCommPcieDpcData = (RAS_PCIE_DPC_COMM_BUF_INFO *)AllocateZeroPool (sizeof (RAS_PCIE_DPC_COMM_BUF_INFO));
-  if (NVIDIARasNsCommPcieDpcData == NULL) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "%a: RAS_FW NS Memory allocation for NVIDIARasNsCommPcieDpcData failed\r\n",
-      __FUNCTION__
-      ));
-    Status = EFI_OUT_OF_RESOURCES;
-    goto exit;
-  }
-
-  Status = gBS->InstallMultipleProtocolInterfaces (
-                  &ImageHandle,
-                  &gNVIDIARasNsCommPcieDpcDataProtocolGuid,
-                  (VOID *)NVIDIARasNsCommPcieDpcData,
-                  NULL
-                  );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: Unable to install NVIDIARasNsCommPcieDpcDataProtocol (%r)\r\n", __FUNCTION__, Status));
-    Status = EFI_PROTOCOL_ERROR;
-    goto exit;
-  }
-
-  DEBUG ((DEBUG_VERBOSE, "%a: Successfully installed NVIDIARasNsCommPcieDpcDataProtocol (%r)\r\n", __FUNCTION__, Status));
-
   RasFwInterface = GetRasFwInterface ();
   if (RasFwInterface == NULL) {
     goto exit;
@@ -228,6 +203,17 @@ ApeiDxeInitialize (
   Status = SetTimeOfDay (RasFwInterface, SocketCount);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Unable to SetTimeOfDay, RTC might not be working: %r\n", __FUNCTION__, Status));
+  }
+
+  NVIDIARasNsCommPcieDpcData = (RAS_PCIE_DPC_COMM_BUF_INFO *)AllocateZeroPool (sizeof (RAS_PCIE_DPC_COMM_BUF_INFO));
+  if (NVIDIARasNsCommPcieDpcData == NULL) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: RAS_FW NS Memory allocation for NVIDIARasNsCommPcieDpcData failed\r\n",
+      __FUNCTION__
+      ));
+    Status = EFI_OUT_OF_RESOURCES;
+    goto exit;
   }
 
   NVIDIARasNsCommPcieDpcData->PcieBase = RasFwInterface->RasFwBufferInfo[0].PcieBase;
@@ -258,6 +244,24 @@ ApeiDxeInitialize (
 exit:
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: APEI driver failed (%r)\r\n", __FUNCTION__, Status));
+    if (NVIDIARasNsCommPcieDpcData != NULL) {
+      FreePool (NVIDIARasNsCommPcieDpcData);
+      NVIDIARasNsCommPcieDpcData = NULL;
+    }
+  }
+
+  // Need to install the protocol before exiting, even on errors, otherwise boot will fail
+  // Will install a NULL inferface if there was an error, which is OK
+  Status = gBS->InstallMultipleProtocolInterfaces (
+                  &ImageHandle,
+                  &gNVIDIARasNsCommPcieDpcDataProtocolGuid,
+                  (VOID *)NVIDIARasNsCommPcieDpcData,
+                  NULL
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Unable to install NVIDIARasNsCommPcieDpcDataProtocol (%r)\r\n", __FUNCTION__, Status));
+  } else {
+    DEBUG ((DEBUG_VERBOSE, "%a: Successfully installed NVIDIARasNsCommPcieDpcDataProtocol (%r)\r\n", __FUNCTION__, Status));
   }
 
   return EFI_SUCCESS;

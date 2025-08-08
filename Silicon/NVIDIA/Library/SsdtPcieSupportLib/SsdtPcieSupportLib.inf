@@ -14,10 +14,12 @@
   VERSION_STRING = 1.0
   MODULE_TYPE    = DXE_DRIVER
   LIBRARY_CLASS  = SsdtPcieSupportLib
+  CONSTRUCTOR    = InitializeSsdtPcieTemplate
 
 [Sources]
   SsdtPcieSupportLib.c
-  SsdtPcieTemplate.asl
+  SsdtPcieTemplate_TH500.asl
+  SsdtPcieTemplate_T410.asl
 
 [Packages]
   DynamicTablesPkg/DynamicTablesPkg.dec
@@ -31,6 +33,7 @@
   BaseLib
   PrintLib
   TegraPlatformInfoLib
+  PlatformResourceLib
 
 [Protocols]
   gNVIDIAPciRootBridgeConfigurationIoProtocolGuid

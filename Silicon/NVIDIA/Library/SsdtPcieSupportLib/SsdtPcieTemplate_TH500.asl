@@ -245,34 +245,38 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
     }
 
     Method(_RST, 0) {
+      Local1 = 1 // Do the reset
+
       /* Issue GPU reset request via LIC IO1 interrupt */
       If ((_LOC & 0xF) == 8) {
         C8RS = 1
       } ElseIf ((_LOC & 0xF) == 9) {
         C9RS = 1
       } Else {
-        Return
+        Local1 = 0 // Exit without doing the reset, but don't call "Return" explicitly to avoid fwts error
       }
 
-      SET = 1
+      If (Local1 == 1) {
+        SET = 1
 
-      /* Wait for reset to complete, poll for TH500_ACPI_GPU_RST_MAX_LOOP_TIMEOUT sec */
-      For (Local0 = 0, Local0 < (TH500_ACPI_GPU_RST_MAX_LOOP_TIMEOUT * 1000), Local0 +=2) {
-        If (((_LOC & 0xF) == 8) && (C8RS == 0)) {
-          Break
-        } ElseIf (((_LOC & 0xF) == 9) && (C9RS == 0)){
-          Break
-        }
-        Sleep(2)
-      }
-
-      If (GFBP == 0x1) {
         /* Wait for reset to complete, poll for TH500_ACPI_GPU_RST_MAX_LOOP_TIMEOUT sec */
         For (Local0 = 0, Local0 < (TH500_ACPI_GPU_RST_MAX_LOOP_TIMEOUT * 1000), Local0 +=2) {
-          If (GFBC == 0xFF) {
+          If (((_LOC & 0xF) == 8) && (C8RS == 0)) {
+            Break
+          } ElseIf (((_LOC & 0xF) == 9) && (C9RS == 0)){
             Break
           }
           Sleep(2)
+        }
+
+        If (GFBP == 0x1) {
+          /* Wait for reset to complete, poll for TH500_ACPI_GPU_RST_MAX_LOOP_TIMEOUT sec */
+          For (Local0 = 0, Local0 < (TH500_ACPI_GPU_RST_MAX_LOOP_TIMEOUT * 1000), Local0 +=2) {
+            If (GFBC == 0xFF) {
+              Break
+            }
+            Sleep(2)
+          }
         }
       }
     }

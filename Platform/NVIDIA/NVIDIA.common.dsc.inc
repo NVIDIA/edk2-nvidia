@@ -514,7 +514,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !endif
 
 !ifdef CONFIG_SOC_DATACENTER
-  SsdtPcieSupportLib|Silicon/NVIDIA/Server/TH500/Library/SsdtPcieSupportLib/SsdtPcieSupportLib.inf
+  SsdtPcieSupportLib|Silicon/NVIDIA/Library/SsdtPcieSupportLib/SsdtPcieSupportLib.inf
 !else
   SsdtPcieSupportLib|DynamicTablesPkg/Library/Common/SsdtPcieSupportLib/SsdtPcieSupportLib.inf
 !endif

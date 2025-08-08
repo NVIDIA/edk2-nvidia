@@ -279,6 +279,606 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
         Return (0xF)
       }
     }
+    // ---------------------------------------------------------------------
+    // GED for PCIe DPC
+    // ---------------------------------------------------------------------
+    Device (GED1)
+    {
+      Name (_HID, "ACPI0013") /* Generic Event Device */
+      Name (_UID, 1)
+
+      // Names of the PCIe SSDT nods have the following format
+      // Pxyz where x=Socket ID, y=Controller ID, z=Rootport ID
+
+      // Socket-0, SegmentCtlr-0, Rp:0~7
+      External (\_SB.P000.RP00)
+      External (\_SB.P001.RP00)
+      External (\_SB.P002.RP00)
+      External (\_SB.P003.RP00)
+      External (\_SB.P004.RP00)
+      External (\_SB.P005.RP00)
+      External (\_SB.P006.RP00)
+      External (\_SB.P007.RP00)
+
+      // Socket-0, SegmentCtlr-1, Rp:0~7
+      External (\_SB.P010.RP00)
+      External (\_SB.P011.RP00)
+      External (\_SB.P012.RP00)
+      External (\_SB.P013.RP00)
+      External (\_SB.P014.RP00)
+      External (\_SB.P015.RP00)
+      External (\_SB.P016.RP00)
+      External (\_SB.P017.RP00)
+
+      // Socket-0, SegmentCtlr-2, Rp:0~7
+      External (\_SB.P020.RP00)
+      External (\_SB.P021.RP00)
+      External (\_SB.P022.RP00)
+      External (\_SB.P023.RP00)
+      External (\_SB.P024.RP00)
+      External (\_SB.P025.RP00)
+      External (\_SB.P026.RP00)
+      External (\_SB.P027.RP00)
+
+      // Socket-0, SegmentCtlr-3, Rp:0~7
+      External (\_SB.P030.RP00)
+      External (\_SB.P031.RP00)
+      External (\_SB.P032.RP00)
+      External (\_SB.P033.RP00)
+      External (\_SB.P034.RP00)
+      External (\_SB.P035.RP00)
+      External (\_SB.P036.RP00)
+      External (\_SB.P037.RP00)
+
+      // Socket-0, SegmentCtlr-4, Rp:0~7
+      External (\_SB.P040.RP00)
+      External (\_SB.P041.RP00)
+      External (\_SB.P042.RP00)
+      External (\_SB.P043.RP00)
+      External (\_SB.P044.RP00)
+      External (\_SB.P045.RP00)
+      External (\_SB.P046.RP00)
+      External (\_SB.P047.RP00)
+
+      // Socket-0, SegmentCtlr-5, Rp:0~7
+      External (\_SB.P050.RP00)
+      External (\_SB.P051.RP00)
+      External (\_SB.P052.RP00)
+      External (\_SB.P053.RP00)
+      External (\_SB.P054.RP00)
+      External (\_SB.P055.RP00)
+      External (\_SB.P056.RP00)
+      External (\_SB.P057.RP00)
+
+      // Socket-1, SegmentCtlr-0, Rp:0~7
+      External (\_SB.P100.RP00)
+      External (\_SB.P101.RP00)
+      External (\_SB.P102.RP00)
+      External (\_SB.P103.RP00)
+      External (\_SB.P104.RP00)
+      External (\_SB.P105.RP00)
+      External (\_SB.P106.RP00)
+      External (\_SB.P107.RP00)
+
+      // Socket-1, SegmentCtlr-1, Rp:0~7
+      External (\_SB.P110.RP00)
+      External (\_SB.P111.RP00)
+      External (\_SB.P112.RP00)
+      External (\_SB.P113.RP00)
+      External (\_SB.P114.RP00)
+      External (\_SB.P115.RP00)
+      External (\_SB.P116.RP00)
+      External (\_SB.P117.RP00)
+
+      // Socket-1, SegmentCtlr-2, Rp:0~7
+      External (\_SB.P120.RP00)
+      External (\_SB.P121.RP00)
+      External (\_SB.P122.RP00)
+      External (\_SB.P123.RP00)
+      External (\_SB.P124.RP00)
+      External (\_SB.P125.RP00)
+      External (\_SB.P126.RP00)
+      External (\_SB.P127.RP00)
+
+      // Socket-1, SegmentCtlr-3, Rp:0~7
+      External (\_SB.P130.RP00)
+      External (\_SB.P131.RP00)
+      External (\_SB.P132.RP00)
+      External (\_SB.P133.RP00)
+      External (\_SB.P134.RP00)
+      External (\_SB.P135.RP00)
+      External (\_SB.P136.RP00)
+      External (\_SB.P137.RP00)
+
+      // Socket-1, SegmentCtlr-4, Rp:0~7
+      External (\_SB.P140.RP00)
+      External (\_SB.P141.RP00)
+      External (\_SB.P142.RP00)
+      External (\_SB.P143.RP00)
+      External (\_SB.P144.RP00)
+      External (\_SB.P145.RP00)
+      External (\_SB.P146.RP00)
+      External (\_SB.P147.RP00)
+
+      // Socket-1, SegmentCtlr-5, Rp:0~7
+      External (\_SB.P150.RP00)
+      External (\_SB.P151.RP00)
+      External (\_SB.P152.RP00)
+      External (\_SB.P153.RP00)
+      External (\_SB.P154.RP00)
+      External (\_SB.P155.RP00)
+      External (\_SB.P156.RP00)
+      External (\_SB.P157.RP00)
+
+      // The "SMR1" named object in the OperationRegion would be patched
+      // by UEFI to have the correct address of the NS shared memory region.
+      OperationRegion (SMR1, SystemMemory, 0xFFFFFFFFFFFFFFFF, 0x600)
+      Field (SMR1, DWordAcc, NoLock, Preserve) {
+        // D = IsInDPC
+        // P = Package / Socket ID
+        // S = Segment ID
+        // E = Error Source
+
+        // Package/Socket-0, SegmentCtlr-0
+        D000, 32, P000, 32, S000, 32, E000, 32,
+        D001, 32, P001, 32, S001, 32, E001, 32,
+        D002, 32, P002, 32, S002, 32, E002, 32,
+        D003, 32, P003, 32, S003, 32, E003, 32,
+        D004, 32, P004, 32, S004, 32, E004, 32,
+        D005, 32, P005, 32, S005, 32, E005, 32,
+        D006, 32, P006, 32, S006, 32, E006, 32,
+        D007, 32, P007, 32, S007, 32, E007, 32,
+
+        // Package/Socket-0, SegmentCtlr-1
+        D010, 32, P010, 32, S010, 32, E010, 32,
+        D011, 32, P011, 32, S011, 32, E011, 32,
+        D012, 32, P012, 32, S012, 32, E012, 32,
+        D013, 32, P013, 32, S013, 32, E013, 32,
+        D014, 32, P014, 32, S014, 32, E014, 32,
+        D015, 32, P015, 32, S015, 32, E015, 32,
+        D016, 32, P016, 32, S016, 32, E016, 32,
+        D017, 32, P017, 32, S017, 32, E017, 32,
+
+        // Package/Socket-0, SegmentCtlr-2
+        D020, 32, P020, 32, S020, 32, E020, 32,
+        D021, 32, P021, 32, S021, 32, E021, 32,
+        D022, 32, P022, 32, S022, 32, E022, 32,
+        D023, 32, P023, 32, S023, 32, E023, 32,
+        D024, 32, P024, 32, S024, 32, E024, 32,
+        D025, 32, P025, 32, S025, 32, E025, 32,
+        D026, 32, P026, 32, S026, 32, E026, 32,
+        D027, 32, P027, 32, S027, 32, E027, 32,
+
+        // Package/Socket-0, SegmentCtlr-3
+        D030, 32, P030, 32, S030, 32, E030, 32,
+        D031, 32, P031, 32, S031, 32, E031, 32,
+        D032, 32, P032, 32, S032, 32, E032, 32,
+        D033, 32, P033, 32, S033, 32, E033, 32,
+        D034, 32, P034, 32, S034, 32, E034, 32,
+        D035, 32, P035, 32, S035, 32, E035, 32,
+        D036, 32, P036, 32, S036, 32, E036, 32,
+        D037, 32, P037, 32, S037, 32, E037, 32,
+
+        // Package/Socket-0, SegmentCtlr-4
+        D040, 32, P040, 32, S040, 32, E040, 32,
+        D041, 32, P041, 32, S041, 32, E041, 32,
+        D042, 32, P042, 32, S042, 32, E042, 32,
+        D043, 32, P043, 32, S043, 32, E043, 32,
+        D044, 32, P044, 32, S044, 32, E044, 32,
+        D045, 32, P045, 32, S045, 32, E045, 32,
+        D046, 32, P046, 32, S046, 32, E046, 32,
+        D047, 32, P047, 32, S047, 32, E047, 32,
+
+        // Package/Socket-0, SegmentCtlr-5
+        D050, 32, P050, 32, S050, 32, E050, 32,
+        D051, 32, P051, 32, S051, 32, E051, 32,
+        D052, 32, P052, 32, S052, 32, E052, 32,
+        D053, 32, P053, 32, S053, 32, E053, 32,
+        D054, 32, P054, 32, S054, 32, E054, 32,
+        D055, 32, P055, 32, S055, 32, E055, 32,
+        D056, 32, P056, 32, S056, 32, E056, 32,
+        D057, 32, P057, 32, S057, 32, E057, 32,
+
+        // Package/Socket-1, SegmentCtlr-0
+        D100, 32, P100, 32, S100, 32, E100, 32,
+        D101, 32, P101, 32, S101, 32, E101, 32,
+        D102, 32, P102, 32, S102, 32, E102, 32,
+        D103, 32, P103, 32, S103, 32, E103, 32,
+        D104, 32, P104, 32, S104, 32, E104, 32,
+        D105, 32, P105, 32, S105, 32, E105, 32,
+        D106, 32, P106, 32, S106, 32, E106, 32,
+        D107, 32, P107, 32, S107, 32, E107, 32,
+
+        // Package/Socket-1, SegmentCtlr-1
+        D110, 32, P110, 32, S110, 32, E110, 32,
+        D111, 32, P111, 32, S111, 32, E111, 32,
+        D112, 32, P112, 32, S112, 32, E112, 32,
+        D113, 32, P113, 32, S113, 32, E113, 32,
+        D114, 32, P114, 32, S114, 32, E114, 32,
+        D115, 32, P115, 32, S115, 32, E115, 32,
+        D116, 32, P116, 32, S116, 32, E116, 32,
+        D117, 32, P117, 32, S117, 32, E117, 32,
+
+        // Package/Socket-1, SegmentCtlr-2
+        D120, 32, P120, 32, S120, 32, E120, 32,
+        D121, 32, P121, 32, S121, 32, E121, 32,
+        D122, 32, P122, 32, S122, 32, E122, 32,
+        D123, 32, P123, 32, S123, 32, E123, 32,
+        D124, 32, P124, 32, S124, 32, E124, 32,
+        D125, 32, P125, 32, S125, 32, E125, 32,
+        D126, 32, P126, 32, S126, 32, E126, 32,
+        D127, 32, P127, 32, S127, 32, E127, 32,
+
+        // Package/Socket-1, SegmentCtlr-3
+        D130, 32, P130, 32, S130, 32, E130, 32,
+        D131, 32, P131, 32, S131, 32, E131, 32,
+        D132, 32, P132, 32, S132, 32, E132, 32,
+        D133, 32, P133, 32, S133, 32, E133, 32,
+        D134, 32, P134, 32, S134, 32, E134, 32,
+        D135, 32, P135, 32, S135, 32, E135, 32,
+        D136, 32, P136, 32, S136, 32, E136, 32,
+        D137, 32, P137, 32, S137, 32, E137, 32,
+
+        // Package/Socket-1, SegmentCtlr-4
+        D140, 32, P140, 32, S140, 32, E140, 32,
+        D141, 32, P141, 32, S141, 32, E141, 32,
+        D142, 32, P142, 32, S142, 32, E142, 32,
+        D143, 32, P143, 32, S143, 32, E143, 32,
+        D144, 32, P144, 32, S144, 32, E144, 32,
+        D145, 32, P145, 32, S145, 32, E145, 32,
+        D146, 32, P146, 32, S146, 32, E146, 32,
+        D147, 32, P147, 32, S147, 32, E147, 32,
+
+        // Package/Socket-1, SegmentCtlr-5
+        D150, 32, P150, 32, S150, 32, E150, 32,
+        D151, 32, P151, 32, S151, 32, E151, 32,
+        D152, 32, P152, 32, S152, 32, E152, 32,
+        D153, 32, P153, 32, S153, 32, E153, 32,
+        D154, 32, P154, 32, S154, 32, E154, 32,
+        D155, 32, P155, 32, S155, 32, E155, 32,
+        D156, 32, P156, 32, S156, 32, E156, 32,
+        D157, 32, P157, 32, S157, 32, E157, 32,
+      }
+
+      Name (
+        _CRS,
+          ResourceTemplate () {
+            Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) {
+              T410_SW_IO5_INTR
+            }
+          }
+      )
+
+      OperationRegion (LIC5, SystemMemory, T410_SW_IO5_BASE, T410_SW_IO5_SIZE)
+      Field (LIC5, DWordAcc, NoLock, Preserve) {
+        STAT, 32,
+        SET, 32,
+        CLR, 32,
+        RSVD, 32,
+        DALO, 32,
+        DAHI, 32,
+      }
+
+      Method (_EVT, 1) {
+        Switch (Arg0) {
+          Case (T410_SW_IO5_INTR) {
+            // Socket-0, SegmentCtlr-0
+            If (LEqual (D000, 0x1)) {
+              Notify (\_SB.P000.RP00, 0xF)
+            }
+            If (LEqual (D001, 0x1)) {
+              Notify (\_SB.P001.RP00, 0xF)
+            }
+            If (LEqual (D002, 0x1)) {
+              Notify (\_SB.P002.RP00, 0xF)
+            }
+            If (LEqual (D003, 0x1)) {
+              Notify (\_SB.P003.RP00, 0xF)
+            }
+            If (LEqual (D004, 0x1)) {
+              Notify (\_SB.P004.RP00, 0xF)
+            }
+            If (LEqual (D005, 0x1)) {
+              Notify (\_SB.P005.RP00, 0xF)
+            }
+            If (LEqual (D006, 0x1)) {
+              Notify (\_SB.P006.RP00, 0xF)
+            }
+            If (LEqual (D007, 0x1)) {
+              Notify (\_SB.P007.RP00, 0xF)
+            }
+
+            // Socket-0, SegmentCtlr-1
+            If (LEqual (D010, 0x1)) {
+              Notify (\_SB.P010.RP00, 0xF)
+            }
+            If (LEqual (D011, 0x1)) {
+              Notify (\_SB.P011.RP00, 0xF)
+            }
+            If (LEqual (D012, 0x1)) {
+              Notify (\_SB.P012.RP00, 0xF)
+            }
+            If (LEqual (D013, 0x1)) {
+              Notify (\_SB.P013.RP00, 0xF)
+            }
+            If (LEqual (D014, 0x1)) {
+              Notify (\_SB.P014.RP00, 0xF)
+            }
+            If (LEqual (D015, 0x1)) {
+              Notify (\_SB.P015.RP00, 0xF)
+            }
+            If (LEqual (D016, 0x1)) {
+              Notify (\_SB.P016.RP00, 0xF)
+            }
+            If (LEqual (D017, 0x1)) {
+              Notify (\_SB.P017.RP00, 0xF)
+            }
+
+            // Socket-0, SegmentCtlr-2
+            If (LEqual (D020, 0x1)) {
+              Notify (\_SB.P020.RP00, 0xF)
+            }
+            If (LEqual (D021, 0x1)) {
+              Notify (\_SB.P021.RP00, 0xF)
+            }
+            If (LEqual (D022, 0x1)) {
+              Notify (\_SB.P022.RP00, 0xF)
+            }
+            If (LEqual (D023, 0x1)) {
+              Notify (\_SB.P023.RP00, 0xF)
+            }
+            If (LEqual (D024, 0x1)) {
+              Notify (\_SB.P024.RP00, 0xF)
+            }
+            If (LEqual (D025, 0x1)) {
+              Notify (\_SB.P025.RP00, 0xF)
+            }
+            If (LEqual (D026, 0x1)) {
+              Notify (\_SB.P026.RP00, 0xF)
+            }
+            If (LEqual (D027, 0x1)) {
+              Notify (\_SB.P027.RP00, 0xF)
+            }
+
+            // Socket-0, SegmentCtlr-3
+            If (LEqual (D030, 0x1)) {
+              Notify (\_SB.P030.RP00, 0xF)
+            }
+            If (LEqual (D031, 0x1)) {
+              Notify (\_SB.P031.RP00, 0xF)
+            }
+            If (LEqual (D032, 0x1)) {
+              Notify (\_SB.P032.RP00, 0xF)
+            }
+            If (LEqual (D033, 0x1)) {
+              Notify (\_SB.P033.RP00, 0xF)
+            }
+            If (LEqual (D034, 0x1)) {
+              Notify (\_SB.P034.RP00, 0xF)
+            }
+            If (LEqual (D035, 0x1)) {
+              Notify (\_SB.P035.RP00, 0xF)
+            }
+            If (LEqual (D036, 0x1)) {
+              Notify (\_SB.P036.RP00, 0xF)
+            }
+            If (LEqual (D037, 0x1)) {
+              Notify (\_SB.P037.RP00, 0xF)
+            }
+
+            // Socket-0, SegmentCtlr-4
+            If (LEqual (D040, 0x1)) {
+              Notify (\_SB.P040.RP00, 0xF)
+            }
+            If (LEqual (D041, 0x1)) {
+              Notify (\_SB.P041.RP00, 0xF)
+            }
+            If (LEqual (D042, 0x1)) {
+              Notify (\_SB.P042.RP00, 0xF)
+            }
+            If (LEqual (D043, 0x1)) {
+              Notify (\_SB.P043.RP00, 0xF)
+            }
+            If (LEqual (D044, 0x1)) {
+              Notify (\_SB.P044.RP00, 0xF)
+            }
+            If (LEqual (D045, 0x1)) {
+              Notify (\_SB.P045.RP00, 0xF)
+            }
+            If (LEqual (D046, 0x1)) {
+              Notify (\_SB.P046.RP00, 0xF)
+            }
+            If (LEqual (D047, 0x1)) {
+              Notify (\_SB.P047.RP00, 0xF)
+            }
+
+            // Socket-0, SegmentCtlr-5
+            If (LEqual (D050, 0x1)) {
+              Notify (\_SB.P050.RP00, 0xF)
+            }
+            If (LEqual (D051, 0x1)) {
+              Notify (\_SB.P051.RP00, 0xF)
+            }
+            If (LEqual (D052, 0x1)) {
+              Notify (\_SB.P052.RP00, 0xF)
+            }
+            If (LEqual (D053, 0x1)) {
+              Notify (\_SB.P053.RP00, 0xF)
+            }
+            If (LEqual (D054, 0x1)) {
+              Notify (\_SB.P054.RP00, 0xF)
+            }
+            If (LEqual (D055, 0x1)) {
+              Notify (\_SB.P055.RP00, 0xF)
+            }
+            If (LEqual (D056, 0x1)) {
+              Notify (\_SB.P056.RP00, 0xF)
+            }
+            If (LEqual (D057, 0x1)) {
+              Notify (\_SB.P057.RP00, 0xF)
+            }
+
+            // Socket-1, SegmentCtlr-0
+            If (LEqual (D100, 0x1)) {
+              Notify (\_SB.P100.RP00, 0xF)
+            }
+            If (LEqual (D101, 0x1)) {
+              Notify (\_SB.P101.RP00, 0xF)
+            }
+            If (LEqual (D102, 0x1)) {
+              Notify (\_SB.P102.RP00, 0xF)
+            }
+            If (LEqual (D103, 0x1)) {
+              Notify (\_SB.P103.RP00, 0xF)
+            }
+            If (LEqual (D104, 0x1)) {
+              Notify (\_SB.P104.RP00, 0xF)
+            }
+            If (LEqual (D105, 0x1)) {
+              Notify (\_SB.P105.RP00, 0xF)
+            }
+            If (LEqual (D106, 0x1)) {
+              Notify (\_SB.P106.RP00, 0xF)
+            }
+            If (LEqual (D107, 0x1)) {
+              Notify (\_SB.P107.RP00, 0xF)
+            }
+
+            // Socket-1, SegmentCtlr-1
+            If (LEqual (D110, 0x1)) {
+              Notify (\_SB.P110.RP00, 0xF)
+            }
+            If (LEqual (D111, 0x1)) {
+              Notify (\_SB.P111.RP00, 0xF)
+            }
+            If (LEqual (D112, 0x1)) {
+              Notify (\_SB.P112.RP00, 0xF)
+            }
+            If (LEqual (D113, 0x1)) {
+              Notify (\_SB.P113.RP00, 0xF)
+            }
+            If (LEqual (D114, 0x1)) {
+              Notify (\_SB.P114.RP00, 0xF)
+            }
+            If (LEqual (D115, 0x1)) {
+              Notify (\_SB.P115.RP00, 0xF)
+            }
+            If (LEqual (D116, 0x1)) {
+              Notify (\_SB.P116.RP00, 0xF)
+            }
+            If (LEqual (D117, 0x1)) {
+              Notify (\_SB.P117.RP00, 0xF)
+            }
+
+            // Socket-1, SegmentCtlr-2
+            If (LEqual (D120, 0x1)) {
+              Notify (\_SB.P120.RP00, 0xF)
+            }
+            If (LEqual (D121, 0x1)) {
+              Notify (\_SB.P121.RP00, 0xF)
+            }
+            If (LEqual (D122, 0x1)) {
+              Notify (\_SB.P122.RP00, 0xF)
+            }
+            If (LEqual (D123, 0x1)) {
+              Notify (\_SB.P123.RP00, 0xF)
+            }
+            If (LEqual (D124, 0x1)) {
+              Notify (\_SB.P124.RP00, 0xF)
+            }
+            If (LEqual (D125, 0x1)) {
+              Notify (\_SB.P125.RP00, 0xF)
+            }
+            If (LEqual (D126, 0x1)) {
+              Notify (\_SB.P126.RP00, 0xF)
+            }
+            If (LEqual (D127, 0x1)) {
+              Notify (\_SB.P127.RP00, 0xF)
+            }
+
+            // Socket-1, SegmentCtlr-3
+            If (LEqual (D130, 0x1)) {
+              Notify (\_SB.P130.RP00, 0xF)
+            }
+            If (LEqual (D131, 0x1)) {
+              Notify (\_SB.P131.RP00, 0xF)
+            }
+            If (LEqual (D132, 0x1)) {
+              Notify (\_SB.P132.RP00, 0xF)
+            }
+            If (LEqual (D133, 0x1)) {
+              Notify (\_SB.P133.RP00, 0xF)
+            }
+            If (LEqual (D134, 0x1)) {
+              Notify (\_SB.P134.RP00, 0xF)
+            }
+            If (LEqual (D135, 0x1)) {
+              Notify (\_SB.P135.RP00, 0xF)
+            }
+            If (LEqual (D136, 0x1)) {
+              Notify (\_SB.P136.RP00, 0xF)
+            }
+            If (LEqual (D137, 0x1)) {
+              Notify (\_SB.P137.RP00, 0xF)
+            }
+
+            // Socket-1, SegmentCtlr-4
+            If (LEqual (D140, 0x1)) {
+              Notify (\_SB.P140.RP00, 0xF)
+            }
+            If (LEqual (D141, 0x1)) {
+              Notify (\_SB.P141.RP00, 0xF)
+            }
+            If (LEqual (D142, 0x1)) {
+              Notify (\_SB.P142.RP00, 0xF)
+            }
+            If (LEqual (D143, 0x1)) {
+              Notify (\_SB.P143.RP00, 0xF)
+            }
+            If (LEqual (D144, 0x1)) {
+              Notify (\_SB.P144.RP00, 0xF)
+            }
+            If (LEqual (D145, 0x1)) {
+              Notify (\_SB.P145.RP00, 0xF)
+            }
+            If (LEqual (D146, 0x1)) {
+              Notify (\_SB.P146.RP00, 0xF)
+            }
+            If (LEqual (D147, 0x1)) {
+              Notify (\_SB.P147.RP00, 0xF)
+            }
+
+            // Socket-1, SegmentCtlr-5
+            If (LEqual (D150, 0x1)) {
+              Notify (\_SB.P150.RP00, 0xF)
+            }
+            If (LEqual (D151, 0x1)) {
+              Notify (\_SB.P151.RP00, 0xF)
+            }
+            If (LEqual (D152, 0x1)) {
+              Notify (\_SB.P152.RP00, 0xF)
+            }
+            If (LEqual (D153, 0x1)) {
+              Notify (\_SB.P153.RP00, 0xF)
+            }
+            If (LEqual (D154, 0x1)) {
+              Notify (\_SB.P154.RP00, 0xF)
+            }
+            If (LEqual (D155, 0x1)) {
+              Notify (\_SB.P155.RP00, 0xF)
+            }
+            If (LEqual (D156, 0x1)) {
+              Notify (\_SB.P156.RP00, 0xF)
+            }
+            If (LEqual (D157, 0x1)) {
+              Notify (\_SB.P157.RP00, 0xF)
+            }
+
+            Store (0x1, CLR)
+           }
+         }
+       }
+    }
     //---------------------------------------------------------------------
     // Standard error device
     //---------------------------------------------------------------------

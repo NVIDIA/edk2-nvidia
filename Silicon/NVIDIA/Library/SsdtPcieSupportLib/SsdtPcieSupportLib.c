@@ -36,13 +36,17 @@
 #include <Library/TableHelperLib.h>
 #include <Library/AmlLib/AmlLib.h>
 #include <Library/SsdtPcieSupportLib.h>
+#include <Library/TegraPlatformInfoLib.h>
 #include <Protocol/ConfigurationManagerProtocol.h>
 #include <Protocol/PciIo.h>
 #include <Protocol/RasNsCommPcieDpcDataProtocol.h>
 #include <Protocol/GpuDsdAmlGenerationProtocol.h>
-#include <TH500/TH500Definitions.h>
+#include <TH500/TH500RASNSPCIeInterface.h>
+#include <T410/T410RASNSPCIeInterface.h>
 
-extern CHAR8  ssdtpcietemplate_aml_code[];
+extern CHAR8  ssdtpcietemplate_th500_aml_code[];
+extern CHAR8  ssdtpcietemplate_t410_aml_code[];
+STATIC CHAR8  *SsdtPcieTemplateAmlCode = NULL;
 
 #define DSD_EXTERNAL_FACING_PORT_GUID \
 (GUID){0xEFCC06CC, 0x73AC, 0x4BC3, {0xBF, 0xF0, 0x76, 0x14, 0x38, 0x07, 0xC3, 0x89}}
@@ -158,13 +162,14 @@ UpdateSharedNSMemAddr (
   IN       CONST CM_ARCH_COMMON_PCI_CONFIG_SPACE_INFO  *PciInfo,
   IN  OUT        AML_OBJECT_NODE_HANDLE                RpNode,
   IN             UINT32                                Socket,
-  IN             UINT32                                Instance
+  IN             UINT32                                Instance,
+  IN             UINT32                                RpID
   )
 {
-  EFI_STATUS                   Status;
-  RAS_PCIE_DPC_COMM_BUF_INFO   *DpcCommBuf = NULL;
-  RAS_FW_PCIE_DPC_COMM_STRUCT  *DpcComm    = NULL;
-  AML_OBJECT_NODE_HANDLE       AddrNode;
+  EFI_STATUS                  Status;
+  RAS_PCIE_DPC_COMM_BUF_INFO  *DpcCommBuf = NULL;
+  AML_OBJECT_NODE_HANDLE      AddrNode;
+  UINT64                      Addr = 0xFFFFFFFFFFFFFFFF;
 
   Status = gBS->LocateProtocol (
                   &gNVIDIARasNsCommPcieDpcDataProtocolGuid,
@@ -185,15 +190,38 @@ UpdateSharedNSMemAddr (
     return EFI_SUCCESS;
   }
 
-  DpcComm = (RAS_FW_PCIE_DPC_COMM_STRUCT *)DpcCommBuf->PcieBase;
-  DEBUG ((DEBUG_VERBOSE, "%a: Socket = %u, Instance = %u\r\n", __FUNCTION__, Socket, Instance));
+  switch (TegraGetChipID ()) {
+    case TH500_CHIP_ID:
+    {
+      RAS_FW_TH500_PCIE_DPC_COMM_STRUCT  *DpcComm = (RAS_FW_TH500_PCIE_DPC_COMM_STRUCT *)DpcCommBuf->PcieBase;
+      Addr = (UINT64)(&(DpcComm->PcieDpcInfo[Socket][Instance]));
+      break;
+    }
+    case T410_CHIP_ID:
+    {
+      RAS_FW_T410_PCIE_DPC_COMM_STRUCT  *DpcComm = (RAS_FW_T410_PCIE_DPC_COMM_STRUCT *)DpcCommBuf->PcieBase;
+      Addr = (UINT64)(&(DpcComm->PcieDpcInfo[Socket][Instance][RpID]));
+      break;
+    }
+    default:
+    {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Unsupported chip ID: %d\n",
+        __FUNCTION__,
+        TegraGetChipID ()
+        ));
+    }
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: ADDR = 0x%llx\r\n", __FUNCTION__, Addr));
 
   Status = AmlFindNode (RpNode, "ADDR", &AddrNode);
   if (EFI_ERROR (Status)) {
     return Status;
   }
 
-  Status = AmlNameOpUpdateInteger (AddrNode, (UINT64)(&(DpcComm->PcieDpcInfo[Socket][Instance])));
+  Status = AmlNameOpUpdateInteger (AddrNode, Addr);
   if (EFI_ERROR (Status)) {
     return Status;
   }
@@ -286,8 +314,7 @@ EFI_STATUS
 EFIAPI
 UpdateLOC (
   IN  OUT        AML_OBJECT_NODE_HANDLE  Node,
-  IN             UINT8                   SocketId,
-  IN             UINT8                   ControllerId
+  IN             UINT32                  SegmentNumber
   )
 {
   EFI_STATUS              Status;
@@ -298,7 +325,30 @@ UpdateLOC (
     return Status;
   }
 
-  Status = AmlNameOpUpdateInteger (LocNode, (SocketId << 4) | ControllerId);
+  Status = AmlNameOpUpdateInteger (LocNode, SegmentNumber);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return Status;
+}
+
+EFI_STATUS
+EFIAPI
+UpdatePKG (
+  IN  OUT        AML_OBJECT_NODE_HANDLE  Node,
+  IN             UINT32                  SocketID
+  )
+{
+  EFI_STATUS              Status;
+  AML_OBJECT_NODE_HANDLE  PkgNode;
+
+  Status = AmlFindNode (Node, "_PKG", &PkgNode);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = AmlNameOpUpdateInteger (PkgNode, SocketID);
   if (EFI_ERROR (Status)) {
     return Status;
   }
@@ -440,7 +490,7 @@ GeneratePciSlots (
 
   // Parse the Ssdt Pci Osc Template.
   SsdtPcieTemplate = (EFI_ACPI_DESCRIPTION_HEADER *)
-                     ssdtpcietemplate_aml_code;
+                     SsdtPcieTemplateAmlCode;
 
   GpuNodeIsDetached = FALSE;
   GpuNode           = NULL;
@@ -505,53 +555,43 @@ GeneratePciSlots (
       goto error_handler;
     }
 
-    if (ChipId == T410_CHIP_ID) {
-      if ((PciInfo->PciSegmentGroupNumber == RootBridgeCfgIo->SegmentNumber) &&
-          (PciInfo->StartBusNumber == RootBridgeCfgIo->MinBusNumber) &&
-          (PciInfo->EndBusNumber == RootBridgeCfgIo->MaxBusNumber))
-      {
-        SocketID     = RootBridgeCfgIo->SocketID;
-        ControllerID = RootBridgeCfgIo->ControllerID;
-        RpID         = RootBridgeCfgIo->RpID;
-        DEBUG ((
-          DEBUG_INFO,
-          "%a: Match found Skt = 0x%X, Ctrl = 0x%X, Rp = 0x%X\r\n",
-          __FUNCTION__,
-          SocketID,
-          ControllerID,
-          RpID
-          ));
-        break;
-      }
-    } else {
-      if (PciInfo->PciSegmentGroupNumber == RootBridgeCfgIo->SegmentNumber) {
-        SocketID     = RootBridgeCfgIo->SocketID;
-        ControllerID = RootBridgeCfgIo->ControllerID;
-        break;
-      }
+    //
+    // A TH500 controller has one root port, so its segment alone identifies
+    // it.  A T410 segment controller can be bifurcated into several root
+    // ports that share the segment, told apart by their bus ranges.
+    //
+    if ((PciInfo->PciSegmentGroupNumber == RootBridgeCfgIo->SegmentNumber) &&
+        ((ChipId == TH500_CHIP_ID) ||
+         ((PciInfo->StartBusNumber == RootBridgeCfgIo->MinBusNumber) &&
+          (PciInfo->EndBusNumber == RootBridgeCfgIo->MaxBusNumber))))
+    {
+      SegmentNumber = RootBridgeCfgIo->SegmentNumber;
+      SocketID      = RootBridgeCfgIo->SocketID;
+      ControllerID  = RootBridgeCfgIo->ControllerID;
+      RpID          = RootBridgeCfgIo->RpID;
+      DEBUG ((
+        DEBUG_INFO,
+        "%a: Match found Seg = 0x%X, Skt = 0x%X, Ctrl = 0x%X, Rp = 0x%X\r\n",
+        __FUNCTION__,
+        SegmentNumber,
+        SocketID,
+        ControllerID,
+        RpID
+        ));
+      break;
     }
   }
 
-  if (ChipId == T410_CHIP_ID) {
-    if ((SocketID == 0xFFFFFFFF) && (ControllerID == 0xFFFFFFFF) && (RpID == 0xFFFFFFFF)) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "%a: Failed to get SocketID & ControllerID for the Segment %x.\r\n",
-        __FUNCTION__,
-        PciInfo->PciSegmentGroupNumber
-        ));
-      goto error_handler;
-    }
-  } else {
-    if ((SocketID == 0xFFFFFFFF) && (ControllerID == 0xFFFFFFFF)) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "%a: Failed to get SocketID & ControllerID for the Segment %x.\r\n",
-        __FUNCTION__,
-        PciInfo->PciSegmentGroupNumber
-        ));
-      goto error_handler;
-    }
+  if ((SocketID == 0xFFFFFFFF) && (ControllerID == 0xFFFFFFFF) &&
+      ((ChipId == TH500_CHIP_ID) || (RpID == 0xFFFFFFFF)))
+  {
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: Failed to get SocketID & ControllerID for the Segment %x.\r\n",
+      __FUNCTION__,
+      PciInfo->PciSegmentGroupNumber
+      ));
+    goto error_handler;
   }
 
   if (RootBridgeCfgIo->IsCxlRootBridge) {
@@ -588,16 +628,7 @@ GeneratePciSlots (
     }
   }
 
-  if (ChipId == T410_CHIP_ID) {
-    /*
-     * Change the name of the PCIe SSDT node to the following format
-     * Pxyz where x=Socket ID, y=Controller ID, z=Rootport ID
-     */
-    CopyMem (PCIeAslName, "Pxyz", AML_NAME_SEG_SIZE + 1);
-    PCIeAslName[AML_NAME_SEG_SIZE - 1] = AsciiFromHex (RpID & 0xF);
-    PCIeAslName[AML_NAME_SEG_SIZE - 2] = AsciiFromHex (ControllerID & 0xF);
-    PCIeAslName[AML_NAME_SEG_SIZE - 3] = AsciiFromHex (SocketID & 0xF);
-  } else {
+  if (ChipId == TH500_CHIP_ID) {
     /*
      * Change the name of the PCIe SSDT node to the following format
      * PCxy where x=Socket ID and y=Controller ID
@@ -607,6 +638,15 @@ GeneratePciSlots (
     if (SocketID > 0) {
       PCIeAslName[AML_NAME_SEG_SIZE - 2] = AsciiFromHex (SocketID & 0xF);
     }
+  } else {
+    /*
+     * Change the name of the PCIe SSDT node to the following format
+     * Pxyz where x=Socket ID, y=Controller ID, z=Rootport ID
+     */
+    CopyMem (PCIeAslName, "Pxyz", AML_NAME_SEG_SIZE + 1);
+    PCIeAslName[AML_NAME_SEG_SIZE - 1] = AsciiFromHex (RpID & 0xF);
+    PCIeAslName[AML_NAME_SEG_SIZE - 2] = AsciiFromHex (ControllerID & 0xF);
+    PCIeAslName[AML_NAME_SEG_SIZE - 3] = AsciiFromHex (SocketID & 0xF);
   }
 
   Status = AmlDeviceOpUpdateName (PciNode, PCIeAslName);
@@ -628,9 +668,25 @@ GeneratePciSlots (
     return Status;
   }
 
-  Status = UpdateLOC (RpNode, SocketID, ControllerID);
-  if (EFI_ERROR (Status)) {
-    goto error_handler;
+  //
+  // The TH500 template decodes _LOC as socket and controller, and has no
+  // _PKG; the T410 template takes the segment number and the socket.
+  //
+  if (ChipId == TH500_CHIP_ID) {
+    Status = UpdateLOC (RpNode, (SocketID << 4) | ControllerID);
+    if (EFI_ERROR (Status)) {
+      goto error_handler;
+    }
+  } else {
+    Status = UpdateLOC (RpNode, SegmentNumber);
+    if (EFI_ERROR (Status)) {
+      goto error_handler;
+    }
+
+    Status = UpdatePKG (RpNode, SocketID);
+    if (EFI_ERROR (Status)) {
+      goto error_handler;
+    }
   }
 
   Status = GeneratePciDSDForExtPort (PciInfo, RpNode, Uid);
@@ -638,7 +694,7 @@ GeneratePciSlots (
     goto error_handler;
   }
 
-  Status = UpdateSharedNSMemAddr (PciInfo, RpNode, SocketID, ControllerID);
+  Status = UpdateSharedNSMemAddr (PciInfo, RpNode, SocketID, ControllerID, RpID);
   if (EFI_ERROR (Status)) {
     goto error_handler;
   }
@@ -791,21 +847,24 @@ GeneratePciSlots (
 
       GpuNodeIsDetached = FALSE;
 
-      Status = UpdateLICAddr (PciInfo, GpuNode, SocketID, TH500_SW_IO1_BASE_SOCKET_0);
-      if (EFI_ERROR (Status)) {
-        goto error_handler;
-      }
-
-      if (GpuDsdGeneration->GpuFamily != NVIDIA_GPU_HOPPER) {
-        Status = DisableGFWBootCompletePoll (PciInfo, GpuNode);
+      ChipId = TegraGetChipID ();
+      if (ChipId == TH500_CHIP_ID) {
+        Status = UpdateLICAddr (PciInfo, GpuNode, SocketID, TH500_SW_IO1_BASE_SOCKET_0);
         if (EFI_ERROR (Status)) {
           goto error_handler;
         }
-      }
 
-      Status = UpdateFSPBootAddr (PciInfo, GpuNode);
-      if (EFI_ERROR (Status)) {
-        goto error_handler;
+        if (GpuDsdGeneration->GpuFamily != NVIDIA_GPU_HOPPER) {
+          Status = DisableGFWBootCompletePoll (PciInfo, GpuNode);
+          if (EFI_ERROR (Status)) {
+            goto error_handler;
+          }
+        }
+
+        Status = UpdateFSPBootAddr (PciInfo, GpuNode);
+        if (EFI_ERROR (Status)) {
+          goto error_handler;
+        }
       }
 
       break;
@@ -880,7 +939,7 @@ AddOscMethod (
 
   // Parse the Ssdt Pci Osc Template.
   SsdtPcieOscTemplate = (EFI_ACPI_DESCRIPTION_HEADER *)
-                        ssdtpcietemplate_aml_code;
+                        SsdtPcieTemplateAmlCode;
 
   OscNode         = NULL;
   OscTemplateRoot = NULL;
@@ -1023,6 +1082,40 @@ AddHostBridgeDsmMethod (
   ASSERT (PciNode != NULL);
   (VOID)PciInfo;
   (VOID)PciNode;
+
+  return EFI_SUCCESS;
+}
+
+/**
+  The constructor function for SsdtPcieSupportLib.
+
+  This function is called automatically when the library is loaded
+  by any module that uses this library class.
+
+  @param  ImageHandle   The firmware allocated handle for the EFI image.
+  @param  SystemTable   A pointer to the EFI System Table.
+
+  @retval EFI_SUCCESS   The constructor completed successfully.
+  @retval Other         The constructor failed.
+
+**/
+EFI_STATUS
+EFIAPI
+InitializeSsdtPcieTemplate (
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE  *SystemTable
+  )
+{
+  UINTN  ChipId;
+
+  ChipId = TegraGetChipID ();
+  if (ChipId == TH500_CHIP_ID) {
+    SsdtPcieTemplateAmlCode = ssdtpcietemplate_th500_aml_code;
+  } else if (ChipId == T410_CHIP_ID) {
+    SsdtPcieTemplateAmlCode = ssdtpcietemplate_t410_aml_code;
+  } else {
+    return EFI_UNSUPPORTED;
+  }
 
   return EFI_SUCCESS;
 }
