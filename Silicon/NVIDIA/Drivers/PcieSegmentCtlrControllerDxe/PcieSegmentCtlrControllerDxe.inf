@@ -53,6 +53,7 @@
   PcieLib
   RASFwInterfaceLib
   PcdLib
+  C2cInfraLib
 
 [Pcd]
   gNVIDIATokenSpaceGuid.PcdBPMPPCIeControllerEnable

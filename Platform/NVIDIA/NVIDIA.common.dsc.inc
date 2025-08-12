@@ -308,6 +308,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
   DeviceDiscoveryDriverLib|Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/DeviceDiscoveryDriverLib.inf
   DeviceDiscoveryLib|Silicon/NVIDIA/Library/DeviceDiscoveryLib/DeviceDiscoveryLib.inf
+  C2cInfraLib|Silicon/NVIDIA/Library/C2cInfraLib/C2cInfraLib.inf
 
   TegraDeviceTreeOverlayLib|Silicon/NVIDIA/Library/TegraDeviceTreeOverlayLib/TegraDeviceTreeOverlayLib.inf
   TegraDeviceTreeKernelOverlayLib|Silicon/NVIDIA/Library/TegraDeviceTreeOverlayLib/TegraDeviceTreeKernelOverlayLib.inf

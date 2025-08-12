@@ -19,6 +19,7 @@
 #include <Protocol/PciIo.h>
 #include <Protocol/BpmpIpc.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
+#include <Protocol/C2CNodeProtocol.h>
 
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -27,6 +28,7 @@
 #include <Library/DebugLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PciHostBridgeLib.h>
+#include <Library/ProtocolHelperLib.h>
 #include <Library/DeviceDiscoveryLib/DeviceDiscoveryLibPrivate.h>
 
 #include <TH500/TH500Definitions.h>
@@ -556,10 +558,12 @@ NVIDIAGpuDriverStart (
   NVIDIA_GPU_DSD_AML_GENERATION_PROTOCOL         *GpuDsdAmlGeneration                = NULL;
   NVIDIA_GPU_FIRMWARE_BOOT_COMPLETE_PROTOCOL     *GpuFirmwareBootCompleteProtocol    = NULL;
   NVIDIA_GPU_FIRMWARE_C2CINIT_COMPLETE_PROTOCOL  *GpuFirmwareC2CInitCompleteProtocol = NULL;
+  NVIDIA_C2C_NODE_PROTOCOL                       *C2cProtocol                        = NULL;
   GPU_MODE                                       GpuMode                             = GPU_MODE_EH;
   NVIDIA_GPU_FAMILY                              GpuFamily                           = NVIDIA_GPU_UNKNOWN;
   BOOLEAN                                        bFSPEnabled                         = TRUE;
   BOOLEAN                                        bC2CInitStatusSupported             = TRUE;
+  UINT8                                          C2cStatus                           = 0;
   UINTN                                          Segment;
   UINTN                                          Bus;
   UINTN                                          Device;
@@ -681,6 +685,26 @@ NVIDIAGpuDriverStart (
       } else {
         DEBUG ((DEBUG_ERROR, "%a: [VID:0x%04x|DID:0x%04x] Controller Handle supports C2C Init Status.\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
         bC2CInitStatusSupported = TRUE;
+      }
+    }
+
+    if (GpuFamily == NVIDIA_GPU_RUBIN) {
+      Status = ProtocolHelperGetParentProtocolFromHandle (ControllerHandle, &gNVIDIAC2cNodeProtocolGuid, (VOID **)&C2cProtocol);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "ERROR: Failed to get C2C Node Protocol from Handle [%p]. Status '%r'.\n", ControllerHandle, Status));
+        goto ErrorHandler_RestorePCIAttributes;
+      }
+
+      Status = C2cProtocol->Init (C2cProtocol, C2cProtocol->Partitions, &C2cStatus);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq failed: %r\r\n", __FUNCTION__, Status));
+      } else {
+        DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq successful.\r\n", __FUNCTION__));
+        if (C2cStatus == C2C_STATUS_C2C_LINK_TRAIN_PASS) {
+          DEBUG ((DEBUG_ERROR, "%a: C2C link training successful.\r\n", __FUNCTION__));
+        } else {
+          DEBUG ((DEBUG_ERROR, "%a: C2C link training failed with error code: 0x%x\r\n", __FUNCTION__, C2cStatus));
+        }
       }
     }
 

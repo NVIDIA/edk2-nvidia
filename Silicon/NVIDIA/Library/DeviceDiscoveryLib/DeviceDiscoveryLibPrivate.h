@@ -2,7 +2,7 @@
 
   Device discovery library private data structures
 
-  Copyright (c) 2018-2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2018-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -61,15 +61,6 @@ typedef enum {
   CmdUphyMax,
 } MRQ_UPHY_COMMANDS;
 
-typedef enum {
-  CmdC2cQueryAbi            = 0,
-  CmdC2cStartInitialization = 1,
-  CmdC2cGetStatus           = 2,
-  CmdC2cHotresetPrep        = 3,
-  CmdC2cStartHotreset       = 4,
-  CmdC2cMax,
-} MRQ_C2C_COMMANDS;
-
 #pragma pack (1)
 typedef struct {
   UINT32    Command;
@@ -84,10 +75,6 @@ typedef struct {
   UINT16    BusDeviceFunction;
 } MRQ_UPHY_COMMAND_PACKET;
 
-typedef struct {
-  UINT32    Command;
-  UINT8     Partitions;
-} MRQ_C2C_COMMAND_PACKET;
 #pragma pack ()
 
 #endif

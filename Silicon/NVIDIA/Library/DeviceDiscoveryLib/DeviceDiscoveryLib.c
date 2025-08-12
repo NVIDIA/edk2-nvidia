@@ -21,6 +21,7 @@
 #include <Library/NVIDIADebugLib.h>
 #include <Library/DtPlatformDtbLoaderLib.h>
 #include <Library/PlatformResourceLib.h>
+#include <Library/C2cInfraLib.h>
 #include <Library/FdtLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include <Protocol/NonDiscoverableDevice.h>
@@ -519,59 +520,6 @@ GetResources (
   End->Checksum = 0;
 
   return EFI_SUCCESS;
-}
-
-/**
-  This function processes a c2c command.
-
-  @param[in]     BpmpIpcProtocol     The instance of the NVIDIA_BPMP_IPC_PROTOCOL.
-  @param[in]     Partitions          partitions to process
-  @param[in]     Command             c2c command
-  @param[out]    Response            c2c response
-  @param[in]     ResponseSize        c2c response size
-
-  @return EFI_SUCCESS                c2c initialized
-  @return EFI_DEVICE_ERROR           Failed to initialized c2c
-**/
-EFI_STATUS
-BpmpProcessC2cCommand (
-  IN  NVIDIA_BPMP_IPC_PROTOCOL  *BpmpIpcProtocol,
-  IN  UINT32                    BpmpPhandle,
-  IN  MRQ_C2C_COMMAND_PACKET    *Request,
-  OUT VOID                      *Response,
-  IN  UINTN                     ResponseSize
-  )
-{
-  EFI_STATUS  Status;
-
-  if ((Request->Partitions == CmdC2cPartitionNone) ||
-      (Request->Partitions >= CmdC2cPartitionMax))
-  {
-    return EFI_INVALID_PARAMETER;
-  }
-
-  if (BpmpIpcProtocol == NULL) {
-    return EFI_INVALID_PARAMETER;
-  }
-
-  Status = BpmpIpcProtocol->Communicate (
-                              BpmpIpcProtocol,
-                              NULL,
-                              BpmpPhandle,
-                              MRQ_C2C,
-                              (VOID *)Request,
-                              sizeof (MRQ_C2C_COMMAND_PACKET),
-                              Response,
-                              ResponseSize,
-                              NULL
-                              );
-  if (Status == EFI_UNSUPPORTED) {
-    Status = EFI_SUCCESS;
-  } else if (EFI_ERROR (Status)) {
-    Status = EFI_DEVICE_ERROR;
-  }
-
-  return Status;
 }
 
 /**
@@ -1444,39 +1392,6 @@ AssertPgNodes (
 }
 
 /**
-  This function allows for initialization of C2C.
-
-  @param[in]     This                The instance of the NVIDIA_C2C_NODE_PROTOCOL.
-  @param[in]     Partitions          Partitions to be initialized.
-  @param[out]    C2cStatus           Status of init.
-
-  @return EFI_SUCCESS                C2C initialized.
-  @return EFI_NOT_READY              BPMP-IPC protocol is not installed.
-  @return EFI_DEVICE_ERROR           Failed to initialize C2C.
-**/
-EFI_STATUS
-InitC2cPartitions (
-  IN   NVIDIA_C2C_NODE_PROTOCOL  *This,
-  IN   UINT8                     Partitions,
-  OUT  UINT8                     *C2cStatus
-  )
-{
-  NVIDIA_BPMP_IPC_PROTOCOL  *BpmpIpcProtocol = NULL;
-  EFI_STATUS                Status;
-  MRQ_C2C_COMMAND_PACKET    Request;
-
-  Status = gBS->LocateProtocol (&gNVIDIABpmpIpcProtocolGuid, NULL, (VOID **)&BpmpIpcProtocol);
-  if (EFI_ERROR (Status)) {
-    return EFI_NOT_READY;
-  }
-
-  Request.Command    = CmdC2cStartInitialization;
-  Request.Partitions = Partitions;
-
-  return BpmpProcessC2cCommand (BpmpIpcProtocol, This->BpmpPhandle, &Request, C2cStatus, sizeof (UINT8));
-}
-
-/**
   Function builds the C2C node protocol if supported by device tree.
 
   @param[in]  Node                  Pointer to the device tree node
@@ -1537,7 +1452,7 @@ GetC2cNodeProtocol (
     return;
   }
 
-  C2c->Init        = InitC2cPartitions;
+  C2c->Init        = C2cInitializePartitions;
   C2c->BpmpPhandle = SwapBytes32 (Partitions[0]);
   C2c->Partitions  = SwapBytes32 (Partitions[1]);
   if (C2c->Partitions != CmdC2cPartitionNone) {

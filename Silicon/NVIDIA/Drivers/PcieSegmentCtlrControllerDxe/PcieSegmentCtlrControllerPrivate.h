@@ -76,6 +76,10 @@ typedef struct {
   UINT64                                              EcamBase;
   UINT64                                              EcamSize;
 
+  // C2C Init Tracking
+  BOOLEAN                                             C2cInitRequired;
+  NVIDIA_C2C_NODE_PROTOCOL                            C2cProtocol;
+
   // Configuration data
   CM_ARCH_COMMON_PCI_CONFIG_SPACE_INFO                ConfigSpaceInfo;
   UINT32                                              AddressMapCount;

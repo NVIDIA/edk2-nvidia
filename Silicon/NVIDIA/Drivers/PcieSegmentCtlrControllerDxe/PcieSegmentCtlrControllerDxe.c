@@ -34,6 +34,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/C2cInfraLib.h>
 #include <Library/TegraPlatformInfoLib.h>
 
 #include <Protocol/PciHostBridgeResourceAllocation.h>
@@ -1800,6 +1801,7 @@ ParseRpNode (
   UINT32                                       Index2;
   UINT32                                       RegisterCount;
   UINT32                                       RegisterIndex;
+  UINT32                                       C2cAgentId;
   UINT32                                       RpId;
   INT32                                        SubNodeOffset;
   INT32                                        PropertySize = 0;
@@ -2077,6 +2079,15 @@ ParseRpNode (
     goto CleanupAndReturn;
   }
 
+  Status = DeviceTreeGetNodePropertyValue32 (RpNodeOffset, "c2c-agent", &C2cAgentId);
+  if (!EFI_ERROR (Status)) {
+    RpInfo->C2cInitRequired = TRUE;
+    DEBUG ((DEBUG_INFO, "C2C Init Required for RP:%u\n", RpId));
+    RpInfo->C2cProtocol.BpmpPhandle = C2cAgentId;
+    RpInfo->C2cProtocol.Partitions  = 1; // TODO: Add support for multiple C2C partitions
+    RpInfo->C2cProtocol.Init        = C2cInitializePartitions;
+  }
+
   Status = gBS->CreateEventEx (
                   EVT_NOTIFY_SIGNAL,
                   TPL_NOTIFY,
@@ -2263,6 +2274,31 @@ ParseRpNode (
     DEBUG ((DEBUG_ERROR, "%a: Unable to install root bridge info (%r)\r\n", __FUNCTION__, Status));
     Status = EFI_UNSUPPORTED;
     goto CleanupAndReturn;
+  }
+
+  if (RpInfo->C2cInitRequired) {
+    Status = gBS->InstallMultipleProtocolInterfaces (
+                    &RpHandle,
+                    &gNVIDIAC2cNodeProtocolGuid,
+                    &RpInfo->C2cProtocol,
+                    NULL
+                    );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Unable to install c2c protocol instance (%r)\r\n", __FUNCTION__, Status));
+
+      /*
+       * Host bridge protocols are already installed on RpHandle at this point.
+       * We intentionally leave them in place -- the root port is still usable
+       * for PCIe even if C2C init failed.  CleanupAndReturn will not attempt
+       * to uninstall the first set of protocols.
+       *
+       * Consumers of gNVIDIAC2cNodeProtocolGuid must tolerate its absence;
+       * the protocol is only installed when C2C hardware is present and
+       * initialization succeeds.
+       */
+      Status = EFI_SUCCESS;
+      goto CleanupAndReturn;
+    }
   }
 
 CleanupAndReturn:

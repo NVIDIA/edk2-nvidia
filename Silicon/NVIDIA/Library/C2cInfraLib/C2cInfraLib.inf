@@ -1,0 +1,35 @@
+## @file
+#  C2C Infrastructure Library
+#
+#  This library provides infrastructure for c2c initialization.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = C2cInfraLib
+  FILE_GUID                      = 8C7D4F8E-9B2A-4F1E-A3D6-5E8B9C4F7A2D
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = C2cInfraLib
+
+[Sources]
+  C2cInfraLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  DebugLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gNVIDIABpmpIpcProtocolGuid                    ## CONSUMES
+
+[Depex]
+  TRUE
