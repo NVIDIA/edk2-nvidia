@@ -34,6 +34,7 @@
   @param[in] Func      - The function number of this device
   @param[in,out] *MaxPayload  - This records the min maxpayload value of the topology
   @param[in,out] *NextBus     - Next bus used by this topology starting from the root port
+  @param[in] MaxBusNumber     - Max bus number of the root port
 **/
 VOID
 PciTreeTraverseGetMaxpayload (
@@ -42,7 +43,8 @@ PciTreeTraverseGetMaxpayload (
   UINT8   Dev,
   UINT8   Func,
   UINT8   *MaxPayload,
-  UINT8   *NextBus
+  UINT8   *NextBus,
+  UINT8   MaxBusNumber
   )
 {
   EFI_STATUS  Status;
@@ -82,9 +84,14 @@ PciTreeTraverseGetMaxpayload (
 
   // Assign secondary and subordinate bus numbers to start enumeration at the secondary bus.
   *NextBus = *NextBus+1;
+  if (*NextBus > MaxBusNumber) {
+    DEBUG ((DEBUG_ERROR, "%d: *NextBus = 0x%02x, MaxBusNumber = 0x%02x\n", __LINE__, *NextBus, MaxBusNumber));
+    return;
+  }
+
   MmioWrite8 (CfgBase + PCI_BRIDGE_PRIMARY_BUS_REGISTER_OFFSET, Bus);
   MmioWrite8 (CfgBase + PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET, *NextBus);
-  MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, 0xFF);
+  MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, MaxBusNumber);
   SecBus = *NextBus;
 
   for (PcieDev = 0; PcieDev <= PCI_MAX_DEVICE; PcieDev++) {
@@ -103,7 +110,7 @@ PciTreeTraverseGetMaxpayload (
       }
 
       DeviceFound = TRUE;
-      PciTreeTraverseGetMaxpayload (MmcfgBase, SecBus, PcieDev, PcieFunc, MaxPayload, NextBus);
+      PciTreeTraverseGetMaxpayload (MmcfgBase, SecBus, PcieDev, PcieFunc, MaxPayload, NextBus, MaxBusNumber);
 
       // Not multi function device, go to next dev
       if ((PcieFunc == 0) && !(MmioRead8 (CfgBaseLocal + PCI_HEADER_TYPE_OFFSET) & HEADER_TYPE_MULTI_FUNCTION)) {
@@ -112,16 +119,8 @@ PciTreeTraverseGetMaxpayload (
     }
   }
 
-  // No device behind the bridge
-  if (!DeviceFound) {
-    *NextBus = *NextBus - 1;
-    MmioWrite8 (CfgBase + PCI_BRIDGE_PRIMARY_BUS_REGISTER_OFFSET, 0);
-    MmioWrite8 (CfgBase + PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET, 0);
-    MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, 0);
-  } else {
-    // Update the sub-ordinate bus used so as to set maxpayload value in next recursive call
-    MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, *NextBus);
-  }
+  // Set the subordinate bus for this device to the next bus to continue enumeration
+  MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, *NextBus);
 
   return;
 }
@@ -134,6 +133,7 @@ PciTreeTraverseGetMaxpayload (
   @param[in] Dev       - The device number of this device
   @param[in] Func      - The function number of this device
   @param[in] MaxPayload  - This records the min maxpayload value of the topology under a root port
+  @param[in] MaxBusNumber    - Max bus number of the root port
 **/
 VOID
 PciTreeTraverseSetMaxpayload (
@@ -141,7 +141,8 @@ PciTreeTraverseSetMaxpayload (
   UINT8   Bus,
   UINT8   Dev,
   UINT8   Func,
-  UINT8   MaxPayload
+  UINT8   MaxPayload,
+  UINT8   MaxBusNumber
   )
 {
   EFI_STATUS  Status;
@@ -185,7 +186,7 @@ PciTreeTraverseSetMaxpayload (
   }
 
   SecBus = MmioRead8 (CfgBase+PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET);
-  if (!((SecBus > 0) && (SecBus < 0xFF))) {
+  if (!((SecBus > Bus) && (SecBus < MaxBusNumber))) {
     return;
   }
 
@@ -204,7 +205,7 @@ PciTreeTraverseSetMaxpayload (
         }
       }
 
-      PciTreeTraverseSetMaxpayload (MmcfgBase, SecBus, PcieDev, PcieFunc, MaxPayload);
+      PciTreeTraverseSetMaxpayload (MmcfgBase, SecBus, PcieDev, PcieFunc, MaxPayload, MaxBusNumber);
 
       // Not multi function device, go to next dev
       if ((PcieFunc == 0) && !(MmioRead8 (CfgBaseLocal + PCI_HEADER_TYPE_OFFSET) & HEADER_TYPE_MULTI_FUNCTION)) {
@@ -223,13 +224,15 @@ PciTreeTraverseSetMaxpayload (
   @param[in] Bus       - The bus number of this device
   @param[in] Dev       - The device number of this device
   @param[in] Func      - The function number of this device
+  @param[in] MaxBusNumber    - Max bus number of the root port
 **/
 VOID
 PciTreeTraverseResetBus (
   UINT64  MmcfgBase,
   UINT8   Bus,
   UINT8   Dev,
-  UINT8   Func
+  UINT8   Func,
+  UINT8   MaxBusNumber
   )
 {
   UINT8   SecBus;
@@ -252,7 +255,7 @@ PciTreeTraverseResetBus (
   }
 
   SecBus = MmioRead8 (CfgBase+PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET);
-  if (!((SecBus > 0) && (SecBus < 0xFF))) {
+  if (!((SecBus > Bus) && (SecBus < MaxBusNumber))) {
     return;
   }
 
@@ -271,7 +274,7 @@ PciTreeTraverseResetBus (
         }
       }
 
-      PciTreeTraverseResetBus (MmcfgBase, SecBus, PcieDev, PcieFunc);
+      PciTreeTraverseResetBus (MmcfgBase, SecBus, PcieDev, PcieFunc, MaxBusNumber);
 
       // Not multi function device, go to next dev
       if ((PcieFunc == 0) && !(MmioRead8 (CfgBaseLocal + PCI_HEADER_TYPE_OFFSET) & HEADER_TYPE_MULTI_FUNCTION)) {
@@ -280,9 +283,9 @@ PciTreeTraverseResetBus (
     }
   }
 
-  MmioWrite8 (CfgBase + PCI_BRIDGE_PRIMARY_BUS_REGISTER_OFFSET, 0);
-  MmioWrite8 (CfgBase + PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET, 0);
-  MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, 0);
+  MmioWrite8 (CfgBase + PCI_BRIDGE_PRIMARY_BUS_REGISTER_OFFSET, Bus);
+  MmioWrite8 (CfgBase + PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET, Bus + 1);
+  MmioWrite8 (CfgBase + PCI_BRIDGE_SUBORDINATE_BUS_REGISTER_OFFSET, MaxBusNumber);
 
   return;
 }
@@ -294,13 +297,15 @@ PciTreeTraverseResetBus (
   @param[in] Bus       - The bus number of this device
   @param[in] Dev       - The device number of this device
   @param[in] Func      - The function number of this device
+  @param[in] MaxBusNumber    - Max bus number of the root port
 **/
 VOID
 PciTreeTraverseDumpBus (
   UINT64  MmcfgBase,
   UINT8   Bus,
   UINT8   Dev,
-  UINT8   Func
+  UINT8   Func,
+  UINT8   MaxBusNumber
   )
 {
   UINT8   SecBus;
@@ -323,7 +328,7 @@ PciTreeTraverseDumpBus (
   }
 
   SecBus = MmioRead8 (CfgBase+PCI_BRIDGE_SECONDARY_BUS_REGISTER_OFFSET);
-  if (!((SecBus > 0) && (SecBus < 0xFF))) {
+  if (!((SecBus > Bus) && (SecBus < MaxBusNumber))) {
     return;
   }
 
@@ -342,7 +347,7 @@ PciTreeTraverseDumpBus (
         }
       }
 
-      PciTreeTraverseDumpBus (MmcfgBase, SecBus, PcieDev, PcieFunc);
+      PciTreeTraverseDumpBus (MmcfgBase, SecBus, PcieDev, PcieFunc, MaxBusNumber);
 
       // Not multi function device, go to next dev
       if ((PcieFunc == 0) && !(MmioRead8 (CfgBaseLocal + PCI_HEADER_TYPE_OFFSET) & HEADER_TYPE_MULTI_FUNCTION)) {
@@ -368,8 +373,7 @@ RootPortConfigPcieCapability (
   )
 {
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo = NULL;
-  EFI_STATUS                                        Status           = EFI_SUCCESS;
-  UINT64                                            CfgBase;
+  EFI_STATUS                                        Status = EFI_SUCCESS;
   UINT8                                             MaxPayload = PCIE_MAX_PAYLOAD_SIZE_4096B;
   UINT8                                             NextBus = 0;
   UINT32                                            Socket, Ctrl;
@@ -382,13 +386,11 @@ RootPortConfigPcieCapability (
     return EFI_UNSUPPORTED;
   }
 
-  // root port config base
-  CfgBase = RootBridgeCfgIo->EcamBase + PCI_ECAM_ADDRESS (0, 0, 0, 0);
-  PciTreeTraverseDumpBus (CfgBase, 0, 0, 0);
-  PciTreeTraverseResetBus (CfgBase, 0, 0, 0);
-  PciTreeTraverseDumpBus (CfgBase, 0, 0, 0);
-  PciTreeTraverseGetMaxpayload (CfgBase, 0, 0, 0, &MaxPayload, &NextBus);
-
+  PciTreeTraverseDumpBus (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, RootBridgeCfgIo->MaxBusNumber);
+  PciTreeTraverseResetBus (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, RootBridgeCfgIo->MaxBusNumber);
+  PciTreeTraverseDumpBus (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, RootBridgeCfgIo->MaxBusNumber);
+  NextBus = RootBridgeCfgIo->MinBusNumber;
+  PciTreeTraverseGetMaxpayload (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, &MaxPayload, &NextBus, RootBridgeCfgIo->MaxBusNumber);
   //
   // Get pcie mps setup variable size.
   //
@@ -456,9 +458,9 @@ RootPortConfigPcieCapability (
     }
   }
 
-  PciTreeTraverseSetMaxpayload (CfgBase, 0, 0, 0, MaxPayload);
-  PciTreeTraverseResetBus (CfgBase, 0, 0, 0);
-  PciTreeTraverseDumpBus (CfgBase, 0, 0, 0);
+  PciTreeTraverseSetMaxpayload (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, MaxPayload, RootBridgeCfgIo->MaxBusNumber);
+  PciTreeTraverseResetBus (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, RootBridgeCfgIo->MaxBusNumber);
+  PciTreeTraverseDumpBus (RootBridgeCfgIo->EcamBase, RootBridgeCfgIo->MinBusNumber, 0, 0, RootBridgeCfgIo->MaxBusNumber);
 
   return (Status);
 }
