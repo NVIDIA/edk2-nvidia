@@ -127,14 +127,6 @@ IdentifyControllerFamily (
     GpuFamily = NVIDIA_GPU_HOPPER;
   }
 
-  /* GR100 products in endpoint mode */
-  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3000) && (ui16DeviceId <= 0x303f)) {
-    DEBUG_CODE_BEGIN ();
-    DEBUG ((DEBUG_ERROR, "%a: PCI ID [0x%04x, 0x%04x] [EH]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
-    DEBUG_CODE_END ();
-    GpuFamily = NVIDIA_GPU_RUBIN;
-  }
-
   /* SHH */
   if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x2341) && (ui16DeviceId <= 0x237f)) {
     DEBUG_CODE_BEGIN ();
@@ -190,6 +182,38 @@ IdentifyControllerFamily (
     DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [SHH]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
     DEBUG_CODE_END ();
     GpuFamily = NVIDIA_GPU_BLACKWELL;
+  }
+
+  /* VR180 / GR100 endpoint range */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3000) && (ui16DeviceId <= 0x303f)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [VR180/GR100]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    GpuFamily = NVIDIA_GPU_RUBIN;
+  }
+
+  /* VR180 / GR100 endpoint alternate range B */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3040) && (ui16DeviceId <= 0x307f)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [VR180/GR100_B]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    GpuFamily = NVIDIA_GPU_RUBIN;
+  }
+
+  /* VR182 / GR102 endpoint range */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3080) && (ui16DeviceId <= 0x30BF)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [VR182/GR102]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    GpuFamily = NVIDIA_GPU_RUBIN;
+  }
+
+  /* VR182 / GR102 endpoint alternate range B */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x30C0) && (ui16DeviceId <= 0x30FF)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [VR182/GR102_B]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    GpuFamily = NVIDIA_GPU_RUBIN;
   }
 
   return GpuFamily;
@@ -258,6 +282,38 @@ IsControllerC2CInitCheckSupported (
   if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3341) && (ui16DeviceId <= 0x337F)) {
     DEBUG_CODE_BEGIN ();
     DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [SHH]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    bResult = TRUE;
+  }
+
+  /* VR180 / GR100 endpoint range */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3000) && (ui16DeviceId <= 0x303f)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_ERROR, "%a: PCI ID [0x%04x, 0x%04x] [VR180/GR100]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    bResult = TRUE;
+  }
+
+  /* VR180 / GR100 endpoint alternate range B */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3040) && (ui16DeviceId <= 0x307f)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_ERROR, "%a: PCI ID [0x%04x, 0x%04x] [VR180/GR100_B]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    bResult = TRUE;
+  }
+
+  /* VR182 / GR102 endpoint range */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x3080) && (ui16DeviceId <= 0x30BF)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [VR182/GR102]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
+    DEBUG_CODE_END ();
+    bResult = TRUE;
+  }
+
+  /* VR182 / GR102 endpoint alternate range B */
+  if ((ui16VendorId == ui16VendorIDMatch) && (ui16DeviceId >= 0x30C0) && (ui16DeviceId <= 0x30FF)) {
+    DEBUG_CODE_BEGIN ();
+    DEBUG ((DEBUG_INFO, "%a: PCI ID [0x%04x, 0x%04x] [VR182/GR102_B]\n", __FUNCTION__, ui16VendorId, ui16DeviceId));
     DEBUG_CODE_END ();
     bResult = TRUE;
   }

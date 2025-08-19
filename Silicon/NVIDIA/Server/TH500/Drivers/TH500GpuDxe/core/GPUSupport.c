@@ -65,7 +65,10 @@
   0x2901 - 0x293f = GB100 products in endpoint mode
   0x2940 = reserved
   0x2941 - 0x297f = GB100 products in SH mode
-  0x3000 - 0x303f = GR100 products in endpoint mode
+  0x3000 - 0x303f = VR180 / GR100 endpoint
+  0x3040 - 0x307f = VR180 / GR100 endpoint alternate range B
+  0x3080 - 0x30BF = VR182 / GR102 endpoint
+  0x30C0 - 0x30FF = VR182 / GR102 endpoint alternate range B
   0x31C0 = recovery mode and pre-silicon/unfused parts
   0x31C1 - 0x31FF = GB110 products in endpoint mode
   0x31A1 = GB110 product in endpoint mode
@@ -88,17 +91,27 @@
     ( ((vid)==0x10de) && (((did)>=0x2941) && ((did)<=0x297f)) )
 #define TH500_GB102_GPU_MODE_CHECK_SHH(vid, did) \
     ( ((vid)==0x10de) && (((did)>=0x29C1) && ((did)<=0x29ff)) )
+#define T410_VR180_GPU_MODE_CHECK_EH(vid, did) \
+    ( ((vid)==0x10de) && (((did)>=0x3000) && ((did)<=0x303f)) )  /* VR180 / GR100 */
+#define T410_VR180_GPU_MODE_CHECK_SHH(vid, did) \
+    ( ((vid)==0x10de) && (((did)>=0x3040) && ((did)<=0x307f)) )  /* VR180 / GR100_B */
+#define T410_VR182_GPU_MODE_CHECK_SHH(vid, did) \
+    ( ((vid)==0x10de) && (((did)>=0x3080) && ((did)<=0x30BF)) )  /* VR182 / GR102 */
+#define T410_VR182_GPU_MODE_CHECK_SHH_ALT(vid, did) \
+    ( ((vid)==0x10de) && (((did)>=0x30C0) && ((did)<=0x30FF)) )  /* VR182 / GR102_B */
 #define TH500_GB110_GPU_MODE_CHECK_SHH(vid, did) \
     ( ((vid)==0x10de) && ((((did)>=0x31C1) && ((did)<=0x31FF)) || ((did)==0x31A1)) )
 #define TH500_GB120_GPU_MODE_CHECK_SHH(vid, did) \
     ( ((vid)==0x10de) && (((did)>=0x3341) && ((did)<=0x337F)) )
-#define T410_GPU_MODE_CHECK_EH(vid, did) \
-    ( ((vid)==0x10de) && (((did)>=0x3000) && ((did)<=0x303f)) )
 #define TH500_GB180_GPU_MODE_CHECK_SHH(vid, did) \
     ( TH500_GB100_GPU_MODE_CHECK_SHH(vid, did) || \
       TH500_GB102_GPU_MODE_CHECK_SHH(vid, did) || \
       TH500_GB110_GPU_MODE_CHECK_SHH(vid, did) || \
       TH500_GB120_GPU_MODE_CHECK_SHH(vid, did) )
+#define T410_VR180_GPU_MODE_CHECK_SHH_ALL(vid, did) \
+    ( T410_VR180_GPU_MODE_CHECK_SHH(vid, did) || \
+      T410_VR182_GPU_MODE_CHECK_SHH(vid, did) || \
+      T410_VR182_GPU_MODE_CHECK_SHH_ALT(vid, did) )
 
 ///
 /// GPU Mode check and Firmware complete poll
@@ -167,9 +180,18 @@ CheckGpuMode (
     } else if ( TH500_GB180_GPU_MODE_CHECK_EHH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) {
       DEBUG ((DEBUG_INFO, "%a: [VID:0x%04x|DID:0x%04x] GPU Mode: 'EHH'.\n", __FUNCTION__, Pci.Hdr.VendorId, Pci.Hdr.DeviceId));
       *GpuMode = GPU_MODE_EHH;
-    } else if ( T410_GPU_MODE_CHECK_EH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) {
+    } else if ( T410_VR180_GPU_MODE_CHECK_EH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) {
       DEBUG ((DEBUG_INFO, "%a: [VID:0x%04x|DID:0x%04x] GPU Mode: 'EH'.\n", __FUNCTION__, Pci.Hdr.VendorId, Pci.Hdr.DeviceId));
       *GpuMode = GPU_MODE_EH;
+    } else if ( T410_VR180_GPU_MODE_CHECK_SHH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) {
+      DEBUG ((DEBUG_INFO, "%a: [VID:0x%04x|DID:0x%04x] GPU Mode: 'SHH'.\n", __FUNCTION__, Pci.Hdr.VendorId, Pci.Hdr.DeviceId));
+      *GpuMode = GPU_MODE_SHH;
+    } else if ( T410_VR182_GPU_MODE_CHECK_SHH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) {
+      DEBUG ((DEBUG_INFO, "%a: [VID:0x%04x|DID:0x%04x] GPU Mode: 'SHH'.\n", __FUNCTION__, Pci.Hdr.VendorId, Pci.Hdr.DeviceId));
+      *GpuMode = GPU_MODE_SHH;
+    } else if ( T410_VR182_GPU_MODE_CHECK_SHH_ALT (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) {
+      DEBUG ((DEBUG_INFO, "%a: [VID:0x%04x|DID:0x%04x] GPU Mode: 'SHH'.\n", __FUNCTION__, Pci.Hdr.VendorId, Pci.Hdr.DeviceId));
+      *GpuMode = GPU_MODE_SHH;
     } else {
       DEBUG ((DEBUG_INFO, "%a: [VID:0x%04x|DID:0x%04x] Unsupported GPU ID.\n", __FUNCTION__, Pci.Hdr.VendorId, Pci.Hdr.DeviceId));
       Status = EFI_UNSUPPORTED;
@@ -285,7 +307,11 @@ GetGPUMemSize (
   }
 
   // Call appropriate support call for architecture
-  if ((TH500_GB180_GPU_MODE_CHECK_SHH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) || (TH500_GB180_GPU_MODE_CHECK_EH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId))) {
+  if ((TH500_GB180_GPU_MODE_CHECK_SHH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) ||
+      (TH500_GB180_GPU_MODE_CHECK_EH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) ||
+      (T410_VR180_GPU_MODE_CHECK_SHH_ALL (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)) ||
+      (T410_VR180_GPU_MODE_CHECK_EH (Pci.Hdr.VendorId, Pci.Hdr.DeviceId)))
+  {
     fbSize = GetGPUMemSizeSupport (ControllerHandle);
   } else {
     fbSize = GetGPUMemSizeSupportLegacy (ControllerHandle);
