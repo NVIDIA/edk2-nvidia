@@ -1,0 +1,36 @@
+## @file
+#  Common C2C Library implementation
+#
+#  This library provides common C2C initialization helpers that are independent of SoC.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = CommonC2cLib
+  FILE_GUID                      = 931786a0-13a5-4cfd-a05c-25380a7c5bb2
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = CommonC2cLib
+
+[Sources]
+  CommonC2cLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  DebugLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gNVIDIABpmpIpcProtocolGuid                    ## CONSUMES
+
+[Depex]
+  TRUE

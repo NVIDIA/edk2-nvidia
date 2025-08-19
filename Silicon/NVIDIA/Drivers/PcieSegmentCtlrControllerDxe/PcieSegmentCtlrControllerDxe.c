@@ -1798,6 +1798,7 @@ ParseRpNode (
   UINT32                                       NumberOfRanges;
   UINT32                                       RangeIndex;
   UINT32                                       Index;
+  NVDA_GPU_MEMORY_REGION                       GpuMemoryRegion;
   UINT32                                       Index2;
   UINT32                                       RegisterCount;
   UINT32                                       RegisterIndex;
@@ -2079,13 +2080,41 @@ ParseRpNode (
     goto CleanupAndReturn;
   }
 
-  Status = DeviceTreeGetNodePropertyValue32 (RpNodeOffset, "c2c-agent", &C2cAgentId);
+  RpInfo->C2cInitRequired = C2cInitRequired ();
+  if (RpInfo->C2cInitRequired) {
+    Status = DeviceTreeGetNodePropertyValue32 (RpNodeOffset, "c2c-agent", &C2cAgentId);
+    if (!EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_INFO, "C2C Init Required for RP:%u\n", RpId));
+      Status = C2cGetPartition (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &RpInfo->C2cProtocol.Partitions);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: Unable to get C2C partition (%r)\r\n", __FUNCTION__, Status));
+        RpInfo->C2cInitRequired = FALSE;
+      }
+
+      if (RpInfo->C2cInitRequired) {
+        DEBUG ((DEBUG_ERROR, "C2C Partition: %u\n", RpInfo->C2cProtocol.Partitions));
+        RpInfo->C2cProtocol.BpmpPhandle = C2cAgentId;
+        RpInfo->C2cProtocol.Init        = C2cInitializePartitions;
+      }
+    } else {
+      DEBUG ((DEBUG_ERROR, "%a: Unable to get c2c-agent (%r)\r\n", __FUNCTION__, Status));
+      RpInfo->C2cInitRequired = FALSE;
+    }
+  }
+
+  if (!RpInfo->C2cInitRequired) {
+    RpInfo->C2cProtocol.BpmpPhandle = 0;
+    RpInfo->C2cProtocol.Init        = NULL;
+    RpInfo->C2cProtocol.Partitions  = CmdC2cPartitionNone;
+    DEBUG ((DEBUG_ERROR, "C2C Init Not Required for RP:%u\n", RpId));
+  }
+
+  Status = C2cGetGpuMemoryRegion (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &GpuMemoryRegion);
   if (!EFI_ERROR (Status)) {
-    RpInfo->C2cInitRequired = TRUE;
-    DEBUG ((DEBUG_INFO, "C2C Init Required for RP:%u\n", RpId));
-    RpInfo->C2cProtocol.BpmpPhandle = C2cAgentId;
-    RpInfo->C2cProtocol.Partitions  = 1; // TODO: Add support for multiple C2C partitions
-    RpInfo->C2cProtocol.Init        = C2cInitializePartitions;
+    RpInfo->PcieRootBridgeConfigurationIo.HbmRangeStart = GpuMemoryRegion.GpuMemoryBaseAddress;
+    RpInfo->PcieRootBridgeConfigurationIo.HbmRangeSize  = GpuMemoryRegion.GpuMemoryLength;
+  } else {
+    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get GPU memory region\n", __FUNCTION__, Status));
   }
 
   Status = gBS->CreateEventEx (

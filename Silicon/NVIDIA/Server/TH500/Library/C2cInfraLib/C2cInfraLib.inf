@@ -25,11 +25,8 @@
   Silicon/NVIDIA/NVIDIA.dec
 
 [LibraryClasses]
-  DebugLib
-  UefiBootServicesTableLib
-
-[Protocols]
-  gNVIDIABpmpIpcProtocolGuid                    ## CONSUMES
+  IoLib
+  CommonC2cLib
 
 [Depex]
   TRUE

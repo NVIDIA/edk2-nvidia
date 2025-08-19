@@ -21,7 +21,7 @@
 #include <Library/NVIDIADebugLib.h>
 #include <Library/DtPlatformDtbLoaderLib.h>
 #include <Library/PlatformResourceLib.h>
-#include <Library/C2cInfraLib.h>
+#include <Library/CommonC2cLib.h>
 #include <Library/FdtLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include <Protocol/NonDiscoverableDevice.h>

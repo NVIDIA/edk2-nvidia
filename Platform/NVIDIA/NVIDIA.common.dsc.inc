@@ -308,7 +308,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
   DeviceDiscoveryDriverLib|Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/DeviceDiscoveryDriverLib.inf
   DeviceDiscoveryLib|Silicon/NVIDIA/Library/DeviceDiscoveryLib/DeviceDiscoveryLib.inf
-  C2cInfraLib|Silicon/NVIDIA/Library/C2cInfraLib/C2cInfraLib.inf
+  CommonC2cLib|Silicon/NVIDIA/Library/CommonC2cLib/CommonC2cLib.inf
 
   TegraDeviceTreeOverlayLib|Silicon/NVIDIA/Library/TegraDeviceTreeOverlayLib/TegraDeviceTreeOverlayLib.inf
   TegraDeviceTreeKernelOverlayLib|Silicon/NVIDIA/Library/TegraDeviceTreeOverlayLib/TegraDeviceTreeKernelOverlayLib.inf
@@ -1963,7 +1963,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !endif
 !ifdef CONFIG_NVIDIA_PCIE
 !ifdef CONFIG_SOC_T41X
-  Silicon/NVIDIA/Drivers/PcieSegmentCtlrControllerDxe/PcieSegmentCtlrControllerDxe.inf
+  Silicon/NVIDIA/Drivers/PcieSegmentCtlrControllerDxe/PcieSegmentCtlrControllerDxe.inf {
+    <LibraryClasses>
+      C2cInfraLib|Silicon/NVIDIA/Server/TH500/Library/C2cInfraLib/C2cInfraLib.inf
+  }
 !else
   Silicon/NVIDIA/Drivers/PcieControllerDxe/PcieControllerDxe.inf
 !endif

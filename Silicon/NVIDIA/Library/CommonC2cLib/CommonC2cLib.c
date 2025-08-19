@@ -1,7 +1,7 @@
 /** @file
-  C2C Infrastructure Library implementation
+  Common C2C Library implementation
 
-  This library provides infrastructure for c2c initialization.
+  This library provides common C2C initialization helpers that are independent of SoC.
 
   SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
@@ -12,7 +12,9 @@
 #include <PiDxe.h>
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
-#include <Library/C2cInfraLib.h>
+#include <Library/CommonC2cLib.h>
+
+#include "CommonC2cLibPrivate.h"
 
 /**
   This function processes a C2C command through BPMP IPC.
@@ -27,6 +29,7 @@
   @return EFI_INVALID_PARAMETER      Invalid parameters provided
   @return EFI_DEVICE_ERROR           Failed to process C2C command
 **/
+STATIC
 EFI_STATUS
 EFIAPI
 C2cProcessCommand (

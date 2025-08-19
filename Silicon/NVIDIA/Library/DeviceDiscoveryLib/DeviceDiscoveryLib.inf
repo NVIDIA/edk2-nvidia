@@ -39,7 +39,7 @@
   DtPlatformDtbLoaderLib
   TegraPlatformInfoLib
   FdtLib
-  C2cInfraLib
+  CommonC2cLib
 
 [Guids]
   gNVIDIAVendorDeviceDiscoveryGuid
