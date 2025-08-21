@@ -15,6 +15,7 @@
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/PcieLib.h>
+#include <Library/CxlLib.h>
 
 //
 // Functions that deal with PCI
@@ -759,6 +760,7 @@ PcieLibLocatePciExpressCapability (
   Search for an Mcap header. McapType and VendorId are
   only relevant for some Mcap IDs.
 
+  @param[in] PciIo                     Pci Io Protocol if McapType needs to be inferred.
   @param[in] RegisterBlockAddress      Base address of the Register Block.
   @param[in] McapId                    The Mcap ID to locate.
   @param[in] McapType                  The Mcap Type to locate.
@@ -776,12 +778,13 @@ PcieLibLocatePciExpressCapability (
 EFI_STATUS
 EFIAPI
 PcieLibLocateMcapHeader (
-  IN UINT64   RegisterBlockAddress,
-  IN UINT16   McapId,
-  IN UINT8    McapType,
-  IN UINT16   VendorId,
-  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
-  OUT INT8    *CapabilityVersion OPTIONAL
+  IN EFI_PCI_IO_PROTOCOL  *PciIo OPTIONAL,
+  IN UINT64               RegisterBlockAddress,
+  IN UINT16               McapId,
+  IN UINT8                McapType,
+  IN UINT16               VendorId,
+  OUT UINT64              *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8                *CapabilityVersion OPTIONAL
   )
 {
   UINT64                     HeaderAddress = RegisterBlockAddress;
@@ -789,6 +792,8 @@ PcieLibLocateMcapHeader (
   PCIE_MCAP_HEADER_REGISTER  McapHeaderRegister;
   UINT32                     NumCapabilities;
   UINT32                     CapabilityIndex;
+
+  DEBUG ((DEBUG_VERBOSE, "%a: RegisterBlockAddress = 0x%lx\n", __FUNCTION__, RegisterBlockAddress));
 
   if (RegisterBlockAddress == 0) {
     return EFI_INVALID_PARAMETER;
@@ -805,6 +810,18 @@ PcieLibLocateMcapHeader (
 
   MmioReadBuffer32 (HeaderAddress, sizeof (PCIE_MCAP_ARRAY_REGISTER), &McapArrayRegister.Uint32[0]);
 
+  DEBUG_CODE_BEGIN ();
+  {
+    DEBUG ((DEBUG_VERBOSE, "%a: HeaderAddress = 0x%lx\n", __FUNCTION__, HeaderAddress));
+    DEBUG ((DEBUG_VERBOSE, "%a: McapArrayRegister.Bits.McapId = 0x%x\n", __FUNCTION__, McapArrayRegister.Bits.McapId));
+    DEBUG ((DEBUG_VERBOSE, "%a: McapArrayRegister.Bits.McapArrayVersion = 0x%x\n", __FUNCTION__, McapArrayRegister.Bits.McapArrayVersion));
+    DEBUG ((DEBUG_VERBOSE, "%a: McapArrayRegister.Bits.McapCount = 0x%x\n", __FUNCTION__, McapArrayRegister.Bits.McapCount));
+    DEBUG ((DEBUG_VERBOSE, "%a: McapArrayRegister.Bits.McapType = 0x%x\n", __FUNCTION__, McapArrayRegister.Bits.McapType));
+    DEBUG ((DEBUG_VERBOSE, "%a: McapArrayRegister.Uint32[0] = 0x%x\n", __FUNCTION__, McapArrayRegister.Uint32[0]));
+    DEBUG ((DEBUG_VERBOSE, "%a: McapArrayRegister.Uint32[1] = 0x%x\n", __FUNCTION__, McapArrayRegister.Uint32[1]));
+  }
+  DEBUG_CODE_END ();
+
   if (McapArrayRegister.Bits.McapId != PCIE_MCAP_ARRAY_REGISTER_ID) {
     DEBUG ((DEBUG_ERROR, "%a: Mcap Array Register not found\n", __FUNCTION__));
     DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap Array Register address 0x%lx, Mcap Array Register Value 0x%08x %08x\n", __FUNCTION__, HeaderAddress, McapArrayRegister.Uint32[0], McapArrayRegister.Uint32[1]));
@@ -817,8 +834,25 @@ PcieLibLocateMcapHeader (
   }
 
   if ((McapId >= PCIE_MCAP_TYPED_ID_MIN) && (McapId <= PCIE_MCAP_TYPED_ID_MAX)) {
+    // Infer the type if necessary
+    if (McapArrayRegister.Bits.McapType == PCIE_MCAP_ARRAY_REGISTER_TYPE_INFERRED) {
+      if (PciIo == NULL) {
+        DEBUG ((DEBUG_ERROR, "%a: PciIo is NULL and we need it to infer the Mcap type\n", __FUNCTION__));
+        return EFI_INVALID_PARAMETER;
+      }
+
+      if (PcieLibIsClassCode (PciIo, &mCxlType3ClassCode)) {
+        McapArrayRegister.Bits.McapType = PCIE_MCAP_ARRAY_REGISTER_TYPE_MEMORY_DEVICE_CAPABILITY;
+      } else if (PcieLibIsClassCode (PciIo, &mCxlFmSwitchClassCode)) {
+        McapArrayRegister.Bits.McapType = PCIE_MCAP_ARRAY_REGISTER_TYPE_FM_MAILBOX_CCI_CAPABILITY;
+      } else {
+        DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap type can't be inferred from the class code. Requested PCIE Mcap type %u ID 0x%x\n", __FUNCTION__, McapType, McapId));
+        return EFI_UNSUPPORTED;
+      }
+    }
+
     if (McapArrayRegister.Bits.McapType != McapType) {
-      DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap type not supported. Requested PCIE Mcap type %u, found PCIE Mcap type %u\n", __FUNCTION__, McapType, McapArrayRegister.Bits.McapType));
+      DEBUG ((DEBUG_ERROR, "%a: PCIE Mcap type not supported. Requested PCIE Mcap type %u, found or inferred PCIE Mcap type %u\n", __FUNCTION__, McapType, McapArrayRegister.Bits.McapType));
       return EFI_NOT_FOUND;
     }
   }

@@ -20,6 +20,7 @@
   BaseMemoryLib
   DebugLib
   IoLib
+  CxlLib
 
 [Sources.common]
   PcieLib.c

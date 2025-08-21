@@ -8,12 +8,14 @@
 
 **/
 
+#include "Uefi/UefiBaseType.h"
 #include <IndustryStandard/Pci.h>
 #include <IndustryStandard/Cxl.h>
 
 #include <Library/CxlLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
+#include <Library/MemoryAllocationLib.h>
 #include <Library/PcieLib.h>
 #include <Library/TimerLib.h>
 
@@ -26,6 +28,13 @@ CONST UINT8  mCxlType3ClassCode[3] = {
   [2] = PCI_CLASS_MEMORY_CONTROLLER,
   [1] = PCI_CLASS_MEMORY_CXL,
   [0] = PCI_IF_MEMORY_CXL
+};
+
+// CXL FM Switch has Base Class Code (Serial controller 0x0C), Sub Class Code (CXL Switch 0x0B) and Programming Interface (0x00)
+CONST UINT8  mCxlFmSwitchClassCode[3] = {
+  [2] = PCI_CLASS_SERIAL,
+  [1] = PCI_CLASS_SERIAL_CXL,
+  [0] = PCI_IF_CXL_SWITCH
 };
 
 typedef union {
@@ -493,6 +502,8 @@ CxlLibGetDeviceControl (
 /**
   Write the Device Control for the CXL Device capability at the given offset.
 
+  Note: Caller should do a get-modify-write to avoid corrupting RsvdP bits.
+
   @param[in] PciIo                   Pci Io Protocol.
   @param[in] DeviceDvsecOffset       Offset to the CXL Device capability.
   @param[in] DeviceControl           The CXL Device Control.
@@ -793,6 +804,7 @@ CxlLibLocateCxlCachememCapability (
 /**
   Search for a CXL Device capability header with the given CXL Capability ID.
 
+  @param[in] PciIo                     Pci Io Protocol if McapType needs to be inferred.
   @param[in] DeviceBase                Base address of the Device Registers.
   @param[in] McapId                    The Mcap ID to locate.
   @param[in] McapType                  The Mcap Type to locate.
@@ -810,20 +822,23 @@ CxlLibLocateCxlCachememCapability (
 EFI_STATUS
 EFIAPI
 CxlLibLocateCxlDeviceCapabilityHeader (
-  IN UINT64   DeviceBase,
-  IN UINT16   McapId,
-  IN UINT8    McapType,
-  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
-  OUT INT8    *Version OPTIONAL
+  IN EFI_PCI_IO_PROTOCOL  *PciIo OPTIONAL,
+  IN UINT64               DeviceBase,
+  IN UINT16               McapId,
+  IN UINT8                McapType,
+  OUT UINT64              *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8                *Version OPTIONAL
   )
 {
   EFI_STATUS  Status;
+
+  DEBUG ((DEBUG_VERBOSE, "%a: DeviceBase = 0x%lx\n", __FUNCTION__, DeviceBase));
 
   if (DeviceBase == 0) {
     return EFI_INVALID_PARAMETER;
   }
 
-  Status = PcieLibLocateMcapHeader (DeviceBase, McapId, McapType, PCIE_CXL_VENDOR_ID, CapabilityHeaderAddress, Version);
+  Status = PcieLibLocateMcapHeader (PciIo, DeviceBase, McapId, McapType, PCIE_CXL_VENDOR_ID, CapabilityHeaderAddress, Version);
   if (EFI_ERROR (Status)) {
     return Status;
   }
@@ -831,33 +846,30 @@ CxlLibLocateCxlDeviceCapabilityHeader (
   return EFI_SUCCESS;
 }
 
-/**
-  Read HDM decoder count from the HDM capability registers.
+/** Decode Hdm Decoder Count
 
-  @param[in] HdmCapabilityBase   Base address of the HDM capability registers.
-  @param[out] HdmDecoderCount    Number of HDM decoders.
+  @param[in] EncodedHdmDecoderCount  Encoded number of HDM decoders.
+  @param[out] HdmDecoderCount        Decoded number of HDM decoders.
 
-  @retval EFI_SUCCESS            Successfully read HDM decoder count.
-  @retval EFI_INVALID_PARAMETER  HdmCapabilityBase is 0.
+  @retval EFI_SUCCESS            Successfully decoded HDM decoder count.
+  @retval EFI_INVALID_PARAMETER  HdmDecoderCount is 0.
   @retval EFI_UNSUPPORTED        HDM decoder count is not supported.
   @retval Others                 Other error.
 
 **/
 EFI_STATUS
 EFIAPI
-CxlLibReadHdmDecoderCount (
-  IN UINT64  HdmCapabilityBase,
+CxlLibDecodeHdmDecoderCount (
+  IN UINT8   EncodedHdmDecoderCount,
   OUT UINT8  *HdmDecoderCount
   )
 {
-  CXL_HDM_DECODER_CAPABILITY_REGISTER  HdmDecoderCapability;
-
-  if (HdmCapabilityBase == 0) {
+  if (HdmDecoderCount == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: HdmDecoderCount pointer is NULL\n", __FUNCTION__));
     return EFI_INVALID_PARAMETER;
   }
 
-  HdmDecoderCapability.Uint32 = MmioRead32 (HdmCapabilityBase + CXL_HDM_DECODER_CAPABILITY_OFFSET);
-  switch (HdmDecoderCapability.Bits.DecoderCount) {
+  switch (EncodedHdmDecoderCount) {
     case 0x0:
       *HdmDecoderCount = 1;
       break;
@@ -906,10 +918,40 @@ CxlLibReadHdmDecoderCount (
 }
 
 /**
+  Read HDM decoder count from the HDM capability registers.
+
+  @param[in] HdmCapabilityBase   Base address of the HDM capability registers.
+  @param[out] HdmDecoderCount    Number of HDM decoders.
+
+  @retval EFI_SUCCESS            Successfully read HDM decoder count.
+  @retval EFI_INVALID_PARAMETER  HdmCapabilityBase is 0.
+  @retval EFI_UNSUPPORTED        HDM decoder count is not supported.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibReadHdmDecoderCount (
+  IN UINT64  HdmCapabilityBase,
+  OUT UINT8  *HdmDecoderCount
+  )
+{
+  CXL_HDM_DECODER_CAPABILITY_REGISTER  HdmDecoderCapability;
+
+  if (HdmCapabilityBase == 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  HdmDecoderCapability.Uint32 = MmioRead32 (HdmCapabilityBase + CXL_HDM_DECODER_CAPABILITY_OFFSET);
+
+  return CxlLibDecodeHdmDecoderCount (HdmDecoderCapability.Bits.DecoderCount, HdmDecoderCount);
+}
+
+/**
   Read CXL HDM Decoder Capability Register.
 
   @param[in] HdmCapabilityBase      Base address of the HDM capability registers.
-  @param[out] HdmDecoderCapability  Contents of the Global Control register.
+  @param[out] HdmDecoderCapability  Contents of the HDM Decoder Capability register.
 
   @retval EFI_SUCCESS            Successfully read HDM decoder capability register.
   @retval EFI_INVALID_PARAMETER  HdmCapabilityBase is 0 or HdmDecoderCapability is NULL.
@@ -934,7 +976,7 @@ CxlLibReadHdmDecoderCapability (
   Read CXL HDM Decoder Global Control Register.
 
   @param[in] HdmCapabilityBase         Base address of the HDM capability registers.
-  @param[out] HdmDecoderGlobalControl  Contents of the Global Control register.
+  @param[out] HdmDecoderGlobalControl  Contents of the HDM Decoder Global Control register.
 
   @retval EFI_SUCCESS            Successfully read HDM decoder global control register.
   @retval EFI_INVALID_PARAMETER  HdmCapabilityBase is 0 or HdmDecoderGlobalControl is NULL.
@@ -958,8 +1000,10 @@ CxlLibReadHdmDecoderGlobalControl (
 /**
   Write CXL HDM Decoder Global Control Register.
 
+  Note: Caller should do a read-modify-write to avoid corrupting RsvdP bits.
+
   @param[in] HdmCapabilityBase        Base address of the HDM capability registers.
-  @param[in] HdmDecoderGlobalControl  Contents of the Global Control register.
+  @param[in] HdmDecoderGlobalControl  Contents of the HDM Decoder Global Control register.
 
   @retval EFI_SUCCESS            Successfully wrote HDM decoder global control register.
   @retval EFI_INVALID_PARAMETER  HdmCapabilityBase is 0 or HdmDecoderGlobalControl is NULL.
@@ -1027,6 +1071,8 @@ CxlLibReadHdmDecoderRegisters (
 /**
   Write CXL HDM Decoder N registers.
 
+  Note: Caller should do a read-modify-write to avoid corrupting RsvdP bits.
+
   Note: if the Commit bit is set, this bit will be set last and an error will be return if the commit failed.
 
   @param[in] HdmCapabilityBase    Base address of the HDM capability registers.
@@ -1090,6 +1136,7 @@ CxlLibWriteHdmDecoderRegisters (
     while (MillisecondDelayCounter < CXL_HDM_DECODER_COMMIT_TIMEOUT_MS) {
       HdmDecoderControl.Uint32 = MmioRead32 (HdmDecoderBase + OFFSET_OF (CXL_HDM_DECODER, DecoderControl));
       if (HdmDecoderControl.Bits.Committed) {
+        DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder N=%u registers committed, LockOnCommit: %u\n", __FUNCTION__, HdmDecoderIndex, HdmDecoderRegisters->DecoderControl.Bits.LockOnCommit));
         return EFI_SUCCESS;
       } else if (HdmDecoderControl.Bits.ErrorNotCommitted) {
         DEBUG ((DEBUG_ERROR, "%a: Failed to commit HDM decoder N=%u registers due to error\n", __FUNCTION__, HdmDecoderIndex));
@@ -1101,8 +1148,626 @@ CxlLibWriteHdmDecoderRegisters (
     }
 
     DEBUG ((DEBUG_ERROR, "%a: Failed to commit HDM decoder N=%u registers and also didn't see a commit error within %d ms\n", __FUNCTION__, HdmDecoderIndex, CXL_HDM_DECODER_COMMIT_TIMEOUT_MS));
+
+    DEBUG_CODE_BEGIN ();
+    {
+      CXL_HDM_DECODER  DebugHdmDecoderRegisters;
+      Status = CxlLibReadHdmDecoderRegisters (HdmCapabilityBase, HdmDecoderIndex, &DebugHdmDecoderRegisters);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to read CXL HDM decoder registers after commit timed out: %r\n", __FUNCTION__, Status));
+        return Status;
+      }
+
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderBaseLow was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderBaseLow.Uint32));
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderBaseHigh was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderBaseHigh.Uint32));
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderSizeLow was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderSizeLow.Uint32));
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderSizeHigh was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderSizeHigh.Uint32));
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderControl was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderControl.Uint32));
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderTargetListDpaSkipLow was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderTargetListDpaSkipLow.TargetListLow.Uint32));
+      DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder register DecoderTargetListDpaSkipHigh was read as 0x%x after commit timed out\n", __FUNCTION__, DebugHdmDecoderRegisters.DecoderTargetListDpaSkipHigh.TargetListHigh.Uint32));
+    }
+    DEBUG_CODE_END ();
     return EFI_DEVICE_ERROR;
   }
 
   return EFI_SUCCESS;
+}
+
+/**
+  Decode the interleave granularity from the CXL HDM Decoder Control register.
+
+  @param[in] EncodedInterleaveGranularity The encoded interleave granularity.
+  @param[out] InterleaveGranularity       The decoded interleave granularity.
+
+  @retval EFI_SUCCESS            Successfully decoded the interleave granularity.
+  @retval EFI_INVALID_PARAMETER  EncodedInterleaveGranularity is not supported.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibDecodeHdmDecoderInterleaveGranularity (
+  IN UINT8    EncodedInterleaveGranularity,
+  OUT UINT16  *InterleaveGranularity
+  )
+{
+  switch (EncodedInterleaveGranularity) {
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_256:
+      *InterleaveGranularity = 256;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_512:
+      *InterleaveGranularity = 512;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_1024:
+      *InterleaveGranularity = 1024;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_2048:
+      *InterleaveGranularity = 2048;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_4096:
+      *InterleaveGranularity = 4096;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_8192:
+      *InterleaveGranularity = 8192;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_GRANULE_16384:
+      *InterleaveGranularity = 16384;
+      break;
+    default:
+      return EFI_INVALID_PARAMETER;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Encode the interleave granularity into the CXL HDM Decoder Control register.
+
+  @param[in] InterleaveGranularity The interleave granularity.
+  @param[out] EncodedInterleaveGranularity The encoded interleave granularity.
+
+  @retval EFI_SUCCESS            Successfully encoded the interleave granularity.
+  @retval EFI_INVALID_PARAMETER  InterleaveGranularity is not supported.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibEncodeHdmDecoderInterleaveGranularity (
+  IN UINT16  InterleaveGranularity,
+  OUT UINT8  *EncodedInterleaveGranularity
+  )
+{
+  switch (InterleaveGranularity) {
+    case 256:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_256;
+      break;
+    case 512:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_512;
+      break;
+    case 1024:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_1024;
+      break;
+    case 2048:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_2048;
+      break;
+    case 4096:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_4096;
+      break;
+    case 8192:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_8192;
+      break;
+    case 16384:
+      *EncodedInterleaveGranularity = CXL_HDM_DECODER_INTERLEAVE_GRANULE_16384;
+      break;
+    default:
+      return EFI_INVALID_PARAMETER;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Decode the interleave ways from the CXL HDM Decoder Control register.
+
+  @param[in] EncodedInterleaveWays The encoded interleave ways.
+  @param[out] InterleaveWays       The decoded interleave ways.
+
+  @retval EFI_SUCCESS            Successfully decoded the interleave ways.
+  @retval EFI_INVALID_PARAMETER  EncodedInterleaveWays is not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibDecodeHdmDecoderInterleaveWays (
+  IN UINT8   EncodedInterleaveWays,
+  OUT UINT8  *InterleaveWays
+  )
+{
+  switch (EncodedInterleaveWays) {
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_1:
+      *InterleaveWays = 1;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_2:
+      *InterleaveWays = 2;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_3:
+      *InterleaveWays = 3;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_4:
+      *InterleaveWays = 4;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_6:
+      *InterleaveWays = 6;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_8:
+      *InterleaveWays = 8;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_12:
+      *InterleaveWays = 12;
+      break;
+    case CXL_HDM_DECODER_INTERLEAVE_WAYS_16:
+      *InterleaveWays = 16;
+      break;
+    default:
+      return EFI_INVALID_PARAMETER;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Encode the interleave ways into the CXL HDM Decoder Control register.
+
+  @param[in] InterleaveWays         The number of interleave ways.
+  @param[out] EncodedInterleaveWays The encoded interleave ways.
+
+  @retval EFI_SUCCESS            Successfully encoded the interleave ways.
+  @retval EFI_INVALID_PARAMETER  InterleaveWays is not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibEncodeHdmDecoderInterleaveWays (
+  IN UINT8   InterleaveWays,
+  OUT UINT8  *EncodedInterleaveWays
+  )
+{
+  switch (InterleaveWays) {
+    case 1:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_1;
+      break;
+    case 2:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_2;
+      break;
+    case 3:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_3;
+      break;
+    case 4:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_4;
+      break;
+    case 6:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_6;
+      break;
+    case 8:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_8;
+      break;
+    case 12:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_12;
+      break;
+    case 16:
+      *EncodedInterleaveWays = CXL_HDM_DECODER_INTERLEAVE_WAYS_16;
+      break;
+    default:
+      return EFI_INVALID_PARAMETER;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Program the HDM decoders for a given component.
+
+  @param[in] ComponentRegistersBase The base address of the component registers for the device or HB/Switch.
+  @param[in] IsDevice               TRUE if the component is a device, FALSE if it is a HB/Switch.
+  @param[in] PoisonOnDecodeError    TRUE to enable poison on decode errors, FALSE to disable.
+  @param[in] SwVersion              The HDM Decoder Capability version of the software that is calling this API.
+  @param[in] HdmDecoderInfoCount    The number of HDM decoder information structures.
+  @param[in] HdmDecoderInfo         An array of HDM decoder information structures. The array must be sorted by Base address.
+
+  @retval EFI_SUCCESS            Successfully programmed the HDM decoders.
+  @retval EFI_INVALID_PARAMETER  HdmDecoderInfoCount is greater than the number of decoders supported by the component.
+  @retval EFI_UNSUPPORTED        The HDM decoder capability is not supported by the component.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibProgramHdmDecoders (
+  IN UINT64                ComponentRegistersBase,
+  IN BOOLEAN               IsDevice,
+  IN BOOLEAN               PoisonOnDecodeError,
+  IN UINT8                 SwVersion,
+  IN UINT8                 HdmDecoderInfoCount,
+  IN CXL_HDM_DECODER_INFO  *HdmDecoderInfo
+  )
+{
+  EFI_STATUS                               Status;
+  UINT64                                   HdmCapabilityBase;
+  CXL_HDM_DECODER_CAPABILITY_REGISTER_V3   HdmDecoderCapability;
+  INT8                                     HdmDecoderCapabilityVersion;
+  UINT8                                    HdmDecoderIndex;
+  CXL_HDM_DECODER                          HdmDecoderRegisters;
+  CXL_HDM_DECODER_CONTROL_REGISTER_V3      *HdmDecoderControl;
+  CXL_HDM_DECODER_GLOBAL_CONTROL_REGISTER  HdmDecoderGlobalControl;
+  UINT8                                    HdmDecoderCount;
+  UINT8                                    UioDecoderCount;
+  UINT32                                   TargetIndex;
+  UINT32                                   TargetIndex2;
+  UINT8                                    EncodedValue;
+
+  Status = CxlLibLocateCxlCachememCapability (ComponentRegistersBase, CXL_CACHE_MEM_CAPABILITY_ID_HDM_DECODER, &HdmCapabilityBase, &HdmDecoderCapabilityVersion);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to locate CXL Cachemem capability: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  if (SwVersion > HdmDecoderCapabilityVersion) {
+    DEBUG ((DEBUG_WARN, "%a: SwVersion %u is greater than HdmDecoderCapabilityVersion %u. Some features may be ignored during programming.\n", __FUNCTION__, SwVersion, HdmDecoderCapabilityVersion));
+  } else if (SwVersion < HdmDecoderCapabilityVersion) {
+    DEBUG ((DEBUG_INFO, "%a: SwVersion %u is less than HdmDecoderCapabilityVersion %u.\n", __FUNCTION__, SwVersion, HdmDecoderCapabilityVersion));
+    // Don't modify fields that SW doesn't know about
+    HdmDecoderCapabilityVersion = SwVersion;
+  }
+
+  // Check what version this library supports
+  if (HdmDecoderCapabilityVersion > CXL_LIB_HDM_DECODER_CAPABILITY_SUPPORTED_VERSION) {
+    DEBUG ((DEBUG_WARN, "%a: HdmDecoderCapabilityVersion %u is greater than CXL_LIB_HDM_DECODER_CAPABILITY_SUPPORTED_VERSION %u. Some features may be ignored during programming.\n", __FUNCTION__, HdmDecoderCapabilityVersion, CXL_LIB_HDM_DECODER_CAPABILITY_SUPPORTED_VERSION));
+    HdmDecoderCapabilityVersion = CXL_LIB_HDM_DECODER_CAPABILITY_SUPPORTED_VERSION;
+  }
+
+  // Get the Capability Register
+  Status = CxlLibReadHdmDecoderCapability (HdmCapabilityBase, (CXL_HDM_DECODER_CAPABILITY_REGISTER *)&HdmDecoderCapability);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to read CXL HDM decoder capability: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  // Check number of decoders
+  Status = CxlLibDecodeHdmDecoderCount (HdmDecoderCapability.Bits.DecoderCount, &HdmDecoderCount);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to decode CXL HDM decoder count: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  if (HdmDecoderCount < HdmDecoderInfoCount) {
+    DEBUG ((DEBUG_ERROR, "%a: HdmDecoderCount %u is less than HdmDecoderInfoCount %u\n", __FUNCTION__, HdmDecoderCount, HdmDecoderInfoCount));
+    return EFI_UNSUPPORTED;
+  }
+
+  // Check PoisonOnDecodeError Capability
+  if (PoisonOnDecodeError && !HdmDecoderCapability.Bits.PoisonOnDecodeErrorCapability) {
+    DEBUG ((DEBUG_WARN, "%a: WARNING: PoisonOnDecodeError is requested but PoisonOnDecodeError capability is not set\n", __FUNCTION__));
+  }
+
+  UioDecoderCount = 0;
+  for (HdmDecoderIndex = 0; HdmDecoderIndex < HdmDecoderInfoCount; HdmDecoderIndex++) {
+    // Check Interleave Way capability
+    if (((HdmDecoderInfo[HdmDecoderIndex].InterleaveWays == 16) && (!IsDevice || (HdmDecoderCapabilityVersion < 2) || (!HdmDecoderCapability.Bits.InterleaveWays16_Capable))) ||
+        (((HdmDecoderInfo[HdmDecoderIndex].InterleaveWays == 12) || (HdmDecoderInfo[HdmDecoderIndex].InterleaveWays == 6) || (HdmDecoderInfo[HdmDecoderIndex].InterleaveWays == 3)) &&
+         (!IsDevice || (HdmDecoderCapabilityVersion < 2) || (!HdmDecoderCapability.Bits.InterleaveWays3_6_12_Capable))))
+    {
+      DEBUG ((DEBUG_ERROR, "%a: InterleaveWays %u is not supported for decoder index %u\n", __FUNCTION__, HdmDecoderInfo[HdmDecoderIndex].InterleaveWays, HdmDecoderIndex));
+      return EFI_UNSUPPORTED;
+    }
+
+    // Check for non-overlapping decoders
+    if ((HdmDecoderIndex < (HdmDecoderInfoCount - 1)) && (HdmDecoderInfo[HdmDecoderIndex].Base + HdmDecoderInfo[HdmDecoderIndex].Size > HdmDecoderInfo[HdmDecoderIndex + 1].Base)) {
+      DEBUG ((DEBUG_ERROR, "%a: Decoders overlap. Hdm[%u] = 0x%lx - 0x%lx, Hdm[%u] = 0x%lx - 0x%lx\n", __FUNCTION__, HdmDecoderIndex, HdmDecoderInfo[HdmDecoderIndex].Base, HdmDecoderInfo[HdmDecoderIndex].Base + HdmDecoderInfo[HdmDecoderIndex].Size, HdmDecoderIndex + 1, HdmDecoderInfo[HdmDecoderIndex + 1].Base, HdmDecoderInfo[HdmDecoderIndex + 1].Base + HdmDecoderInfo[HdmDecoderIndex + 1].Size));
+      return EFI_UNSUPPORTED;
+    }
+
+    // Check UIO capability
+    if (HdmDecoderInfo[HdmDecoderIndex].UIO) {
+      UioDecoderCount++;
+      if ((HdmDecoderCapabilityVersion < 3) || (!HdmDecoderCapability.Bits.UioCapable)) {
+        DEBUG ((DEBUG_ERROR, "%a: UIO is requested but UIO capability is not set for decoder index %u\n", __FUNCTION__, HdmDecoderIndex));
+        return EFI_UNSUPPORTED;
+      }
+    }
+
+    // Check target count and uniqueness on non-devices
+    if (!IsDevice) {
+      if (HdmDecoderInfo[HdmDecoderIndex].InterleaveWays > HdmDecoderCapability.Bits.TargetCount) {
+        DEBUG ((DEBUG_ERROR, "%a: InterleaveWays %u is greater than TargetCount %u for decoder index %u\n", __FUNCTION__, HdmDecoderInfo[HdmDecoderIndex].InterleaveWays, HdmDecoderCapability.Bits.TargetCount, HdmDecoderIndex));
+        return EFI_UNSUPPORTED;
+      }
+
+      for (TargetIndex = 0; TargetIndex < HdmDecoderInfo[HdmDecoderIndex].InterleaveWays; TargetIndex++) {
+        for (TargetIndex2 = TargetIndex + 1; TargetIndex2 < HdmDecoderInfo[HdmDecoderIndex].InterleaveWays; TargetIndex2++) {
+          if (HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex] == HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex2]) {
+            DEBUG ((DEBUG_ERROR, "%a: TargetList contents are not unique for decoder index %u. TargetList[%u] = 0x%x, TargetList[%u] = 0x%x\n", __FUNCTION__, HdmDecoderIndex, TargetIndex, HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex], TargetIndex2, HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex2]));
+            return EFI_UNSUPPORTED;
+          }
+        }
+      }
+    } else if (HdmDecoderCapabilityVersion >= 3) {
+      // Check coherency model on devices
+      if ((HdmDecoderCapability.Bits.SupportedCoherencyModels == CXL_HDM_DECODER_COHERENCY_MODEL_HOST_ONLY_COHERENT) && (!HdmDecoderInfo[HdmDecoderIndex].HostOnlyCoherent)) {
+        DEBUG ((DEBUG_ERROR, "%a: Only HostOnlyCoherent is supported but HostOnlyCoherent is not set for decoder index %u\n", __FUNCTION__, HdmDecoderIndex));
+        return EFI_UNSUPPORTED;
+      } else if ((HdmDecoderCapability.Bits.SupportedCoherencyModels == CXL_HDM_DECODER_COHERENCY_MODEL_DEVICE_COHERENT) && (HdmDecoderInfo[HdmDecoderIndex].HostOnlyCoherent)) {
+        DEBUG ((DEBUG_ERROR, "%a: Only DeviceCoherent is supported but HostOnlyCoherent is set for decoder index %u\n", __FUNCTION__, HdmDecoderIndex));
+        return EFI_UNSUPPORTED;
+      }
+    }
+  }
+
+  // Check UIO decoder count
+  if ((HdmDecoderCapabilityVersion >= 3) && HdmDecoderCapability.Bits.UioCapable && (UioDecoderCount > HdmDecoderCapability.Bits.UioCapableDecoderCount)) {
+    DEBUG ((DEBUG_ERROR, "%a: UioDecoderCount %u is greater than UioCapableDecoderCount %u\n", __FUNCTION__, UioDecoderCount, HdmDecoderCapability.Bits.UioCapableDecoderCount));
+    return EFI_UNSUPPORTED;
+  }
+
+  // Checks are done, now enable HDM
+  Status = CxlLibReadHdmDecoderGlobalControl (HdmCapabilityBase, &HdmDecoderGlobalControl);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to read CXL HDM decoder global control: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  if (IsDevice) {
+    HdmDecoderGlobalControl.Bits.HdmDecoderEnable = 1;
+  }
+
+  HdmDecoderGlobalControl.Bits.PoisonOnDecodeErrorEnable = (PoisonOnDecodeError) ? 1 : 0;
+
+  Status = CxlLibWriteHdmDecoderGlobalControl (HdmCapabilityBase, &HdmDecoderGlobalControl);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to write CXL HDM decoder global control: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  // Program the decoders
+  for (HdmDecoderIndex = 0; HdmDecoderIndex < HdmDecoderInfoCount; HdmDecoderIndex++) {
+    // Read modify write is required to preserve the reserved bits
+    Status = CxlLibReadHdmDecoderRegisters (HdmCapabilityBase, HdmDecoderIndex, &HdmDecoderRegisters);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to read CXL HDM decoder registers: %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+
+    // DecoderBase, DecoderSize
+    HdmDecoderRegisters.DecoderBaseLow.Bits.MemoryBaseLow   = HDM_DECODER_BASE_LOW_FROM_BASE (HdmDecoderInfo[HdmDecoderIndex].Base);
+    HdmDecoderRegisters.DecoderBaseHigh.Bits.MemoryBaseHigh = HDM_DECODER_BASE_HIGH_FROM_BASE (HdmDecoderInfo[HdmDecoderIndex].Base);
+    HdmDecoderRegisters.DecoderSizeLow.Bits.MemorySizeLow   = HDM_DECODER_SIZE_LOW_FROM_SIZE (HdmDecoderInfo[HdmDecoderIndex].Size);
+    HdmDecoderRegisters.DecoderSizeHigh.Bits.MemorySizeHigh = HDM_DECODER_SIZE_HIGH_FROM_SIZE (HdmDecoderInfo[HdmDecoderIndex].Size);
+
+    // DecoderControl
+    HdmDecoderControl = (CXL_HDM_DECODER_CONTROL_REGISTER_V3 *)&HdmDecoderRegisters.DecoderControl;
+    Status            = CxlLibEncodeHdmDecoderInterleaveGranularity (HdmDecoderInfo[HdmDecoderIndex].InterleaveGranularity, &EncodedValue);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to encode CXL HDM decoder interleave granularity: %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+
+    HdmDecoderControl->Bits.InterleaveGranularity = EncodedValue;
+    Status                                        = CxlLibEncodeHdmDecoderInterleaveWays (HdmDecoderInfo[HdmDecoderIndex].InterleaveWays, &EncodedValue);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to encode CXL HDM decoder interleave ways: %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+
+    HdmDecoderControl->Bits.InterleaveWays  = EncodedValue;
+    HdmDecoderControl->Bits.LockOnCommit    = HdmDecoderInfo[HdmDecoderIndex].LockOnCommit;
+    HdmDecoderControl->Bits.Commit          = 1;
+    HdmDecoderControl->Bits.TargetRangeType = (HdmDecoderInfo[HdmDecoderIndex].HostOnlyCoherent) ? 1 : 0;
+    if (HdmDecoderCapabilityVersion >= 3) {
+      HdmDecoderControl->Bits.BI = HdmDecoderInfo[HdmDecoderIndex].BIPermitted;
+      if (HdmDecoderCapability.Bits.UioCapable) {
+        HdmDecoderControl->Bits.UIO = HdmDecoderInfo[HdmDecoderIndex].UIO;
+        if (!IsDevice) {
+          Status = CxlLibEncodeHdmDecoderInterleaveGranularity (HdmDecoderInfo[HdmDecoderIndex].UpstreamInterleaveGranularity, &EncodedValue);
+          if (EFI_ERROR (Status)) {
+            DEBUG ((DEBUG_ERROR, "%a: Failed to encode CXL HDM decoder upstream interleave granularity: %r\n", __FUNCTION__, Status));
+            return Status;
+          }
+
+          HdmDecoderControl->Bits.UpstreamInterleaveGranularity = EncodedValue;
+          Status                                                = CxlLibEncodeHdmDecoderInterleaveWays (HdmDecoderInfo[HdmDecoderIndex].UpstreamInterleaveWays, &EncodedValue);
+          if (EFI_ERROR (Status)) {
+            DEBUG ((DEBUG_ERROR, "%a: Failed to encode CXL HDM decoder upstream interleave ways: %r\n", __FUNCTION__, Status));
+            return Status;
+          }
+
+          HdmDecoderControl->Bits.UpstreamInterleaveWays = EncodedValue;
+          HdmDecoderControl->Bits.InterleaveSetPosition  = HdmDecoderInfo[HdmDecoderIndex].InterleaveSetPosition;
+        }
+      } else if (IsDevice && HdmDecoderControl->Bits.BI) {
+        HdmDecoderControl->Bits.InterleaveSetPosition = HdmDecoderInfo[HdmDecoderIndex].InterleaveSetPosition;
+      }
+    }
+
+    // TargetList or DpaSkip
+    if (IsDevice) {
+      HdmDecoderRegisters.DecoderTargetListDpaSkipLow.DpaSkipLow.Bits.DpaSkipLow    = HDM_DECODER_DPA_SKIP_LOW_FROM_DPA_SKIP (HdmDecoderInfo[HdmDecoderIndex].DpaSkip);
+      HdmDecoderRegisters.DecoderTargetListDpaSkipHigh.DpaSkipHigh.Bits.DpaSkipHigh = HDM_DECODER_DPA_SKIP_HIGH_FROM_DPA_SKIP (HdmDecoderInfo[HdmDecoderIndex].DpaSkip);
+    } else {
+      for (TargetIndex = 0; TargetIndex < HdmDecoderInfo[HdmDecoderIndex].InterleaveWays; TargetIndex++) {
+        switch (TargetIndex) {
+          case 0:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipLow.TargetListLow.Bits.TargetPortIdentiferWay0 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 1:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipLow.TargetListLow.Bits.TargetPortIdentiferWay1 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 2:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipLow.TargetListLow.Bits.TargetPortIdentiferWay2 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 3:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipLow.TargetListLow.Bits.TargetPortIdentiferWay3 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 4:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipHigh.TargetListHigh.Bits.TargetPortIdentiferWay4 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 5:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipHigh.TargetListHigh.Bits.TargetPortIdentiferWay5 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 6:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipHigh.TargetListHigh.Bits.TargetPortIdentiferWay6 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          case 7:
+            HdmDecoderRegisters.DecoderTargetListDpaSkipHigh.TargetListHigh.Bits.TargetPortIdentiferWay7 = HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex];
+            break;
+          default:
+            DEBUG ((DEBUG_ERROR, "%a: Invalid target index %u for decoder index %u\n", __FUNCTION__, TargetIndex, HdmDecoderIndex));
+            return EFI_UNSUPPORTED;
+        }
+      }
+    }
+
+    Status = CxlLibWriteHdmDecoderRegisters (HdmCapabilityBase, HdmDecoderIndex, &HdmDecoderRegisters);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to write CXL HDM decoder registers for decoder index %u: %r\n", __FUNCTION__, HdmDecoderIndex, Status));
+      return Status;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Read CXL Extended Security Capability.
+
+  If the ExtendedSecurityCapability pointer points to NULL, then a buffer will be allocated and the Extended Security Capability will be read into the buffer.
+  Otherwise, the Extended Security Capability will be read into the buffer pointed to by the ExtendedSecurityCapability pointer using the RootPortCount field in the
+  existing buffer's EntryCountRegister field to determine the size of the passed in buffer.
+
+  @param[in] ExtendedSecurityCapabilityBase     Base address of the Extended Security Capability.
+  @param[out] ExtendedSecurityCapabilityBuffer  Buffer to store the Extended Security Capability.
+
+  @retval EFI_SUCCESS            Successfully read Extended Security Capability.
+  @retval EFI_OUT_OF_RESOURCES   Not enough memory to allocate the buffer.
+  @retval EFI_INVALID_PARAMETER  ExtendedSecurityCapabilityBase is 0 or ExtendedSecurityCapabilityBuffer is NULL.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibReadExtendedSecurityCapability (
+  IN UINT64                             ExtendedSecurityCapabilityBase,
+  OUT CXL_EXTENDED_SECURITY_CAPABILITY  **ExtendedSecurityCapabilityBuffer
+  )
+{
+  UINT8                             RootPortCount;
+  CXL_EXTENDED_SECURITY_CAPABILITY  *ExtendedSecurityCapability;
+
+  if ((ExtendedSecurityCapabilityBase == 0) || (ExtendedSecurityCapabilityBuffer == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (*ExtendedSecurityCapabilityBuffer == NULL) {
+    ExtendedSecurityCapability = AllocateZeroPool (CXL_EXTENDED_SECURITY_CAPABILITY_SIZE (0));
+    if (ExtendedSecurityCapability == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to allocate buffer for Extended Security Capability\n", __FUNCTION__));
+      return EFI_OUT_OF_RESOURCES;
+    }
+
+    ExtendedSecurityCapability->EntryCountRegister.Uint32 = MmioRead32 (ExtendedSecurityCapabilityBase + OFFSET_OF (CXL_EXTENDED_SECURITY_CAPABILITY, EntryCountRegister));
+    RootPortCount                                         = ExtendedSecurityCapability->EntryCountRegister.Bits.RootPortCount;
+
+    if (RootPortCount > 0) {
+      ExtendedSecurityCapability = ReallocatePool (CXL_EXTENDED_SECURITY_CAPABILITY_SIZE (0), CXL_EXTENDED_SECURITY_CAPABILITY_SIZE (RootPortCount), ExtendedSecurityCapability);
+      if (ExtendedSecurityCapability == NULL) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to reallocate buffer for Extended Security Capability\n", __FUNCTION__));
+        return EFI_OUT_OF_RESOURCES;
+      }
+    }
+  } else {
+    ExtendedSecurityCapability = *ExtendedSecurityCapabilityBuffer;
+    RootPortCount              = ExtendedSecurityCapability->EntryCountRegister.Bits.RootPortCount;
+  }
+
+  // Read the Root Port Security Policy and ID registers
+  if (RootPortCount > 0) {
+    MmioReadBuffer32 (
+      ExtendedSecurityCapabilityBase + OFFSET_OF (CXL_EXTENDED_SECURITY_CAPABILITY, RootPortEntry[0]),
+      RootPortCount * sizeof (CXL_EXTENDED_SECURITY_ROOT_PORT_ENTRY),
+      (UINT32 *)&ExtendedSecurityCapability->RootPortEntry[0]
+      );
+  }
+
+  *ExtendedSecurityCapabilityBuffer = ExtendedSecurityCapability;
+
+  DEBUG_CODE_BEGIN ();
+  {
+    DEBUG ((DEBUG_VERBOSE, "%a: Extended Security Capability:\n", __FUNCTION__));
+    DEBUG ((DEBUG_VERBOSE, "%a: RootPortCount = %u\n", __FUNCTION__, ExtendedSecurityCapability->EntryCountRegister.Bits.RootPortCount));
+    for (UINT8 RootPortIndex = 0; RootPortIndex < RootPortCount; RootPortIndex++) {
+      DEBUG ((DEBUG_VERBOSE, "%a: RootPortEntry[%u].TrustLevel = %u\n", __FUNCTION__, RootPortIndex, ExtendedSecurityCapability->RootPortEntry[RootPortIndex].SecurityPolicyRegister.Bits.TrustLevel));
+      DEBUG ((DEBUG_VERBOSE, "%a: RootPortEntry[%u].PortIdentifier = %u\n", __FUNCTION__, RootPortIndex, ExtendedSecurityCapability->RootPortEntry[RootPortIndex].PortIdRegister.Bits.PortIdentifier));
+    }
+  }
+  DEBUG_CODE_END ();
+  return EFI_SUCCESS;
+}
+
+/**
+  Write CXL Extended Security Capability Trust Level.
+
+  @param[in] ExtendedSecurityCapabilityBase     Base address of the Extended Security Capability.
+  @param[in] RootPortId                         Id of the Root Port to write the Trust Level for.
+  @param[in] TrustLevel                         Trust Level to write.
+  @param[in] ExtendedSecurityCapabilityBuffer   Pointer to the Extended Security Capability buffer.
+                                                If it points to NULL, then a buffer will be allocated and the Extended Security Capability will be read into the buffer.
+                                                Otherwise, it will be assumed that the buffer is correct.
+
+  @retval EFI_SUCCESS            Successfully wrote Extended Security Capability Trust Level.
+  @retval EFI_INVALID_PARAMETER  ExtendedSecurityCapabilityBase is 0 or RootPortId is invalid.
+  @retval EFI_OUT_OF_RESOURCES   Not enough memory to allocate the buffer.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibWriteExtendedSecurityCapabilityTrustLevel (
+  IN UINT64                            ExtendedSecurityCapabilityBase,
+  IN UINT8                             RootPortId,
+  IN CXL_SECURITY_DEVICE_TRUST_LEVEL   TrustLevel,
+  IN CXL_EXTENDED_SECURITY_CAPABILITY  **ExtendedSecurityCapabilityBuffer OPTIONAL
+  )
+{
+  EFI_STATUS                        Status;
+  CXL_EXTENDED_SECURITY_CAPABILITY  *ExtendedSecurityCapability = NULL;
+
+  if (ExtendedSecurityCapabilityBase == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: ExtendedSecurityCapabilityBase is 0\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if ((ExtendedSecurityCapabilityBuffer == NULL) || (*ExtendedSecurityCapabilityBuffer == NULL)) {
+    Status = CxlLibReadExtendedSecurityCapability (ExtendedSecurityCapabilityBase, &ExtendedSecurityCapability);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+
+    if (ExtendedSecurityCapabilityBuffer != NULL) {
+      *ExtendedSecurityCapabilityBuffer = ExtendedSecurityCapability;
+    }
+  } else {
+    ExtendedSecurityCapability = *ExtendedSecurityCapabilityBuffer;
+  }
+
+  for (UINT8 RootPortIndex = 0; RootPortIndex < ExtendedSecurityCapability->EntryCountRegister.Bits.RootPortCount; RootPortIndex++) {
+    if (ExtendedSecurityCapability->RootPortEntry[RootPortIndex].PortIdRegister.Bits.PortIdentifier == RootPortId) {
+      ExtendedSecurityCapability->RootPortEntry[RootPortIndex].SecurityPolicyRegister.Bits.TrustLevel = TrustLevel;
+      MmioWrite32 (ExtendedSecurityCapabilityBase + RootPortIndex * sizeof (CXL_EXTENDED_SECURITY_ROOT_PORT_ENTRY) + OFFSET_OF (CXL_EXTENDED_SECURITY_CAPABILITY, RootPortEntry[0]) + OFFSET_OF (CXL_EXTENDED_SECURITY_ROOT_PORT_ENTRY, SecurityPolicyRegister), ExtendedSecurityCapability->RootPortEntry[RootPortIndex].SecurityPolicyRegister.Uint32);
+      Status = EFI_SUCCESS;
+      goto CleanupAndReturn;
+    }
+  }
+
+  DEBUG ((DEBUG_ERROR, "%a: RootPortId %u not found in Extended Security Capability\n", __FUNCTION__, RootPortId));
+  Status = EFI_NOT_FOUND;
+
+CleanupAndReturn:
+  // Free the buffer if we allocated it and the caller didn't provide a buffer pointer
+  if ((ExtendedSecurityCapabilityBuffer == NULL) && (ExtendedSecurityCapability != NULL)) {
+    FreePool (ExtendedSecurityCapability);
+  }
+
+  return Status;
 }

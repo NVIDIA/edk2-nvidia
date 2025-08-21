@@ -24,6 +24,13 @@
 #define   PCI_IF_MEMORY_CXL   0x10 // CXL PROGRAMMING INTERFACE
 ///@}
 
+///
+/// PCI_CLASS_SERIAL, Base Class 0Ch.
+///
+#define PCI_CLASS_SERIAL_CXL  0x0B // CXL SWITCH
+#define   PCI_IF_CXL_SWITCH   0x00 // CXL SWITCH PROGRAMMING INTERFACE
+///@}
+
 // Compute Express Link Specification Revision 3.2, Version 1.0
 // 8.1.3.8.2 DVSEC CXL Range 1 Size Low (Offset 1Ch)
 typedef enum {
@@ -37,17 +44,44 @@ typedef enum {
   CXL_INTERLEAVE_16384 = 0x7
 } CXL_RANGE_DESIRED_INTERLEAVE;
 
+typedef enum {
+  CXL_MEMORY_ACTIVE_TIMEOUT_1   = 0x0,
+  CXL_MEMORY_ACTIVE_TIMEOUT_4   = 0x1,
+  CXL_MEMORY_ACTIVE_TIMEOUT_16  = 0x2,
+  CXL_MEMORY_ACTIVE_TIMEOUT_64  = 0x3,
+  CXL_MEMORY_ACTIVE_TIMEOUT_256 = 0x4,
+} CXL_MEMORY_ACTIVE_TIMEOUT;
+
 // Compute Express Link Specification Revision 3.2, Version 1.0
 // 8.2.4.20.7 CXL HDM Decoder n Control Register (Offset 20h*n+20h)
 typedef enum {
-  CXL_HDM_DECODER_INTERLEAVE_256   = 0x0,
-  CXL_HDM_DECODER_INTERLEAVE_512   = 0x1,
-  CXL_HDM_DECODER_INTERLEAVE_1024  = 0x2,
-  CXL_HDM_DECODER_INTERLEAVE_2048  = 0x3,
-  CXL_HDM_DECODER_INTERLEAVE_4096  = 0x4,
-  CXL_HDM_DECODER_INTERLEAVE_8192  = 0x5,
-  CXL_HDM_DECODER_INTERLEAVE_16384 = 0x6
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_256   = 0x0,
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_512   = 0x1,
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_1024  = 0x2,
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_2048  = 0x3,
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_4096  = 0x4,
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_8192  = 0x5,
+  CXL_HDM_DECODER_INTERLEAVE_GRANULE_16384 = 0x6
 } CXL_HDM_DECODER_INTERLEAVE_GRANULARITY;
+
+typedef enum {
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_1  = 0x0,
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_2  = 0x1,
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_4  = 0x2,
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_8  = 0x3,
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_16 = 0x4,  // Added in Version 2
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_3  = 0x8,  // Added in Version 2
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_6  = 0x9,  // Added in Version 2
+  CXL_HDM_DECODER_INTERLEAVE_WAYS_12 = 0xA,  // Added in Version 2
+} CXL_HDM_DECODER_INTERLEAVE_WAYS;
+
+#define HDM_DECODER_BASE_LOW_FROM_BASE(Base)   (((UINT32)(Base)) >> 28)
+#define HDM_DECODER_BASE_HIGH_FROM_BASE(Base)  ((UINT32)((Base) >> 32))
+#define HDM_DECODER_SIZE_LOW_FROM_SIZE(Size)   (((UINT32)(Size)) >> 28)
+#define HDM_DECODER_SIZE_HIGH_FROM_SIZE(Size)  ((UINT32)((Size) >> 32))
+
+#define HDM_DECODER_DPA_SKIP_LOW_FROM_DPA_SKIP(DpaSkip)   (((UINT32)(DpaSkip)) >> 28)
+#define HDM_DECODER_DPA_SKIP_HIGH_FROM_DPA_SKIP(DpaSkip)  ((UINT32)((DpaSkip) >> 32))
 
 // TODO: figure out how to incorporate this into the IndustryStandard headers
 // Compute Express Link Specification Revision 3.2, Version 1.0
@@ -59,20 +93,23 @@ typedef union {
     UINT16    MemEnabled                             : 1;            // bit 2
     UINT16    CxlSyncHdrBypassEnabled                : 1;            // bit 3
     UINT16    DriftBufferEnabled                     : 1;            // bit 4
-    UINT16    Cxl68bFlitAndVhEnabled                 : 1;            // bit 5 //Rev 1
-    UINT16    CxlMultiLogicalDeviceEnabled           : 1;            // bit 6 //Rev 1
-    UINT16    EvenHalfFailed                         : 1;            // bit 7 //Rev 2
+    UINT16    Cxl68bFlitAndVhEnabled                 : 1;            // bit 5 // Added Rev 1
+    UINT16    CxlMultiLogicalDeviceEnabled           : 1;            // bit 6 // Added Rev 1
+    UINT16    EvenHalfFailed                         : 1;            // bit 7 // Added Rev 2
     UINT16    CxlCorrectableProtocolIdFramingError   : 1;            // bit 8
     UINT16    CxlUncorrectableProtocolIdFramingError : 1;            // bit 9
     UINT16    CxlUnexpectedProtocolIdDropped         : 1;            // bit 10
     UINT16    CxlRetimersPresentMismatched           : 1;            // bit 11
     UINT16    FlexBusEnableBitsPhase2Mismatch        : 1;            // bit 12
-    UINT16    CxlLatencyOptimized256bFlitEnabled     : 1;            // bit 13 //Rev 2
-    UINT16    CxlPbrFlitEnabled                      : 1;            // bit 14 //Rev 2
-    UINT16    CxlIoThrottleRequiredAt64Gtps          : 1;            // bit 15 //Rev 2
+    UINT16    CxlLatencyOptimized256bFlitEnabled     : 1;            // bit 13 // Added Rev 2
+    UINT16    CxlPbrFlitEnabled                      : 1;            // bit 14 // Added Rev 2
+    UINT16    CxlIoThrottleRequiredAt64Gtps          : 1;            // bit 15 // Added Rev 2
   } Bits;
   UINT16    Uint16;
 } CXL_3_2_DVSEC_FLEX_BUS_PORT_STATUS;
+
+#define CXL_DVSEC_FLEX_BUS_PORT_REVISION_1  0x1
+#define CXL_DVSEC_FLEX_BUS_PORT_REVISION_2  0x2
 
 //
 // Register Block ID
@@ -102,18 +139,6 @@ typedef enum {
   CXL_MEMORY_CLASS_USE_CDAT = 0b010
 } CXL_MEMORY_CLASS;
 
-//
-// CXL CXL HDM Decoder n Control
-// Compute Express Link Specification Revision 3.0 - 8.2.4.19.7
-//
-//
-// Bit4..7: Interleave Ways (IW)
-//
-#define CXL_HDM_1_WAY_INTERLEAVING  0x0
-#define CXL_HDM_2_WAY_INTERLEAVING  0x1
-#define CXL_HDM_4_WAY_INTERLEAVING  0x2
-#define CXL_HDM_8_WAY_INTERLEAVING  0x3
-
 // Compute Express Link Specification Revision 3.2, Version 1.0
 // 8.2.4.20 CXL HDM Decoder Capability Structure
 #define CXL_HDM_DECODER_CAPABILITY_OFFSET      0x0
@@ -125,6 +150,60 @@ typedef enum {
 #define CXL_HDM_DECODER_COMMIT_TIMEOUT_MS  10
 
 // Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.4.5 CXL HDM Decoder Capability Header
+#define CXL_HDM_DECODER_CAPABILITY_HEADER_VERSION_3  0x3
+
+typedef enum {
+  CXL_HDM_DECODER_COHERENCY_MODEL_UNKNOWN                 = 0b00,
+  CXL_HDM_DECODER_COHERENCY_MODEL_DEVICE_COHERENT         = 0b01,
+  CXL_HDM_DECODER_COHERENCY_MODEL_HOST_ONLY_COHERENT      = 0b10,
+  CXL_HDM_DECODER_COHERENCY_MODEL_HOST_OR_DEVICE_COHERENT = 0b11
+} CXL_HDM_DECODER_COHERENCY_MODEL;
+
+typedef union {
+  struct {
+    UINT32    DecoderCount                  : 4;        // bit 0..3
+    UINT32    TargetCount                   : 4;        // bit 4..7
+    UINT32    InterleaveCapableA11to8       : 1;        // bit 8
+    UINT32    InterleaveCapableA14to12      : 1;        // bit 9
+    UINT32    PoisonOnDecodeErrorCapability : 1;        // bit 10
+    UINT32    InterleaveWays3_6_12_Capable  : 1;        // bit 11
+    UINT32    InterleaveWays16_Capable      : 1;        // bit 12
+    UINT32    UioCapable                    : 1;        // bit 13
+    UINT32    Reserved1                     : 2;        // bit 14..15
+    UINT32    UioCapableDecoderCount        : 4;        // bit 16..19
+    UINT32    MemDataNxmCapable             : 1;        // bit 20
+    UINT32    SupportedCoherencyModels      : 2;        // bit 21..22
+    UINT32    Reserved2                     : 9;        // bit 23..31
+  } Bits;
+  UINT32    Uint32;
+} CXL_HDM_DECODER_CAPABILITY_REGISTER_V3;
+
+typedef union {
+  struct {
+    UINT32    InterleaveGranularity         : 4; // bit 0..3
+    UINT32    InterleaveWays                : 4; // bit 4..7
+    UINT32    LockOnCommit                  : 1; // bit 8
+    UINT32    Commit                        : 1; // bit 9
+    UINT32    Committed                     : 1; // bit 10
+    UINT32    ErrorNotCommitted             : 1; // bit 11
+    UINT32    TargetRangeType               : 1; // bit 12
+    UINT32    BI                            : 1; // bit 13
+    UINT32    UIO                           : 1; // bit 14
+    UINT32    Reserved1                     : 1; // bit 15
+    UINT32    UpstreamInterleaveGranularity : 4; // bit 16..19
+    UINT32    UpstreamInterleaveWays        : 4; // bit 20..23
+    UINT32    InterleaveSetPosition         : 4; // bit 24..27
+    UINT32    Reserved2                     : 4; // bit 28..31
+  } Bits;
+  UINT32    Uint32;
+} CXL_HDM_DECODER_CONTROL_REGISTER_V3;
+
+// Compute Express Link Specification Revision 2.0, Version 1.0
+// 8.2.5.5 CXL HDM Decoder Capability Header
+#define CXL_HDM_DECODER_CAPABILITY_HEADER_VERSION_1  0x1
+
+// Compute Express Link Specification Revision 3.2, Version 1.0
 // 8.2.9.5.1.1 Memory Device Status Register (Memory Device Status Registers Capability Offset + 00h)
 #define CXL_MEM_DEVICE_RESET_NEEDED_NONE  0x0
 #define CXL_MEM_DEVICE_RESET_NEEDED_COLD  0x1
@@ -132,7 +211,86 @@ typedef enum {
 #define CXL_MEM_DEVICE_RESET_NEEDED_HOT   0x3
 #define CXL_MEM_DEVICE_RESET_NEEDED_CXL   0x4
 
+// Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.4.21 CXL Extended Security Capability Header
+#define CXL_EXTENDED_SECURITY_CAPABILITY_HEADER_VERSION_2  0x2
+
+// Compute Express Link Specification Revision 2.0, Version 1.0
+// 8.2.4.21 CXL Extended Security Capability Header
+#define CXL_EXTENDED_SECURITY_CAPABILITY_HEADER_VERSION_1  0x1
+
+// Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.4.21 CXL Extended Security Capability Structure
+// Note: This structure is the same for both version 1 and 2
+typedef union {
+  struct {
+    UINT32    RootPortCount : 8;
+    UINT32    Reserved      : 24;
+  } Bits;
+  UINT32    Uint32;
+} CXL_EXTENDED_SECURITY_ENTRY_COUNT;
+
+typedef enum {
+  CXL_SECURITY_DEVICE_TRUST_LEVEL_TRUSTED_CXL_DEVICE      = 0x0,
+  CXL_SECURITY_DEVICE_TRUST_LEVEL_TRUSTED_CXL_MEMORY_ONLY = 0x1,
+  CXL_SECURITY_DEVICE_TRUST_LEVEL_UNTRUSTED_CXL_DEVICE    = 0x2
+} CXL_SECURITY_DEVICE_TRUST_LEVEL;
+
+typedef union {
+  struct {
+    UINT32    TrustLevel : 2; // CXL_SECURITY_DEVICE_TRUST_LEVEL
+    UINT32    Reserved   : 30;
+  } Bits;
+  UINT32    Uint32;
+} CXL_EXTENDED_SECURITY_ROOT_PORT_SECURITY_POLICY;
+
+typedef union {
+  struct {
+    UINT32    PortIdentifier : 8;
+    UINT32    Reserved       : 24;
+  } Bits;
+  UINT32    Uint32;
+} CXL_EXTENDED_SECURITY_ROOT_PORT_ID;
+
+typedef struct {
+  CXL_EXTENDED_SECURITY_ROOT_PORT_SECURITY_POLICY    SecurityPolicyRegister;
+  CXL_EXTENDED_SECURITY_ROOT_PORT_ID                 PortIdRegister;
+} CXL_EXTENDED_SECURITY_ROOT_PORT_ENTRY;
+
+typedef struct {
+  CXL_EXTENDED_SECURITY_ENTRY_COUNT        EntryCountRegister;
+  CXL_EXTENDED_SECURITY_ROOT_PORT_ENTRY    RootPortEntry[0];
+} CXL_EXTENDED_SECURITY_CAPABILITY;
+
+#define CXL_EXTENDED_SECURITY_CAPABILITY_SIZE(N)  (sizeof (CXL_EXTENDED_SECURITY_ENTRY_COUNT) + (sizeof (CXL_EXTENDED_SECURITY_ROOT_PORT_ENTRY) * (N)))
+
+// A structure to hold all the information needed to program a HDM Decoder
+// This is used by CxlLibProgramHdmDecoders
+typedef struct {
+  UINT64     Base;                  // The full Host Physical Address (HPA) of the space the decoder covers
+  UINT64     Size;                  // The size of the space the decoder covers in bytes
+  UINT16     InterleaveGranularity; // The interleave granularity of the space the decoder covers in bytes
+  UINT8      InterleaveWays;        // The number of target ports that are inteleaved together by the decoder
+  BOOLEAN    LockOnCommit;          // If TRUE, the decoder will be locked on commit
+  BOOLEAN    HostOnlyCoherent;      // TRUE for HDM-H, FALSE for HDM-D and HDM-DB
+
+  union {
+    UINT64    DpaSkip;                     // The DPA Skip value for the decoder (only used for devices)
+    UINT8     TargetList[sizeof (UINT64)]; // The list of target ports that are inteleaved together by the decoder (only used for HB/Switch)
+  };
+
+  // Version 3 bits
+  BOOLEAN    BIPermitted;                   // If TRUE, the device is permitted to issue BISnp requests to this range
+  BOOLEAN    UIO;                           // If TRUE, the device can use UIO
+  UINT16     UpstreamInterleaveGranularity; // The aggregate interleave granularity applied to the HPA by the HDM decode stages that are upstream of this port
+  UINT8      UpstreamInterleaveWays;        // The aggregate Interleave ways produced by HDM decode stages that are upstream of this port
+  UINT8      InterleaveSetPosition;         // The position of this component in the interleave set formed when all HDM decode stages that are upstream of this port are considered. Expressed as a 0-based quantity.
+} CXL_HDM_DECODER_INFO;
+
+#define CXL_LIB_HDM_DECODER_CAPABILITY_SUPPORTED_VERSION  0x3
+
 extern CONST UINT8  mCxlType3ClassCode[3];
+extern CONST UINT8  mCxlFmSwitchClassCode[3];
 
 /**
   Get the offset of the next DVSEC capability matching the CXL Vendor ID.
@@ -401,6 +559,7 @@ CxlLibLocateCxlCachememCapability (
 /**
   Search for a CXL Device capability header with the given CXL Capability ID.
 
+  @param[in] PciIo                     Pci Io Protocol if McapType needs to be inferred.
   @param[in] DeviceBase                Base address of the Device Registers.
   @param[in] McapId                    The Mcap ID to locate.
   @param[in] McapType                  The Mcap Type to locate.
@@ -418,11 +577,48 @@ CxlLibLocateCxlCachememCapability (
 EFI_STATUS
 EFIAPI
 CxlLibLocateCxlDeviceCapabilityHeader (
-  IN UINT64   DeviceBase,
-  IN UINT16   McapId,
-  IN UINT8    McapType,
-  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
-  OUT INT8    *Version OPTIONAL
+  IN EFI_PCI_IO_PROTOCOL  *PciIo OPTIONAL,
+  IN UINT64               DeviceBase,
+  IN UINT16               McapId,
+  IN UINT8                McapType,
+  OUT UINT64              *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8                *Version OPTIONAL
+  );
+
+/** Decode Hdm Decoder Count
+
+  @param[in] EncodedHdmDecoderCount  Encoded number of HDM decoders.
+  @param[out] HdmDecoderCount        Decoded number of HDM decoders.
+
+  @retval EFI_SUCCESS            Successfully decoded HDM decoder count.
+  @retval EFI_INVALID_PARAMETER  HdmDecoderCount is 0.
+  @retval EFI_UNSUPPORTED        HDM decoder count is not supported.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibDecodeHdmDecoderCount (
+  IN UINT8   EncodedHdmDecoderCount,
+  OUT UINT8  *HdmDecoderCount
+  );
+
+/** Decode Hdm Decoder Count
+
+  @param[in] EncodedHdmDecoderCount  Encoded number of HDM decoders.
+  @param[out] HdmDecoderCount        Decoded number of HDM decoders.
+
+  @retval EFI_SUCCESS            Successfully decoded HDM decoder count.
+  @retval EFI_INVALID_PARAMETER  HdmDecoderCount is 0.
+  @retval EFI_UNSUPPORTED        HDM decoder count is not supported.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibDecodeHdmDecoderCount (
+  IN UINT8   EncodedHdmDecoderCount,
+  OUT UINT8  *HdmDecoderCount
   );
 
 /**
@@ -535,6 +731,144 @@ CxlLibWriteHdmDecoderRegisters (
   IN UINT64           HdmCapabilityBase,
   IN UINT8            HdmDecoderIndex,
   IN CXL_HDM_DECODER  *HdmDecoderRegisters
+  );
+
+/**
+  Decode the interleave granularity from the CXL HDM Decoder Control register.
+
+  @param[in] EncodedInterleaveGranularity The encoded interleave granularity.
+  @param[out] InterleaveGranularity       The decoded interleave granularity.
+
+  @retval EFI_SUCCESS            Successfully decoded the interleave granularity.
+  @retval EFI_INVALID_PARAMETER  EncodedInterleaveGranularity is not supported.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibDecodeHdmDecoderInterleaveGranularity (
+  IN UINT8    EncodedInterleaveGranularity,
+  OUT UINT16  *InterleaveGranularity
+  );
+
+/**
+  Encode the interleave granularity into the CXL HDM Decoder Control register.
+
+  @param[in] InterleaveGranularity The interleave granularity.
+  @param[out] EncodedInterleaveGranularity The encoded interleave granularity.
+
+  @retval EFI_SUCCESS            Successfully encoded the interleave granularity.
+  @retval EFI_INVALID_PARAMETER  InterleaveGranularity is not supported.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibEncodeHdmDecoderInterleaveGranularity (
+  IN UINT16  InterleaveGranularity,
+  OUT UINT8  *EncodedInterleaveGranularity
+  );
+
+/**
+  Decode the interleave ways from the CXL HDM Decoder Control register.
+
+  @param[in] EncodedInterleaveWays The encoded interleave ways.
+  @param[out] InterleaveWays       The decoded interleave ways.
+
+  @retval EFI_SUCCESS            Successfully decoded the interleave ways.
+  @retval EFI_INVALID_PARAMETER  EncodedInterleaveWays is not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibDecodeHdmDecoderInterleaveWays (
+  IN UINT8   EncodedInterleaveWays,
+  OUT UINT8  *InterleaveWays
+  );
+
+/**
+  Encode the interleave ways into the CXL HDM Decoder Control register.
+
+  @param[in] InterleaveWays         The number of interleave ways.
+  @param[out] EncodedInterleaveWays The encoded interleave ways.
+
+  @retval EFI_SUCCESS            Successfully encoded the interleave ways.
+  @retval EFI_INVALID_PARAMETER  InterleaveWays is not supported.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibEncodeHdmDecoderInterleaveWays (
+  IN UINT8   InterleaveWays,
+  OUT UINT8  *EncodedInterleaveWays
+  );
+
+/**
+  Program the HDM decoders for a given component.
+
+  @param[in] ComponentRegistersBase The base address of the component registers for the device or HB/Switch.
+  @param[in] IsDevice               TRUE if the component is a device, FALSE if it is a HB/Switch.
+  @param[in] PoisonOnDecodeError    TRUE to enable poison on decode errors, FALSE to disable.
+  @param[in] SwVersion              The HDM Decoder Capability version of the software that is calling this API.
+  @param[in] HdmDecoderInfoCount    The number of HDM decoder information structures.
+  @param[in] HdmDecoderInfo         An array of HDM decoder information structures. The array must be sorted by Base address.
+
+  @retval EFI_SUCCESS            Successfully programmed the HDM decoders.
+  @retval EFI_INVALID_PARAMETER  HdmDecoderInfoCount is greater than the number of decoders supported by the component.
+  @retval EFI_UNSUPPORTED        The HDM decoder capability is not supported by the component.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibProgramHdmDecoders (
+  IN UINT64                ComponentRegistersBase,
+  IN BOOLEAN               IsDevice,
+  IN BOOLEAN               PoisonOnDecodeError,
+  IN UINT8                 SwVersion,
+  IN UINT8                 HdmDecoderInfoCount,
+  IN CXL_HDM_DECODER_INFO  *HdmDecoderInfo
+  );
+
+/**
+  Read CXL Extended Security Capability.
+
+  If the ExtendedSecurityCapability pointer points to NULL, then a buffer will be allocated and the Extended Security Capability will be read into the buffer.
+  Otherwise, the Extended Security Capability will be read into the buffer pointed to by the ExtendedSecurityCapability pointer using the RootPortCount field in the
+  existing buffer's EntryCountRegister field to determine the size of the passed in buffer.
+
+  @param[in] ExtendedSecurityCapabilityBase     Base address of the Extended Security Capability.
+  @param[out] ExtendedSecurityCapabilityBuffer  Buffer to store the Extended Security Capability.
+
+  @retval EFI_SUCCESS            Successfully read Extended Security Capability.
+  @retval EFI_OUT_OF_RESOURCES   Not enough memory to allocate the buffer.
+  @retval EFI_INVALID_PARAMETER  ExtendedSecurityCapabilityBase is 0 or ExtendedSecurityCapabilityBuffer is NULL.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibReadExtendedSecurityCapability (
+  IN UINT64                             ExtendedSecurityCapabilityBase,
+  OUT CXL_EXTENDED_SECURITY_CAPABILITY  **ExtendedSecurityCapabilityBuffer
+  );
+
+/**
+  Write CXL Extended Security Capability Trust Level.
+
+  @param[in] ExtendedSecurityCapabilityBase     Base address of the Extended Security Capability.
+  @param[in] RootPortId                         Id of the Root Port to write the Trust Level for.
+  @param[in] TrustLevel                         Trust Level to write.
+  @param[in] ExtendedSecurityCapabilityBuffer   Pointer to the Extended Security Capability buffer.
+                                                If it points to NULL, then a buffer will be allocated and the Extended Security Capability will be read into the buffer.
+                                                Otherwise, it will be assumed that the buffer is correct.
+
+  @retval EFI_SUCCESS            Successfully wrote Extended Security Capability Trust Level.
+  @retval EFI_INVALID_PARAMETER  ExtendedSecurityCapabilityBase is 0 or RootPortId is invalid.
+  @retval EFI_OUT_OF_RESOURCES   Not enough memory to allocate the buffer.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlLibWriteExtendedSecurityCapabilityTrustLevel (
+  IN UINT64                            ExtendedSecurityCapabilityBase,
+  IN UINT8                             RootPortId,
+  IN CXL_SECURITY_DEVICE_TRUST_LEVEL   TrustLevel,
+  IN CXL_EXTENDED_SECURITY_CAPABILITY  **ExtendedSecurityCapabilityBuffer OPTIONAL
   );
 
 #endif // __CXL_LIB_H__

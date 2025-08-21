@@ -424,6 +424,7 @@ PcieLibLocatePciExpressCapability (
   Search for an Mcap header. McapType and VendorId are
   only relevant for some Mcap IDs.
 
+  @param[in] PciIo                     Pci Io Protocol if McapType needs to be inferred.
   @param[in] RegisterBlockAddress      Base address of the Register Block.
   @param[in] McapId                    The Mcap ID to locate.
   @param[in] McapType                  The Mcap Type to locate.
@@ -441,12 +442,13 @@ PcieLibLocatePciExpressCapability (
 EFI_STATUS
 EFIAPI
 PcieLibLocateMcapHeader (
-  IN UINT64   RegisterBlockAddress,
-  IN UINT16   McapId,
-  IN UINT8    McapType,
-  IN UINT16   VendorId,
-  OUT UINT64  *CapabilityHeaderAddress OPTIONAL,
-  OUT INT8    *CapabilityVersion OPTIONAL
+  IN EFI_PCI_IO_PROTOCOL  *PciIo OPTIONAL,
+  IN UINT64               RegisterBlockAddress,
+  IN UINT16               McapId,
+  IN UINT8                McapType,
+  IN UINT16               VendorId,
+  OUT UINT64              *CapabilityHeaderAddress OPTIONAL,
+  OUT INT8                *CapabilityVersion OPTIONAL
   );
 
 /**
