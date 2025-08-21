@@ -43,6 +43,7 @@
 #include <Protocol/GpuDsdAmlGenerationProtocol.h>
 #include <TH500/TH500RASNSPCIeInterface.h>
 #include <T410/T410RASNSPCIeInterface.h>
+#include "PcieBridgeSupport.h"
 
 extern CHAR8  ssdtpcietemplate_th500_aml_code[];
 extern CHAR8  ssdtpcietemplate_t410_aml_code[];
@@ -697,6 +698,12 @@ GeneratePciSlots (
   Status = UpdateSharedNSMemAddr (PciInfo, RpNode, SocketID, ControllerID, RpID);
   if (EFI_ERROR (Status)) {
     goto error_handler;
+  }
+
+  // Add _HPX method to the root port
+  Status1 = AddHpxMethod (PciInfo, RpNode);
+  if (EFI_ERROR (Status1)) {
+    DEBUG ((DEBUG_WARN, "%a: Failed to add _HPX method to root port, Status = %r\n", __FUNCTION__, Status1));
   }
 
   Status1 = gBS->LocateHandleBuffer (

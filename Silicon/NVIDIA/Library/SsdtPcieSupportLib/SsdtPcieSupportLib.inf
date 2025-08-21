@@ -18,6 +18,7 @@
 
 [Sources]
   SsdtPcieSupportLib.c
+  PcieBridgeSupport.c
   SsdtPcieTemplate_TH500.asl
   SsdtPcieTemplate_T410.asl
 
@@ -31,9 +32,12 @@
   AcpiHelperLib
   AmlLib
   BaseLib
+  DebugLib
+  MemoryAllocationLib
   PrintLib
   TegraPlatformInfoLib
   PlatformResourceLib
+  UefiBootServicesTableLib
 
 [Protocols]
   gNVIDIAPciRootBridgeConfigurationIoProtocolGuid

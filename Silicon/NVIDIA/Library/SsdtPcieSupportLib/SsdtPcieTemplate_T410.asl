@@ -15,6 +15,7 @@
 **/
 
 #include <T410/T410Definitions.h>
+#include "PcieBridgeSupport.h"
 
 DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
 
@@ -231,6 +232,93 @@ DefinitionBlock ("SsdtPciOsc.aml", "SSDT", 2, "NVIDIA", "PCI-OSC", 1) {
         }
       }
     }   // End _OST
+
+    // Default value will be patched with actual register settings value
+    // _HPX is used by OS to config PCIe device in hot plug and DPC flow, reference pcie firmware specification for details
+    Method (_HPX, 0) {
+
+      Name (UMAM, UE_MASK)     // UE Mask And mask
+      Name (UMOM, UE_MASK)     // UE Mask Or value
+      Name (USAM, UE_SEV)      // UE Sev And mask
+      Name (USOM, UE_SEV)      // UE Sev Or mask
+      Name (CMAM, CE_MASK)     // CE Mask And mask
+      Name (CMOM, CE_MASK)                // CE Mask Or mask
+      Name (CCAM, ADV_ERR_CAP_AND_MASK)   // AER Cap&Ctrl And mask
+      Name (CCOM, ADV_ERR_CAP_OR_VALUE)   // AER Cap&Ctrl Or mask
+      Name (DCAM, DEV_CTRL)               // Dev Ctrl And mask
+      Name (DCOM, DEV_CTRL)               // Dev Ctrl Or mask
+      Name (LCAM, LINK_CTRL_AND_MASK)     // Link Ctrl And mask
+      Name (LCOM, LINK_CTRL_OR_VALUE)     // Link Ctrl Or mask
+      Name (SUSA, SEC_UE_SEV_AND_MASK)    // Sec UE Sev And mask
+      Name (SUSO, SEC_UE_SEV_OR_VALUE)    // Sec UE Sev Or mask
+      Name (SUMA, SEC_UE_MASK_AND_MASK)   // Sec UE Mask And mask
+      Name (SUMO, SEC_UE_MASK_OR_VALUE)   // Sec UE Mask Or mask
+      Name (TOCM, DEV_CAP2_MATCH)         // Device Cap 2 Match AND Mask Check Range A/B
+      Name (TOCV, DEV_CAP2_MATCH)         // Device Cap 2 Match AND Mask Check Range A/B
+      Name (TOSM, DEV_CTRL2_MATCH_MASK)   // Device Ctrl 2 Clear CTO Range
+      Name (TOSV, DEV_CTRL2_MATCH_VALUE)  // Device Ctrl 2 Set CTO range 11 to 55 ms range A/B
+
+      Return (Package(3){
+        Package(18){
+          0x02,               //Type 2
+          0x01,               //Revision
+          UMAM,               //Uncorrectable Error Mask Register AND Mask
+          UMOM,               //Uncorrectable Error Mask Register OR Mask
+          USAM,               //Uncorrectable Error Severity Register AND Mask
+          USOM,               //Uncorrectable Error Severity Register OR Mask
+          CMAM,               //Correctable Error Mask Register AND Mask
+          CMOM,               //Correctable Error Mask Register OR Mask
+          CCAM,               //Advanced Error Capabilities and Control Register AND Mask
+          CCOM,               //Advanced Error Capabilities and Control Register OR Mask
+          DCAM,               //Device Control Register AND Mask
+          DCOM,               //Device Control Register OR Mask
+          LCAM,               //Link Control Register AND Mask
+          LCOM,               //Link Control Register OR Mask
+          SUSA,               //Secondary Uncorrectable Error Severity Register AND Mask
+          SUSO,               //Secondary Uncorrectable Error Severity Register OR Mask
+          SUMA,               //Secondary Uncorrectable Error Mask Register AND Mask
+          SUMO                //Secondary Uncorrectable Error Mask Register OR Mask
+        },
+        Package(17){       // PCI Express Descriptor setting Record (Type 3)
+          0x03,            // Type 3
+          0x01,            // Revision 1
+          0x01,            // Number of Register Descriptors
+          0x01FF,          // Device/Port Type - All types in PCIe 4.0
+          0x03,            // Function Type - All but VFs
+          0x01,            // Configuration Space Location - Capability Structure
+          0x10,            // PCIe Capability ID - PCI Express Cap Struct
+          0x12,            // PCIe Capability Version - Applies to rev 2 and higher
+          0x0000,          // PCIe Vendor ID - N/A
+          0x00,            // VSEC/DVSEC ID - N/A
+          0x00,            // VSEC/DVSEC Rev - N/A
+          0x24,            // Match Register Offset - Device Cap 2
+          TOCM,            // Match AND Mask - Check Range A/B
+          TOCV,            // Match Value - Check Range A/B
+          0x28,            // Write Register Offset - Device Ctrl 2
+          TOSM,            // Write AND Mask - Clear CTO Range
+          TOSV             // Write OR Mask - Set CTO range 11 to 55 ms
+        },
+        Package(17){       // PCI Express Descriptor setting Record (Type 3)
+          0x03,          // Type 3
+          0x01,          // Revision 1
+          0x01,          // Number of Register Descriptors
+          0x0003,        // Device/Port Type - All types in PCIe 4.0
+          0x03,          // Function Type - All but VFs
+          0x01,          // Configuration Space Location - Capability Structure
+          0x10,          // PCIe Capability ID - PCI Express Cap Struct
+          0x12,          // PCIe Capability Version - Applies to rev 2 and higher
+          0x0000,        // PCIe Vendor ID - N/A
+          0x00,          // VSEC/DVSEC ID - N/A
+          0x00,          // VSEC/DVSEC Rev - N/A
+          0x00,          // Match Register Offset - Unused - Apply unconditionally
+          0x00,          // Match AND Mask        - Unused - Apply unconditionally
+          0x00,          // Match Value           - Unused - Apply unconditionally
+          0x08,          // Write Register Offset - Device Ctrl
+          DCAM,          // Write AND Mask
+          DCOM           // Write OR Mask
+        }
+      })
+    } // End _HPX
   }
 
   Device(GPU0) {
