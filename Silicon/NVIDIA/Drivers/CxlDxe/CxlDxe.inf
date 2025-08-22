@@ -46,7 +46,7 @@
   gNVIDIATokenSpaceGuid.PcdSkipCxlType3
 
 [Protocols]
-  gEfiPciIoProtocolGuid                       ## TO_START
+  gEfiPciIoProtocolGuid
   gEfiDevicePathProtocolGuid
   gEfiPciRootBridgeIoProtocolGuid
   gNVIDIABdsDeviceConnectCompleteGuid

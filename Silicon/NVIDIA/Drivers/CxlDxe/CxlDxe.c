@@ -10,14 +10,13 @@
 
 #include "CxlDxe.h"
 #include "CxlHostBridgeParser/CxlHostBridgeParser.h"
-
-#include <IndustryStandard/Pci.h>
-#include <IndustryStandard/Cxl.h>
+#include "Protocol/CxlEntityProtocol.h"
 
 #include <PiDxe.h>
 
 #include <Library/BaseMemoryLib.h>
 #include <Library/CxlLib.h>
+#include <Library/CxlProtocolLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/DeviceTreeHelperLib.h>
@@ -33,6 +32,161 @@
  **/
 CXL_PARSER_INFO  *mCxlTypeParsers    = NULL;
 UINT32           mCxlTypeParserCount = 0;
+
+// Events for CXL
+STATIC EFI_EVENT  PcieEnumerationCompletedEvent        = NULL;
+VOID              *mPciEnumerationCompleteRegistration = NULL;
+
+/**
+  Event handler for CXL that programs the HDMs once the PCIE enumeration is complete.
+
+  @param[in]  Event   The event that occurred.
+  @param[in]  Context The context for the event.
+**/
+VOID
+EFIAPI
+CxlEventHandler (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  EFI_STATUS           Status;
+  CXL_ENTITY_PROTOCOL  *CxlEntityProtocol;
+  EFI_HANDLE           *CxlEntityHandles = NULL;
+  UINTN                CxlEntityCount;
+  UINTN                CxlEntityIndex;
+  CXL_ENTITY_PROTOCOL  **CxlEntityProtocols = NULL;
+
+  if (Event == PcieEnumerationCompletedEvent) {
+    gBS->CloseEvent (PcieEnumerationCompletedEvent);
+
+    CxlProtocolLibDumpHierarchy (DEBUG_VERBOSE);
+
+    // Gather all the CXL entity handles
+    CxlEntityHandles = NULL;
+
+    Status = gBS->LocateHandleBuffer (
+                    ByProtocol,
+                    &gNVIDIACxlEntityProtocolGuid,
+                    NULL,
+                    &CxlEntityCount,
+                    &CxlEntityHandles
+                    );
+    if (Status == EFI_NOT_FOUND) {
+      DEBUG ((DEBUG_INFO, "%a: No CXL entity handles found; no CXL programming required\n", __FUNCTION__));
+      Status = EFI_SUCCESS;
+      goto CleanupAndReturn;
+    }
+
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Entity Protocol handles - %r\n", __FUNCTION__, Status));
+      goto CleanupAndReturn;
+    }
+
+    // Translate the handles into CxlEntityProtocol pointers
+    CxlEntityProtocols = AllocateZeroPool (CxlEntityCount * sizeof (CXL_ENTITY_PROTOCOL *));
+    if (CxlEntityProtocols == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to allocate memory for CxlEntityProtocols - %r\n", __FUNCTION__, Status));
+      goto CleanupAndReturn;
+    }
+
+    for (CxlEntityIndex = 0; CxlEntityIndex < CxlEntityCount; CxlEntityIndex++) {
+      Status = gBS->HandleProtocol (
+                      CxlEntityHandles[CxlEntityIndex],
+                      &gNVIDIACxlEntityProtocolGuid,
+                      (VOID **)&CxlEntityProtocols[CxlEntityIndex]
+                      );
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Entity Protocol - %r\n", __FUNCTION__, Status));
+        goto CleanupAndReturn;
+      }
+    }
+
+    // Generate the memory regions for each entity, rooted in the HBs
+    for (CxlEntityIndex = 0; CxlEntityIndex < CxlEntityCount; CxlEntityIndex++) {
+      if (CxlEntityProtocols[CxlEntityIndex]->Type == CXL_HOST_BRIDGE) {
+        Status = CxlProtocolLibGenerateMemoryRegions (CxlEntityProtocols[CxlEntityIndex]);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to generate CXL memory regions - %r. Continuing to the next entity.\n", __FUNCTION__, Status));
+          continue;
+        }
+      }
+    }
+
+    // Assign memory addresess
+    Status = CxlProtocolLibAssignAddressesToMemoryRegions ();
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to assign addresses to memory regions - %r\n", __FUNCTION__, Status));
+      goto CleanupAndReturn;
+    }
+
+    // Set Extended Security for each HB that has a vCXL behind it
+    Status = CxlProtocolLibProgramType2DeviceExtendedSecurityCapability (CXL_SECURITY_DEVICE_TRUST_LEVEL_TRUSTED_CXL_MEMORY_ONLY);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to program type 2 device extended security capability - %r\n", __FUNCTION__, Status));
+    }
+
+    // For each CXL entity, program its HDM decoders (if any) and update/lock the DVSEC range (if any)
+    // Write the DVSEC range bases for the devices and locks them if CCA or vCXL
+    for (CxlEntityIndex = 0; CxlEntityIndex < CxlEntityCount; CxlEntityIndex++) {
+      CXL_HDM_DECODER_INFO  *HdmDecoderInfo;
+      UINT8                 HdmDecoderInfoCount;
+      UINT8                 SoftwareVersion;
+      BOOLEAN               LockEverything;
+      BOOLEAN               IsDevice;
+      BOOLEAN               PoisonOnDecodeError = TRUE;
+
+      CxlEntityProtocol = CxlEntityProtocols[CxlEntityIndex];
+
+      DEBUG ((DEBUG_VERBOSE, "%a: Programming CxlEntityProtocol->Name: %s\n", __FUNCTION__, CxlEntityProtocol->Name));
+
+      IsDevice = ((CxlEntityProtocol->Type == CXL_TYPE2_DEVICE) ||
+                  (CxlEntityProtocol->Type == CXL_TYPE3_DEVICE));
+
+      LockEverything = TRUE; // JDS TODO query CcaEnabled;
+
+      // Program the HDM decoders for the entity
+      if (CxlEntityProtocol->HdmDecoderCount > 0) {
+        DEBUG ((DEBUG_VERBOSE, "%a: Generating HDM decoder programming info for %s\n", __FUNCTION__, CxlEntityProtocol->Name));
+        Status = CxlProtocolLibGenerateHdmDecoderProgrammingInfo (CxlEntityProtocol, LockEverything, &HdmDecoderInfo, &HdmDecoderInfoCount, &SoftwareVersion);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to generate HDM decoder programming info - %r\n", __FUNCTION__, Status));
+          continue;
+        }
+
+        DEBUG ((DEBUG_VERBOSE, "%a: Programming HDM decoders for %s, HdmDecoderInfoCount: %u\n", __FUNCTION__, CxlEntityProtocol->Name, HdmDecoderInfoCount));
+        Status = CxlLibProgramHdmDecoders (CxlEntityProtocol->RegisterOffsets.ComponentRegisters, IsDevice, PoisonOnDecodeError, SoftwareVersion, HdmDecoderInfoCount, HdmDecoderInfo);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to program HDM decoders - %r\n", __FUNCTION__, Status));
+          continue;
+        }
+      }
+
+      // Program the DVSEC range bases for the device
+      if (IsDevice) {
+        DEBUG ((DEBUG_VERBOSE, "%a: Programming DVSEC range bases for %s\n", __FUNCTION__, CxlEntityProtocol->Name));
+        Status = CxlProtocolLibProgramDvsecRangeBases (CxlEntityProtocol, LockEverything);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to program DVSEC range bases - %r\n", __FUNCTION__, Status));
+          continue;
+        }
+      }
+    }
+
+    // Program the top level regions into the memory map
+    Status = CxlProtocolLibProgramTopLevelRegions ();
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to program top level regions - %r\n", __FUNCTION__, Status));
+      goto CleanupAndReturn;
+    }
+  }
+
+CleanupAndReturn:
+  FREE_NON_NULL (CxlEntityHandles);
+  FREE_NON_NULL (CxlEntityProtocols);
+
+  return;
+}
 
 /**
   Tests to see if this driver supports a given controller. If a child device is provided,
@@ -388,6 +542,29 @@ InitializeCxlDxe (
   if (PcdGetBool (PcdSkipCxl)) {
     DEBUG ((DEBUG_WARN, "%a: Skipping CXL Driver due to PcdSkipCxl being TRUE\n", __FUNCTION__));
     return EFI_SUCCESS;
+  }
+
+  // Register the callback to process the CXL entities once we're done with PCIE enumeration
+  Status = gBS->CreateEvent (
+                  EVT_NOTIFY_SIGNAL,
+                  TPL_CALLBACK,
+                  CxlEventHandler,
+                  NULL,
+                  &PcieEnumerationCompletedEvent
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to create PcieEnumerationCompletedEvent - %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  Status = gBS->RegisterProtocolNotify (
+                  &gNVIDIABdsDeviceConnectCompleteGuid,
+                  PcieEnumerationCompletedEvent,
+                  &mPciEnumerationCompleteRegistration
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to register PcieEnumerationCompletedEvent - %r\n", __FUNCTION__, Status));
+    return Status;
   }
 
   Status = EfiLibInstallDriverBinding (
