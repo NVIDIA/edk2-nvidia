@@ -1,7 +1,7 @@
 /** @file
   C2C node protocol Protocol
 
-  Copyright (c) 2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -29,6 +29,9 @@
 #define C2C_STATUS_C2C1_CLKDET_FAIL         15
 #define C2C_STATUS_C2C0_TR_FAIL             16
 #define C2C_STATUS_C2C1_TR_FAIL             17
+#define C2C_STATUS_C2C_FW_INIT_DONE         20
+#define C2C_STATUS_C2C0_FW_INIT_FAIL        21
+#define C2C_STATUS_C2C1_FW_INIT_FAIL        22
 #define C2C_STATUS_C2C_LINK_TRAIN_PASS      255
 
 typedef enum {

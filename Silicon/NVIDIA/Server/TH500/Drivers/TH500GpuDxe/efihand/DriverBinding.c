@@ -756,7 +756,7 @@ NVIDIAGpuDriverStart (
         DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq failed: %r\r\n", __FUNCTION__, Status));
       } else {
         DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq successful.\r\n", __FUNCTION__));
-        if (C2cStatus == C2C_STATUS_C2C_LINK_TRAIN_PASS) {
+        if (C2cStatus == C2C_STATUS_C2C_FW_INIT_DONE) {
           DEBUG ((DEBUG_ERROR, "%a: C2C link training successful.\r\n", __FUNCTION__));
         } else {
           DEBUG ((DEBUG_ERROR, "%a: C2C link training failed with error code: 0x%x\r\n", __FUNCTION__, C2cStatus));
