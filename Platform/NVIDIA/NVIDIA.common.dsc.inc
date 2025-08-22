@@ -2182,6 +2182,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !endif
 !ifdef CONFIG_SOC_T41X
       NULL|Silicon/NVIDIA/Drivers/ConfigurationManagerData/LfaInfo/LfaInfo.inf
+      NULL|Silicon/NVIDIA/Drivers/ConfigurationManagerData/PmuInfo/PmuInfo.inf
 !endif
 
 !ifdef CONFIG_SECURITY_MM_SUPPORT
