@@ -37,6 +37,8 @@ STATIC NVIDIA_TEGRA_I2C_PRIVATE_DATA  *mI2cPrivate[MAX_I2C_MASTERS] = { 0 };
 STATIC UINTN                          mI2cMasterCount               = 0;
 STATIC EFI_EVENT                      mVirtualAddressChangeEvent    = NULL;
 
+STATIC  TEGRA_I2C_REGISTER_OFFSETS  *I2CRegisterOffsets;
+
 NVIDIA_COMPATIBILITY_MAPPING  gDeviceCompatibilityMap[] = {
   { "nvidia,*-i2c", &gNVIDIANonDiscoverableI2cDeviceGuid },
   { NULL,           NULL                                 }
@@ -91,11 +93,11 @@ TegraI2cLoadConfiguration (
   Private->ConfigurationChanged = FALSE;
 
   Data32 = I2C_I2C_CONFIG_LOAD_0_MSTR_CONFIG_LOAD;
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CONFIG_LOAD_0_OFFSET, Data32);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CONFIG_LOAD_0_OFFSET, Data32);
 
   do {
     MicroSecondDelay (1);
-    Data32 = MmioRead32 (Private->BaseAddress + I2C_I2C_CONFIG_LOAD_0_OFFSET);
+    Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CONFIG_LOAD_0_OFFSET);
     Timeout--;
     if (Timeout == 0) {
       DEBUG ((DEBUG_ERROR, "%a: Configuration load timeout %x\r\n", __FUNCTION__, Data32));
@@ -192,17 +194,17 @@ TegraI2cSetBusFrequency (
 
   if (*BusClockHertz < HS_SPEED) {
     Private->HighSpeed = FALSE;
-    Data32             = MmioRead32 (Private->BaseAddress + I2C_I2C_INTERFACE_TIMING_0_OFFSET);
+    Data32             = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_INTERFACE_TIMING_0_OFFSET);
     TLow               = (Data32 & I2C_I2C_INTERFACE_TIMING_0_TLOW_MASK) >> I2C_I2C_INTERFACE_TIMING_0_TLOW_SHIFT;
     THigh              = (Data32 & I2C_I2C_INTERFACE_TIMING_0_THIGH_MASK) >> I2C_I2C_INTERFACE_TIMING_0_THIGH_SHIFT;
-    Data32             = MmioRead32 (Private->BaseAddress + I2C_I2C_CLK_DIVISOR_REGISTER_0_OFFSET);
+    Data32             = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CLK_DIVISOR_REGISTER_0_OFFSET);
     ClockDivisor       = (Data32 & I2C_CLK_DIVISOR_STD_FAST_MODE_MASK) >> I2C_CLK_DIVISOR_STD_FAST_MODE_SHIFT;
   } else {
     Private->HighSpeed = TRUE;
-    Data32             = MmioRead32 (Private->BaseAddress + I2C_I2C_HS_INTERFACE_TIMING_0_OFFSET);
+    Data32             = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_HS_INTERFACE_TIMING_0_OFFSET);
     TLow               = (Data32 & I2C_I2C_HS_INTERFACE_TIMING_0_TLOW_MASK) >> I2C_I2C_HS_INTERFACE_TIMING_0_TLOW_SHIFT;
     THigh              = (Data32 & I2C_I2C_HS_INTERFACE_TIMING_0_THIGH_MASK) >> I2C_I2C_HS_INTERFACE_TIMING_0_THIGH_SHIFT;
-    Data32             = MmioRead32 (Private->BaseAddress + I2C_I2C_CLK_DIVISOR_REGISTER_0_OFFSET);
+    Data32             = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CLK_DIVISOR_REGISTER_0_OFFSET);
     ClockDivisor       = (Data32 & I2C_CLK_DIVISOR_HSMODE_MASK) >> I2C_CLK_DIVISOR_HSMODE_SHIFT;
   }
 
@@ -251,13 +253,14 @@ TegraI2cReset (
 
   Private = TEGRA_I2C_PRIVATE_DATA_FROM_MASTER (This);
 
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_MASTER_RESET_CNTRL_0_OFFSET, I2C_I2C_MASTER_RESET_CNTRL_0_SOFT_RESET);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_MASTER_RESET_CNTRL_0_OFFSET, I2C_I2C_MASTER_RESET_CNTRL_0_SOFT_RESET);
   MicroSecondDelay (I2C_SOFT_RESET_DELAY);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_MASTER_RESET_CNTRL_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_MASTER_RESET_CNTRL_0_OFFSET, 0);
 
   Timeout = I2C_TIMEOUT;
   Data32  = BC_TERMINATE_IMMEDIATE;
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET, Data32);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET, Data32);
+
   Status = TegraI2cLoadConfiguration (Private);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to update configuration (%r)\r\n", __FUNCTION__, Status));
@@ -265,8 +268,8 @@ TegraI2cReset (
   }
 
   Data32 |= BC_ENABLE;
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET, Data32);
-  Data32 = MmioRead32 (Private->BaseAddress + I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET, Data32);
+  Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET);
   while ((Data32 & BC_ENABLE) != 0) {
     MicroSecondDelay (1);
     Timeout--;
@@ -275,7 +278,7 @@ TegraI2cReset (
       return EFI_TIMEOUT;
     }
 
-    Data32 = MmioRead32 (Private->BaseAddress + I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET);
+    Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_BUS_CLEAR_CONFIG_0_OFFSET);
   }
 
   return EFI_SUCCESS;
@@ -337,11 +340,11 @@ TegraI2cSendHeader (
   }
 
   PacketHeader[2] |= ((SlaveAddress << I2C_HEADER_SLAVE_ADDR_SHIFT) & I2C_HEADER_SLAVE_ADDR_MASK);
-  MmioWrite32 (Private->BaseAddress + I2C_INTERRUPT_STATUS_REGISTER_0_OFFSET, MAX_UINT32);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_INTERRUPT_STATUS_REGISTER_0_OFFSET, MAX_UINT32);
 
   Timeout = I2C_TIMEOUT;
   do {
-    Data32 = MmioRead32 (Private->BaseAddress + I2C_MST_FIFO_STATUS_0_OFFSET);
+    Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_MST_FIFO_STATUS_0_OFFSET);
     Data32 = (Data32 & TX_FIFO_EMPTY_CNT_MASK) >> TX_FIFO_EMPTY_CNT_SHIFT;
     if (Data32 < 3) {
       MicroSecondDelay (1);
@@ -353,9 +356,9 @@ TegraI2cSendHeader (
     }
   } while (Data32 < 3);
 
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_TX_PACKET_FIFO_0_OFFSET, PacketHeader[0]);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_TX_PACKET_FIFO_0_OFFSET, PacketHeader[1]);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_TX_PACKET_FIFO_0_OFFSET, PacketHeader[2]);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_TX_PACKET_FIFO_0_OFFSET, PacketHeader[0]);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_TX_PACKET_FIFO_0_OFFSET, PacketHeader[1]);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_TX_PACKET_FIFO_0_OFFSET, PacketHeader[2]);
 
   Status = TegraI2cLoadConfiguration (Private);
   if (EFI_ERROR (Status)) {
@@ -556,7 +559,7 @@ TegraI2cStartRequest (
           UINT32  WriteSize = MIN (sizeof (UINT32), PayloadSize);
           Timeout = I2C_TIMEOUT;
           do {
-            Data32 = MmioRead32 (Private->BaseAddress + I2C_MST_FIFO_STATUS_0_OFFSET);
+            Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_MST_FIFO_STATUS_0_OFFSET);
             Data32 = (Data32 & TX_FIFO_EMPTY_CNT_MASK) >> TX_FIFO_EMPTY_CNT_SHIFT;
             if (Data32 != 0) {
               MicroSecondDelay (1);
@@ -567,14 +570,14 @@ TegraI2cStartRequest (
                 goto Exit;
               }
 
-              Data32 = MmioRead32 (Private->BaseAddress + I2C_PACKET_TRANSFER_STATUS_0_OFFSET);
+              Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_PACKET_TRANSFER_STATUS_0_OFFSET);
               if ((Data32 & (PACKET_TRANSFER_NOACK_FOR_ADDR| PACKET_TRANSFER_NOACK_FOR_DATA)) != 0) {
                 DEBUG ((DEBUG_ERROR, "%a: NAK for TX\r\n", __FUNCTION__));
                 Status = EFI_DEVICE_ERROR;
                 goto Exit;
               }
 
-              Data32 = MmioRead32 (Private->BaseAddress + I2C_MST_FIFO_STATUS_0_OFFSET);
+              Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_MST_FIFO_STATUS_0_OFFSET);
               Data32 = (Data32 & TX_FIFO_EMPTY_CNT_MASK) >> TX_FIFO_EMPTY_CNT_SHIFT;
             }
           } while (Data32 == 0);
@@ -595,7 +598,7 @@ TegraI2cStartRequest (
               );
           }
 
-          MmioWrite32 (Private->BaseAddress + I2C_I2C_TX_PACKET_FIFO_0_OFFSET, Data32);
+          MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_TX_PACKET_FIFO_0_OFFSET, Data32);
           PayloadSize     -= WriteSize;
           LengthRemaining -= WriteSize;
           BufferOffset    += WriteSize;
@@ -618,7 +621,7 @@ TegraI2cStartRequest (
           UINT32  ReadSize = MIN (sizeof (UINT32), ReadPacketSize);
           Timeout = I2C_TIMEOUT;
           do {
-            Data32 = MmioRead32 (Private->BaseAddress + I2C_MST_FIFO_STATUS_0_OFFSET);
+            Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_MST_FIFO_STATUS_0_OFFSET);
             Data32 = (Data32 & RX_FIFO_FULL_CNT_MASK) >> RX_FIFO_FULL_CNT_SHIFT;
             if (Data32 == 0) {
               MicroSecondDelay (1);
@@ -629,19 +632,19 @@ TegraI2cStartRequest (
                 goto Exit;
               }
 
-              Data32 = MmioRead32 (Private->BaseAddress + I2C_PACKET_TRANSFER_STATUS_0_OFFSET);
+              Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_PACKET_TRANSFER_STATUS_0_OFFSET);
               if ((Data32 & (PACKET_TRANSFER_NOACK_FOR_ADDR| PACKET_TRANSFER_NOACK_FOR_DATA)) != 0) {
                 DEBUG ((DEBUG_ERROR, "%a: NAK for RX\r\n", __FUNCTION__));
                 Status = EFI_NO_RESPONSE;
                 goto Exit;
               }
 
-              Data32 = MmioRead32 (Private->BaseAddress + I2C_MST_FIFO_STATUS_0_OFFSET);
+              Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_MST_FIFO_STATUS_0_OFFSET);
               Data32 = (Data32 & RX_FIFO_FULL_CNT_MASK) >> RX_FIFO_FULL_CNT_SHIFT;
             }
           } while (Data32 == 0);
 
-          Data32 = MmioRead32 (Private->BaseAddress + I2C_I2C_RX_FIFO_0_OFFSET);
+          Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_RX_FIFO_0_OFFSET);
           if (PecSupported && LastOperation && (LengthRemaining == ReadSize)) {
             CopyMem (
               RequestPacket->Operation[PacketIndex].Buffer + BufferOffset,
@@ -695,8 +698,8 @@ TegraI2cStartRequest (
         break;
       }
 
-      Data32 = MmioRead32 (Private->BaseAddress + I2C_INTERRUPT_STATUS_REGISTER_0_OFFSET);
-      MmioWrite32 (Private->BaseAddress + I2C_INTERRUPT_STATUS_REGISTER_0_OFFSET, Data32);
+      Data32 = MmioRead32 (Private->BaseAddress + I2CRegisterOffsets->I2C_INTERRUPT_STATUS_REGISTER_0_OFFSET);
+      MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_INTERRUPT_STATUS_REGISTER_0_OFFSET, Data32);
       if ((Data32 & INTERRUPT_STATUS_NOACK) != 0) {
         DEBUG ((DEBUG_INFO, "%a: No ACK received\r\n", __FUNCTION__));
         Status = EFI_NO_RESPONSE;
@@ -1076,10 +1079,13 @@ TegraI2CDriverBindingStart (
   if (Property != NULL) {
     Private->PinControlId = SwapBytes32 (*(CONST UINT32 *)Property);
   } else {
+    DEBUG ((DEBUG_ERROR, "%a: pinctrl-0 not found \r\n", __FUNCTION__));
     Private->PinControlId = 0;
   }
 
   DtControllerId = (CONST UINT32 *)FdtGetProp (DeviceTreeNode->DeviceTreeBase, DeviceTreeNode->NodeOffset, "nvidia,hw-instance-id", NULL);
+
+  DEBUG ((DEBUG_ERROR, "%a: DtControllerId = 0x%X \r\n", __FUNCTION__, DtControllerId));
   if (NULL != DtControllerId) {
     Private->ControllerId = SwapBytes32 (*DtControllerId);
     if (Private->ControllerId > 0x3f) {
@@ -1180,14 +1186,14 @@ TegraI2CDriverBindingStart (
     goto ErrorExit;
   }
 
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_TLOW_SEXT_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CMD_ADDR0_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CMD_ADDR1_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CMD_DATA1_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CMD_DATA2_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CLKEN_OVERRIDE_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_DEBUG_CONTROL_0_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_INTERRUPT_SET_REGISTER_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_TLOW_SEXT_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CMD_ADDR0_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CMD_ADDR1_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CMD_DATA1_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CMD_DATA2_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CLKEN_OVERRIDE_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_DEBUG_CONTROL_0_OFFSET, 0);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_INTERRUPT_SET_REGISTER_0_OFFSET, 0);
 
   DtClockHertz = (CONST UINT32 *)FdtGetProp (DeviceTreeNode->DeviceTreeBase, DeviceTreeNode->NodeOffset, "clock-frequency", NULL);
   if (NULL != DtClockHertz) {
@@ -1211,7 +1217,7 @@ TegraI2CDriverBindingStart (
     Data32 |= I2C_I2C_CNFG_0_MULTI_MASTER_MODE;
   }
 
-  MmioWrite32 (Private->BaseAddress + I2C_I2C_CNFG_0_OFFSET, Data32);
+  MmioWrite32 (Private->BaseAddress + I2CRegisterOffsets->I2C_I2C_CNFG_0_OFFSET, Data32);
 
   Private->ConfigurationChanged = TRUE;
   Status                        = TegraI2cLoadConfiguration (Private);
@@ -1641,6 +1647,8 @@ TegraI2cVirtualNotifyEvent (
   UINTN                          Index;
   NVIDIA_TEGRA_I2C_PRIVATE_DATA  *Private = NULL;
 
+  EfiConvertPointer (0x0, (VOID **)&I2CRegisterOffsets);
+
   for (Index = 0; Index < mI2cMasterCount; Index++) {
     Private = mI2cPrivate[Index];
     if (Private != NULL) {
@@ -1676,6 +1684,23 @@ TegraI2cInitialize (
   )
 {
   EFI_STATUS  Status;
+  UINTN       ChipID;
+
+  ChipID = TegraGetChipID ();
+
+  switch (ChipID) {
+    case T234_CHIP_ID:
+    case T264_CHIP_ID:
+    case TH500_CHIP_ID:
+      I2CRegisterOffsets = &TegraChipRegisterOffsets;
+      break;
+    case T410_CHIP_ID:
+      I2CRegisterOffsets = &T410RegisterOffsets;
+      break;
+    default:
+      DEBUG ((DEBUG_ERROR, "%a: Unsupported ChipID 0x%x\n", __FUNCTION__, ChipID));
+      return EFI_UNSUPPORTED;
+  }
 
   Status = DeviceDiscoveryDriverInitialize (ImageHandle, SystemTable);
   if (EFI_ERROR (Status)) {
