@@ -97,6 +97,7 @@ struct _NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL {
   ///
   /// HBM memory range for connected GPU over C2C
   ///
+  BOOLEAN                                                    C2cInitDone;
   EFI_PHYSICAL_ADDRESS                                       HbmRangeStart;
   UINTN                                                      HbmRangeSize;
   UINT8                                                      ProximityDomainStart;

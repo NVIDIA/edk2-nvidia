@@ -607,24 +607,25 @@ NVIDIAGpuDriverStart (
   IN EFI_DEVICE_PATH_PROTOCOL     *RemainingDevicePath OPTIONAL
   )
 {
-  EFI_STATUS                                     Status                              = EFI_SUCCESS;
-  EFI_STATUS                                     ErrorStatus                         = EFI_UNSUPPORTED;
-  NVIDIA_GPU_DRIVER_BINDING_PRIVATE_DATA         *mPrivateData                       = NULL;
-  EFI_PCI_IO_PROTOCOL                            *PciIo                              = NULL;
-  NVIDIA_GPU_DSD_AML_GENERATION_PROTOCOL         *GpuDsdAmlGeneration                = NULL;
-  NVIDIA_GPU_FIRMWARE_BOOT_COMPLETE_PROTOCOL     *GpuFirmwareBootCompleteProtocol    = NULL;
-  NVIDIA_GPU_FIRMWARE_C2CINIT_COMPLETE_PROTOCOL  *GpuFirmwareC2CInitCompleteProtocol = NULL;
-  NVIDIA_C2C_NODE_PROTOCOL                       *C2cProtocol                        = NULL;
-  GPU_MODE                                       GpuMode                             = GPU_MODE_EH;
-  NVIDIA_GPU_FAMILY                              GpuFamily                           = NVIDIA_GPU_UNKNOWN;
-  BOOLEAN                                        bFSPEnabled                         = TRUE;
-  BOOLEAN                                        bC2CInitStatusSupported             = TRUE;
-  UINT8                                          C2cStatus                           = 0;
-  UINTN                                          Segment;
-  UINTN                                          Bus;
-  UINTN                                          Device;
-  UINTN                                          Function;
-  BOOLEAN                                        bMaskFspRpcTimeoutError = TRUE;
+  EFI_STATUS                                        Status                              = EFI_SUCCESS;
+  EFI_STATUS                                        ErrorStatus                         = EFI_UNSUPPORTED;
+  NVIDIA_GPU_DRIVER_BINDING_PRIVATE_DATA            *mPrivateData                       = NULL;
+  EFI_PCI_IO_PROTOCOL                               *PciIo                              = NULL;
+  NVIDIA_GPU_DSD_AML_GENERATION_PROTOCOL            *GpuDsdAmlGeneration                = NULL;
+  NVIDIA_GPU_FIRMWARE_BOOT_COMPLETE_PROTOCOL        *GpuFirmwareBootCompleteProtocol    = NULL;
+  NVIDIA_GPU_FIRMWARE_C2CINIT_COMPLETE_PROTOCOL     *GpuFirmwareC2CInitCompleteProtocol = NULL;
+  NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *PcieRootBridgeConfigurationIo      = NULL;
+  NVIDIA_C2C_NODE_PROTOCOL                          *C2cProtocol                        = NULL;
+  GPU_MODE                                          GpuMode                             = GPU_MODE_EH;
+  NVIDIA_GPU_FAMILY                                 GpuFamily                           = NVIDIA_GPU_UNKNOWN;
+  BOOLEAN                                           bFSPEnabled                         = TRUE;
+  BOOLEAN                                           bC2CInitStatusSupported             = TRUE;
+  UINT8                                             C2cStatus                           = 0;
+  UINTN                                             Segment;
+  UINTN                                             Bus;
+  UINTN                                             Device;
+  UINTN                                             Function;
+  BOOLEAN                                           bMaskFspRpcTimeoutError = TRUE;
 
   DEBUG ((DEBUG_ERROR, "%a: DriverBindingProtocol*: '%p'\n", __FUNCTION__, This));
   DEBUG ((DEBUG_INFO, "%a: ControllerHandle: '%p'\n", __FUNCTION__, ControllerHandle));
@@ -745,21 +746,30 @@ NVIDIAGpuDriverStart (
     }
 
     if (GpuFamily == NVIDIA_GPU_RUBIN) {
+      Status = ProtocolHelperGetParentProtocolFromHandle (ControllerHandle, &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid, (VOID **)&PcieRootBridgeConfigurationIo);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "ERROR: Failed to get PCI Root Bridge Configuration I/O Protocol from Handle [%p]. Status '%r'.\n", ControllerHandle, Status));
+        goto ErrorHandler_RestorePCIAttributes;
+      }
+
       Status = ProtocolHelperGetParentProtocolFromHandle (ControllerHandle, &gNVIDIAC2cNodeProtocolGuid, (VOID **)&C2cProtocol);
       if (EFI_ERROR (Status)) {
         DEBUG ((DEBUG_ERROR, "ERROR: Failed to get C2C Node Protocol from Handle [%p]. Status '%r'.\n", ControllerHandle, Status));
         goto ErrorHandler_RestorePCIAttributes;
       }
 
-      Status = C2cProtocol->Init (C2cProtocol, C2cProtocol->Partitions, &C2cStatus);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq failed: %r\r\n", __FUNCTION__, Status));
-      } else {
-        DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq successful.\r\n", __FUNCTION__));
-        if (C2cStatus == C2C_STATUS_C2C_FW_INIT_DONE) {
-          DEBUG ((DEBUG_ERROR, "%a: C2C link training successful.\r\n", __FUNCTION__));
+      if (!PcieRootBridgeConfigurationIo->C2cInitDone) {
+        Status = C2cProtocol->Init (C2cProtocol, C2cProtocol->Partitions, &C2cStatus);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq failed: %r\r\n", __FUNCTION__, Status));
         } else {
-          DEBUG ((DEBUG_ERROR, "%a: C2C link training failed with error code: 0x%x\r\n", __FUNCTION__, C2cStatus));
+          DEBUG ((DEBUG_ERROR, "%a: C2C initialization mrq successful.\r\n", __FUNCTION__));
+          if (C2cStatus == C2C_STATUS_C2C_FW_INIT_DONE) {
+            DEBUG ((DEBUG_ERROR, "%a: C2C link training successful.\r\n", __FUNCTION__));
+            PcieRootBridgeConfigurationIo->C2cInitDone = TRUE;
+          } else {
+            DEBUG ((DEBUG_ERROR, "%a: C2C link training failed with error code: 0x%x\r\n", __FUNCTION__, C2cStatus));
+          }
         }
       }
     }
