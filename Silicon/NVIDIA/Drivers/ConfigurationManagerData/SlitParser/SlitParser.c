@@ -32,8 +32,9 @@ SlitParser (
   UINT32                                                          MaxProximityDomain;
   UINT32                                                          NumberOfInitiatorDomains;
   UINT32                                                          NumberOfTargetDomains;
+  UINT32                                                          NumberOfGenericPorts;
 
-  Status = NumaInfoGetDomainLimits (&MaxProximityDomain, &NumberOfInitiatorDomains, &NumberOfTargetDomains);
+  Status = NumaInfoGetDomainLimits (&MaxProximityDomain, &NumberOfInitiatorDomains, &NumberOfTargetDomains, &NumberOfGenericPorts);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: NumaInfoGetDomainLimits failed: %r\n", __FUNCTION__, Status));
     return Status;
@@ -70,7 +71,6 @@ SlitParser (
                  RowIndex,
                  ColIndex,
                  &Distance[RowIndex * ProximityDomains + ColIndex],
-                 NULL,
                  NULL,
                  NULL
                  );

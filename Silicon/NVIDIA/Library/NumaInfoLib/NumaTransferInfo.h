@@ -27,10 +27,10 @@
 // For PCIE targets, add the specific CDAT info to go from target RP to device
 // Note: Latencies and Distances are added, Bandwidths are minimums
 
-#define UNREACHABLE_LATENCY    0xFFFF
-#define UNREACHABLE_BANDWIDTH  0xFFFF
-#define NORMALIZED_DISTANCE    10
-#define UNREACHABLE_DISTANCE   0xFF
+#define UNREACHABLE_LATENCY_BANDWIDTH_RAW    MAX_UINT64
+#define UNREACHABLE_LATENCY_BANDWIDTH_BASED  MAX_UINT16
+#define NORMALIZED_DISTANCE                  10
+#define UNREACHABLE_DISTANCE                 0xFF
 
 typedef enum {
   INITIATOR_CPU = 0,
@@ -58,9 +58,10 @@ typedef enum {
 
 typedef struct {
   UINT8     NormalizedDistance;
-  UINT16    ReadLatency;
-  UINT16    WriteLatency;
-  UINT16    AccessBandwidth;
+  UINT64    ReadLatency;
+  UINT64    WriteLatency;
+  UINT64    ReadBandwidth;
+  UINT64    WriteBandwidth;
 } NUMA_TRANSFER_INFO;
 
 extern NUMA_TRANSFER_INFO  mSimTransferInfoTemplate[INITIATOR_MAX][TARGET_MAX][LOCALITY_MAX];

@@ -22,6 +22,7 @@
 #include <Library/NVIDIADebugLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PlatformResourceLib.h>
+#include <Library/ProtocolHelperLib.h>
 #include <Library/TegraPlatformInfoLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
@@ -39,15 +40,43 @@
   #undef DEBUG_INFO
 #define DEBUG_INFO  DEBUG_ERROR
 #endif
-#ifdef DEBUG_VERBOSE
-  #undef DEBUG_VERBOSE
-#define DEBUG_VERBOSE  DEBUG_ERROR
-#endif
 
 #define UNSUPPORTED_CXL_NUMA_DOMAIN_START    MAX_UINT32
 #define UNSUPPORTED_HV_EGM_PXM_DOMAIN_START  MAX_UINT32
 
+#define PCI_BDF_NUMBER(Bus, Device, Function)  SwapBytes16 ((Bus) << 8 | (Device) << 3 | (Function))
+
 #include "NumaTransferInfo.h"
+
+// Encode the raw latency/bandwidth value as a UINT16 number in the base units.
+// If base is 0, return unreachable (ACPI 6.6 Table 5.180 requires Entry Base Unit non-zero).
+// If the value is unreachable, then the value is set to UNREACHABLE_LATENCY_BANDWIDTH_BASED.
+// If the calculation would overflow a UINT16, then the value is set to (UNREACHABLE_LATENCY_BANDWIDTH_BASED - 1).
+// A reachable value is clamped to a minimum of 1 base unit so it never encodes as 0x0000. ACPI 6.6
+// Table 5.180 leaves 0x0000 undefined for HMAT SLLBI matrix entries (valid: 1-0xFFFE, 0xFFFF =
+// unreachable); without the clamp a small raw value (e.g. a 1 MB/s placeholder) integer-divides to 0
+// and produces an illegal 0x0000 entry.
+
+#define GET_LATENCY_BANDWIDTH_IN_BASE(Value, BaseUnit) \
+  ((Value) == UNREACHABLE_LATENCY_BANDWIDTH_RAW)? \
+    UNREACHABLE_LATENCY_BANDWIDTH_BASED : \
+    ((BaseUnit) == 0)? \
+      UNREACHABLE_LATENCY_BANDWIDTH_BASED : \
+    (UINT16)MIN(MAX((Value) / (BaseUnit), 1), UNREACHABLE_LATENCY_BANDWIDTH_BASED - 1)
+
+// Increment the value by the increment, but cap it at the cap. Do nothing if over the cap already.
+#define CAPPED_INCREMENT(Value, Increment, Cap) \
+  do { \
+    if ((Value) <= (Cap) - (Increment)) { \
+      (Value) += (Increment); \
+    } else if ((Value) < (Cap)) { \
+      (Value) = (Cap); \
+    } \
+  } while (0)
+
+#define LACENCY_PCD_BASE    1000
+#define BANDWIDTH_PCD_BASE  1000
+#define DISTANCE_PCD_BASE   1
 
 // The actual table values will be copied into this one
 NUMA_TRANSFER_INFO  mNumaTransferInfoTable[INITIATOR_MAX][TARGET_MAX][LOCALITY_MAX];
@@ -67,11 +96,6 @@ NUMA_INFO_DOMAIN_START  mT41xDomainStartInfo = {
   .CxlDomainStart   = T410_CXL_NUMA_DOMAIN_START
 };
 
-// UINT32  mMemoryTransferReadLatency[MAX_MEMORY_TRANSFER_TYPES];
-// UINT32  mMemoryTransferWriteLatency[MAX_MEMORY_TRANSFER_TYPES];
-// UINT32  mMemoryTransferBandwidth[MAX_MEMORY_TRANSFER_TYPES];
-// UINT8   mMemoryTransferNormalizedDistance[MAX_MEMORY_TRANSFER_TYPES];
-
 STATIC UINTN                  mNumberOfDomains = 0;
 STATIC NUMA_INFO_DOMAIN_INFO  *mNumaInfo       = NULL;
 
@@ -81,6 +105,7 @@ STATIC NUMA_INFO_DOMAIN_INFO  *mNumaInfo       = NULL;
   @param[out]   MaxProximityDomain        Pointer to Maximum Numa domain number
   @param[out]   NumberOfInitiatorDomains  Pointer to Number of Initiator domains
   @param[out]   NumberOfTargetDomains     Pointer to Number of Target domains
+  @param[out]   NumberOfGenericPorts      Pointer to Number of Generic ports
 
   @retval       EFI_SUCCESS     Limits returned successfully
   @retval       EFI_NOT_FOUND   Limits not found
@@ -91,7 +116,8 @@ EFIAPI
 NumaInfoGetDomainLimits (
   OUT UINT32  *MaxProximityDomain,
   OUT UINT32  *NumberOfInitiatorDomains,
-  OUT UINT32  *NumberOfTargetDomains
+  OUT UINT32  *NumberOfTargetDomains,
+  OUT UINT32  *NumberOfGenericPorts
   )
 {
   if (mNumaInfo == NULL) {
@@ -101,7 +127,7 @@ NumaInfoGetDomainLimits (
   *MaxProximityDomain       = 0;
   *NumberOfInitiatorDomains = 0;
   *NumberOfTargetDomains    = 0;
-
+  *NumberOfGenericPorts     = 0;
   for (UINTN Index = 0; Index < mNumberOfDomains; Index++) {
     if (mNumaInfo[Index].ProximityDomain > *MaxProximityDomain) {
       *MaxProximityDomain = mNumaInfo[Index].ProximityDomain;
@@ -113,6 +139,10 @@ NumaInfoGetDomainLimits (
 
     if (mNumaInfo[Index].TargetDomain) {
       (*NumberOfTargetDomains)++;
+    }
+
+    if (mNumaInfo[Index].IsPort) {
+      (*NumberOfGenericPorts)++;
     }
   }
 
@@ -238,37 +268,44 @@ GetTransferType (
 }
 
 /**
-  Returns the distance between two domains
+  Returns the distance between two domains in the specified units.
+  Latencies are in picoseconds, bandwidths are in MB/s, multiplied by the bases.
+  If DistanceBases or Distances is NULL then only the normalized distance is valid.
 
   @param[in]    InitiatorDomain     Initiator domain number
   @param[in]    TargetDomain        Target domain number
-  @param[out]   NormalizedDistance  Pointer to Normalized distance
-  @param[out]   ReadLatency         Pointer to Read latency
-  @param[out]   WriteLatency        Pointer to Write latency
-  @param[out]   AccessBandwidth     Pointer to Access bandwidth
+  @param[out]   NormalizedDistance  Pointer to normalized distance
+  @param[in]    DistanceBases       Distance bases to use when calculating distances
+                                    (if any base is 0, then all distances are set to
+                                    UNREACHABLE_LATENCY_BANDWIDTH_BASED, since a zero
+                                    Entry Base Unit is invalid per ACPI 6.6 Table 5.180)
+  @param[out]   Distances           Pointer to structure of distances
+                                    in the specified units
 
-  @retval       EFI_NOT_FOUND   Domain not found
-  @retval       EFI_SUCCESS     Distance returned successfully
+  @retval       EFI_INVALID_PARAMETER   A distance base is 0
+  @retval       EFI_NOT_READY           NumaInfoLib not initialized
+  @retval       EFI_NOT_FOUND           Domain not found
+  @retval       EFI_SUCCESS             Distance returned successfully
 
  */
 EFI_STATUS
 EFIAPI
 NumaInfoGetDistances (
-  IN  UINT32  InitiatorDomain,
-  IN  UINT32  TargetDomain,
-  OUT UINT8   *NormalizedDistance OPTIONAL,
-  OUT UINT16  *ReadLatency OPTIONAL,
-  OUT UINT16  *WriteLatency OPTIONAL,
-  OUT UINT16  *AccessBandwidth OPTIONAL
+  IN  UINT32               InitiatorDomain,
+  IN  UINT32               TargetDomain,
+  OUT UINT8                *NormalizedDistance OPTIONAL,
+  IN  NUMA_DISTANCE_BASES  *DistanceBases OPTIONAL,
+  OUT NUMA_DISTANCES       *Distances OPTIONAL
   )
 {
   EFI_STATUS             Status;
   NUMA_INFO_DOMAIN_INFO  InitiatorInfo;
   NUMA_INFO_DOMAIN_INFO  TargetInfo;
   UINT8                  LocalNormalizedDistance;
-  UINT16                 LocalReadLatency;
-  UINT16                 LocalWriteLatency;
-  UINT16                 LocalAccessBandwidth;
+  UINT64                 LocalReadLatency;
+  UINT64                 LocalWriteLatency;
+  UINT64                 LocalReadBandwidth;
+  UINT64                 LocalWriteBandwidth;
   BOOLEAN                Unreachable;
   NUMA_INITIATOR_TYPE    InitiatorType;
   NUMA_TARGET_TYPE       TargetType;
@@ -280,38 +317,51 @@ NumaInfoGetDistances (
     if (mNumaInfo == NULL) {
       Unreachable = TRUE;
       Status      = EFI_NOT_READY;
+      DEBUG ((DEBUG_ERROR, "%a: NumaInfoLib not initialized\n", __FUNCTION__));
       break;
     }
 
     if (EFI_ERROR (NumaInfoGetDomainDetails (InitiatorDomain, &InitiatorInfo))) {
       Unreachable = TRUE;
       Status      = EFI_NOT_FOUND;
+      DEBUG ((DEBUG_VERBOSE, "%a: InitiatorDomain %u not found\n", __FUNCTION__, InitiatorDomain));
+      break;
+    }
+
+    if (InitiatorInfo.InitiatorDomain == FALSE) {
+      Unreachable = TRUE;
+      Status      = EFI_NOT_FOUND;
+      DEBUG ((DEBUG_VERBOSE, "%a: InitiatorDomain %u is not an initiator\n", __FUNCTION__, InitiatorDomain));
       break;
     }
 
     if (EFI_ERROR (NumaInfoGetDomainDetails (TargetDomain, &TargetInfo))) {
       Unreachable = TRUE;
       Status      = EFI_NOT_FOUND;
+      DEBUG ((DEBUG_VERBOSE, "%a: TargetDomain %u not found\n", __FUNCTION__, TargetDomain));
       break;
     }
 
-    if ((InitiatorInfo.InitiatorDomain == FALSE) || (TargetInfo.TargetDomain == FALSE)) {
+    if (TargetInfo.TargetDomain == FALSE) {
       Unreachable = TRUE;
-      Status      = EFI_INVALID_PARAMETER;
+      Status      = EFI_NOT_FOUND;
+      DEBUG ((DEBUG_VERBOSE, "%a: TargetDomain %u is not a target\n", __FUNCTION__, TargetDomain));
       break;
     }
 
     Status = GetTransferType (InitiatorInfo, TargetInfo, &InitiatorType, &TargetType, &LocalityType);
     if (EFI_ERROR (Status)) {
       Unreachable = TRUE;
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get transfer type\n", __FUNCTION__));
       break;
     }
   } while (FALSE);
 
   if (Unreachable) {
-    LocalAccessBandwidth = UNREACHABLE_BANDWIDTH;
-    LocalReadLatency     = UNREACHABLE_LATENCY;
-    LocalWriteLatency    = UNREACHABLE_LATENCY;
+    LocalReadBandwidth  = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    LocalWriteBandwidth = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    LocalReadLatency    = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    LocalWriteLatency   = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     if (InitiatorDomain == TargetDomain) {
       LocalNormalizedDistance = NORMALIZED_DISTANCE;
     } else {
@@ -320,22 +370,28 @@ NumaInfoGetDistances (
   } else {
     TransferInfoTemplate = &mNumaTransferInfoTable[InitiatorType][TargetType][LocalityType];
 
+    LocalNormalizedDistance = TransferInfoTemplate->NormalizedDistance;
+    LocalReadLatency        = TransferInfoTemplate->ReadLatency;
+    LocalWriteLatency       = TransferInfoTemplate->WriteLatency;
+    LocalReadBandwidth      = TransferInfoTemplate->ReadBandwidth;
+    LocalWriteBandwidth     = TransferInfoTemplate->WriteBandwidth;
+
+    // The template only contains distantces to/from PCIE ports, so add in the distance info between the port and the initiator/target
     if ((InitiatorType == INITIATOR_PCIE) || (TargetType == TARGET_PCIE)) {
-      // JDS TODO - add in CDAT info for the initiator/target portions beyond PCIE root ports
-      LocalNormalizedDistance = TransferInfoTemplate->NormalizedDistance;
-      LocalReadLatency        = TransferInfoTemplate->ReadLatency;
-      LocalWriteLatency       = TransferInfoTemplate->WriteLatency;
-      LocalAccessBandwidth    = TransferInfoTemplate->AccessBandwidth;
-    } else {
-      LocalNormalizedDistance = TransferInfoTemplate->NormalizedDistance;
-      LocalReadLatency        = TransferInfoTemplate->ReadLatency;
-      LocalWriteLatency       = TransferInfoTemplate->WriteLatency;
-      LocalAccessBandwidth    = TransferInfoTemplate->AccessBandwidth;
+      if (!InitiatorInfo.IsPort) {
+        CAPPED_INCREMENT (LocalNormalizedDistance, NORMALIZED_DISTANCE, UNREACHABLE_DISTANCE - 1);
+        // JDS TODO - add the CDAT info for the path between the port and the initiator
+      }
+
+      if (!TargetInfo.IsPort) {
+        CAPPED_INCREMENT (LocalNormalizedDistance, NORMALIZED_DISTANCE, UNREACHABLE_DISTANCE - 1);
+        // JDS TODO - add the CDAT info for the path between the port and the target
+      }
     }
 
     // Increment the distance if the domains are different but the access is local
     if ((InitiatorDomain != TargetDomain) && (LocalNormalizedDistance == NORMALIZED_DISTANCE)) {
-      LocalNormalizedDistance += 1;
+      LocalNormalizedDistance = NORMALIZED_DISTANCE + 1;
     }
 
     Status = EFI_SUCCESS;
@@ -345,16 +401,33 @@ NumaInfoGetDistances (
     *NormalizedDistance = LocalNormalizedDistance;
   }
 
-  if (ReadLatency != NULL) {
-    *ReadLatency = LocalReadLatency;
-  }
+  if ((DistanceBases != NULL) && (Distances != NULL)) {
+    if ((DistanceBases->ReadLatencyBase == 0) ||
+        (DistanceBases->WriteLatencyBase == 0) ||
+        (DistanceBases->ReadBandwidthBase == 0) ||
+        (DistanceBases->WriteBandwidthBase == 0))
+    {
+      DEBUG ((DEBUG_ERROR, "%a: zero HMAT Entry Base Unit\n", __FUNCTION__));
+      Distances->ReadLatency    = UNREACHABLE_LATENCY_BANDWIDTH_BASED;
+      Distances->WriteLatency   = UNREACHABLE_LATENCY_BANDWIDTH_BASED;
+      Distances->ReadBandwidth  = UNREACHABLE_LATENCY_BANDWIDTH_BASED;
+      Distances->WriteBandwidth = UNREACHABLE_LATENCY_BANDWIDTH_BASED;
+      //
+      // A zero base unit is invalid, but if the domains were already unreachable
+      // (Status is EFI_NOT_FOUND/EFI_NOT_READY) preserve that root-cause status
+      // rather than masking it with EFI_INVALID_PARAMETER.
+      //
+      return EFI_ERROR (Status) ? Status : EFI_INVALID_PARAMETER;
+    }
 
-  if (WriteLatency != NULL) {
-    *WriteLatency = LocalWriteLatency;
-  }
-
-  if (AccessBandwidth != NULL) {
-    *AccessBandwidth = LocalAccessBandwidth;
+    Distances->ReadLatency = GET_LATENCY_BANDWIDTH_IN_BASE (LocalReadLatency, DistanceBases->ReadLatencyBase);
+    DEBUG ((DEBUG_VERBOSE, "%a: 0x%x to 0x%x, LocalReadLatency = %lu, Base = %lu, ReadLatency = %u\n", __FUNCTION__, InitiatorDomain, TargetDomain, LocalReadLatency, DistanceBases->ReadLatencyBase, Distances->ReadLatency));
+    Distances->WriteLatency = GET_LATENCY_BANDWIDTH_IN_BASE (LocalWriteLatency, DistanceBases->WriteLatencyBase);
+    DEBUG ((DEBUG_VERBOSE, "%a: 0x%x to 0x%x, LocalWriteLatency = %lu, Base = %lu, WriteLatency = %u\n", __FUNCTION__, InitiatorDomain, TargetDomain, LocalWriteLatency, DistanceBases->WriteLatencyBase, Distances->WriteLatency));
+    Distances->ReadBandwidth = GET_LATENCY_BANDWIDTH_IN_BASE (LocalReadBandwidth, DistanceBases->ReadBandwidthBase);
+    DEBUG ((DEBUG_VERBOSE, "%a: 0x%x to 0x%x, LocalReadBandwidth = %lu, Base = %lu, ReadBandwidth = %u\n", __FUNCTION__, InitiatorDomain, TargetDomain, LocalReadBandwidth, DistanceBases->ReadBandwidthBase, Distances->ReadBandwidth));
+    Distances->WriteBandwidth = GET_LATENCY_BANDWIDTH_IN_BASE (LocalWriteBandwidth, DistanceBases->WriteBandwidthBase);
+    DEBUG ((DEBUG_VERBOSE, "%a: 0x%x to 0x%x, LocalWriteBandwidth = %lu, Base = %lu, WriteBandwidth = %u\n", __FUNCTION__, InitiatorDomain, TargetDomain, LocalWriteBandwidth, DistanceBases->WriteBandwidthBase, Distances->WriteBandwidth));
   }
 
   return Status;
@@ -372,15 +445,13 @@ NumaInfoLibConstructor (
   UINTN                                             NumberOfGpuDomains;
   UINTN                                             NumberOfCxlGenericInitiators;
   UINTN                                             NumberOfCxlMemories;
-  UINTN                                             NumberOfRootBridges;
+  UINTN                                             NumberOfCxlGenericPorts;
   UINTN                                             GpuIndex;
-  UINTN                                             RootBridgeIndex;
   UINT32                                            SocketIndex;
   UINTN                                             NumaIndex;
   UINTN                                             DomainIndex;
   UINTN                                             CxlDomainIndex;
-  EFI_HANDLE                                        *RootBridgeHandles = NULL;
-  EFI_HANDLE                                        *GpuHandleBuffer   = NULL;
+  EFI_HANDLE                                        *GpuHandleBuffer = NULL;
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo;
   EFI_PCI_IO_PROTOCOL                               *PciIo;
   UINTN                                             SegmentNumber;
@@ -442,56 +513,24 @@ NumaInfoLibConstructor (
     NumberOfGpus = 0;
   }
 
-  Status = gBS->LocateHandleBuffer (
-                  ByProtocol,
-                  &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
-                  NULL,
-                  &NumberOfRootBridges,
-                  &RootBridgeHandles
-                  );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "Failed to get Root Bridge Configuration IO Protocol handles - %r\n", Status));
-    NumberOfRootBridges = 0;
-    NumberOfGpus        = 0;
-  }
-
   for (GpuIndex = 0; GpuIndex < NumberOfGpus; GpuIndex++) {
-    Status = gBS->HandleProtocol (
-                    GpuHandleBuffer[GpuIndex],
-                    &gEfiPciIoProtocolGuid,
-                    (VOID **)&PciIo
-                    );
-    if (EFI_ERROR (Status)) {
+    RootBridgeCfgIo = NULL;
+    Status          = ProtocolHelperGetParentProtocolFromHandle (
+                        GpuHandleBuffer[GpuIndex],
+                        &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
+                        (VOID **)&RootBridgeCfgIo
+                        );
+    if (EFI_ERROR (Status) || (RootBridgeCfgIo == NULL)) {
       continue;
     }
 
-    Status = PciIo->GetLocation (PciIo, &SegmentNumber, &BusNumber, &DeviceNumber, &FunctionNumber);
-    if (EFI_ERROR (Status)) {
-      continue;
-    }
-
-    for (RootBridgeIndex = 0; RootBridgeIndex < NumberOfRootBridges; RootBridgeIndex++) {
-      Status = gBS->HandleProtocol (
-                      RootBridgeHandles[RootBridgeIndex],
-                      &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
-                      (VOID **)&RootBridgeCfgIo
-                      );
-      if (EFI_ERROR (Status)) {
-        continue;
-      }
-
-      if (SegmentNumber != RootBridgeCfgIo->SegmentNumber) {
-        continue;
-      }
-
-      NumberOfGpuDomains += RootBridgeCfgIo->NumProximityDomains;
-      break;
-    }
+    NumberOfGpuDomains += RootBridgeCfgIo->NumProximityDomains;
   }
 
   // Get all of the CXL entities
   NumberOfCxlGenericInitiators = 0;
   NumberOfCxlMemories          = 0;
+  NumberOfCxlGenericPorts      = 0;
   CxlEntityHandleCount         = 0;
   if (DomainStart->CxlDomainStart != UNSUPPORTED_CXL_NUMA_DOMAIN_START) {
     Status = gBS->LocateHandleBuffer (
@@ -539,6 +578,10 @@ NumaInfoLibConstructor (
           NumberOfCxlMemories++;
           break;
 
+        case CXL_HOST_BRIDGE:
+          NumberOfCxlGenericPorts++;
+          break;
+
         default:
           DEBUG ((DEBUG_VERBOSE, "%a: Unknown Cxl Entity type - %d\n", __FUNCTION__, CxlEntityProtocol->Type));
           CxlEntityHandles[CxlEntityIndex] = NULL;
@@ -547,9 +590,9 @@ NumaInfoLibConstructor (
     }
   }
 
-  DEBUG ((DEBUG_INFO, "%a: CxlEntityCount = %u, NumberOfCxlGenericInitiators = %u, NumberOfCxlMemories = %u\n", __FUNCTION__, CxlEntityHandleCount, NumberOfCxlGenericInitiators, NumberOfCxlMemories));
+  DEBUG ((DEBUG_INFO, "%a: CxlEntityCount = %u, NumberOfCxlGenericInitiators = %u, NumberOfCxlMemories = %u, NumberOfCxlGenericPorts = %u\n", __FUNCTION__, CxlEntityHandleCount, NumberOfCxlGenericInitiators, NumberOfCxlMemories, NumberOfCxlGenericPorts));
 
-  mNumberOfDomains = NumberOfSockets + NumberOfGpuDomains + NumberOfCxlGenericInitiators + NumberOfCxlMemories;
+  mNumberOfDomains = NumberOfSockets + NumberOfGpuDomains + NumberOfCxlGenericInitiators + NumberOfCxlMemories + NumberOfCxlGenericPorts;
   if (PlatformResourceInfo->HypervisorMode) {
     mNumberOfDomains += NumberOfSockets;
   }
@@ -570,6 +613,8 @@ NumaInfoLibConstructor (
     mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = 0;
     mNumaInfo[NumaIndex].InitiatorDomain               = TRUE;
     mNumaInfo[NumaIndex].TargetDomain                  = TRUE;
+    mNumaInfo[NumaIndex].IsPort                        = FALSE;
+    mNumaInfo[NumaIndex].EfiHandle                     = NULL;
     NumaIndex++;
   }
 
@@ -587,6 +632,8 @@ NumaInfoLibConstructor (
         mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = 0;
         mNumaInfo[NumaIndex].InitiatorDomain               = FALSE;
         mNumaInfo[NumaIndex].TargetDomain                  = TRUE;
+        mNumaInfo[NumaIndex].IsPort                        = FALSE;
+        mNumaInfo[NumaIndex].EfiHandle                     = NULL;
         NumaIndex++;
       }
     }
@@ -610,40 +657,35 @@ NumaInfoLibConstructor (
       continue;
     }
 
-    for (RootBridgeIndex = 0; RootBridgeIndex < NumberOfRootBridges; RootBridgeIndex++) {
-      Status = gBS->HandleProtocol (
-                      RootBridgeHandles[RootBridgeIndex],
-                      &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
-                      (VOID **)&RootBridgeCfgIo
-                      );
-      if (EFI_ERROR (Status)) {
-        continue;
-      }
+    RootBridgeCfgIo = NULL;
+    Status          = ProtocolHelperGetParentProtocolFromHandle (
+                        GpuHandleBuffer[GpuIndex],
+                        &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid,
+                        (VOID **)&RootBridgeCfgIo
+                        );
+    if (EFI_ERROR (Status) || (RootBridgeCfgIo == NULL)) {
+      continue;
+    }
 
-      if (SegmentNumber != RootBridgeCfgIo->SegmentNumber) {
-        continue;
-      }
-
-      for (DomainIndex = 0; DomainIndex < RootBridgeCfgIo->NumProximityDomains; DomainIndex++) {
-        mNumaInfo[NumaIndex].ProximityDomain               = RootBridgeCfgIo->ProximityDomainStart + DomainIndex;
-        mNumaInfo[NumaIndex].SocketId                      = RootBridgeCfgIo->SocketID;
-        mNumaInfo[NumaIndex].DeviceType                    = NUMA_INFO_TYPE_GPU;
-        mNumaInfo[NumaIndex].DeviceHandleType              = EFI_ACPI_6_6_PCI_DEVICE_HANDLE;
-        mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = SwapBytes16 (BusNumber << 8 | DeviceNumber << 3 | FunctionNumber);
-        mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = SegmentNumber;
-        mNumaInfo[NumaIndex].InitiatorDomain               = TRUE;
-        mNumaInfo[NumaIndex].TargetDomain                  = TRUE;
-        NumaIndex++;
-      }
-
-      break;
+    for (DomainIndex = 0; DomainIndex < RootBridgeCfgIo->NumProximityDomains; DomainIndex++) {
+      mNumaInfo[NumaIndex].ProximityDomain               = RootBridgeCfgIo->ProximityDomainStart + DomainIndex;
+      mNumaInfo[NumaIndex].SocketId                      = RootBridgeCfgIo->SocketID;
+      mNumaInfo[NumaIndex].DeviceType                    = NUMA_INFO_TYPE_GPU;
+      mNumaInfo[NumaIndex].DeviceHandleType              = EFI_ACPI_6_6_PCI_DEVICE_HANDLE;
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = PCI_BDF_NUMBER (BusNumber, DeviceNumber, FunctionNumber);
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = SegmentNumber;
+      mNumaInfo[NumaIndex].InitiatorDomain               = TRUE;
+      mNumaInfo[NumaIndex].TargetDomain                  = TRUE;
+      mNumaInfo[NumaIndex].IsPort                        = FALSE;
+      mNumaInfo[NumaIndex].EfiHandle                     = GpuHandleBuffer[GpuIndex];
+      NumaIndex++;
     }
   }
 
   CxlDomainIndex = 0;
 
   // CXL entities
-  if (NumberOfCxlGenericInitiators + NumberOfCxlMemories > 0) {
+  if (NumberOfCxlGenericInitiators + NumberOfCxlMemories + NumberOfCxlGenericPorts > 0) {
     for (CxlEntityIndex = 0; CxlEntityIndex < CxlEntityHandleCount; CxlEntityIndex++) {
       if (CxlEntityHandles[CxlEntityIndex] == NULL) {
         continue;
@@ -659,17 +701,23 @@ NumaInfoLibConstructor (
         continue;
       }
 
-      mNumaInfo[NumaIndex].DeviceType = NUMA_INFO_TYPE_PCIE;
-      // JDS TODO - should we read the cxl.cache (initiator) and cxl.memory (target) fields instead?
       switch (CxlEntityProtocol->Type) {
+        case CXL_HOST_BRIDGE:
+          mNumaInfo[NumaIndex].InitiatorDomain = TRUE;
+          mNumaInfo[NumaIndex].TargetDomain    = TRUE;
+          mNumaInfo[NumaIndex].IsPort          = TRUE;
+          break;
+
         case CXL_TYPE2_DEVICE:
           mNumaInfo[NumaIndex].InitiatorDomain = TRUE;
           mNumaInfo[NumaIndex].TargetDomain    = TRUE;
+          mNumaInfo[NumaIndex].IsPort          = FALSE;
           break;
 
         case CXL_TYPE3_DEVICE:
           mNumaInfo[NumaIndex].InitiatorDomain = FALSE;
           mNumaInfo[NumaIndex].TargetDomain    = TRUE;
+          mNumaInfo[NumaIndex].IsPort          = FALSE;
           break;
 
         default:
@@ -688,9 +736,11 @@ NumaInfoLibConstructor (
       }
 
       mNumaInfo[NumaIndex].SocketId                      = CxlEntityProtocol->Socket;
+      mNumaInfo[NumaIndex].DeviceType                    = NUMA_INFO_TYPE_PCIE;
       mNumaInfo[NumaIndex].DeviceHandleType              = EFI_ACPI_6_6_PCI_DEVICE_HANDLE;
-      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = SwapBytes16 (CxlEntityProtocol->Bus << 8 | CxlEntityProtocol->Device << 3 | CxlEntityProtocol->Function);
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = PCI_BDF_NUMBER (CxlEntityProtocol->Bus, CxlEntityProtocol->Device, CxlEntityProtocol->Function);
       mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = CxlEntityProtocol->Segment;
+      mNumaInfo[NumaIndex].EfiHandle                     = CxlEntityHandles[CxlEntityIndex];
       NumaIndex++;
     }
   }
@@ -698,7 +748,7 @@ NumaInfoLibConstructor (
   for (DomainIndex = 0; DomainIndex < mNumberOfDomains; DomainIndex++) {
     DEBUG ((
       DEBUG_INFO,
-      "ProximityDomain: %u, SocketId: %u, DeviceType: %d, DeviceHandleType: %u, DeviceHandle.Pci.PciSegment: %u, DeviceHandle.Pci.PciBdfNumber: %u\n",
+      "ProximityDomain: %u, SocketId: %u, DeviceType: %d, DeviceHandleType: %u, PciSegment: %u, PciBdfNumber: %u\n",
       mNumaInfo[DomainIndex].ProximityDomain,
       mNumaInfo[DomainIndex].SocketId,
       mNumaInfo[DomainIndex].DeviceType,
@@ -708,15 +758,17 @@ NumaInfoLibConstructor (
       ));
     DEBUG ((
       DEBUG_INFO,
-      "InitiatorDomain: %u, TargetDomain: %u\n",
+      "InitiatorDomain: %u, TargetDomain: %u, IsPort: %u, EfiHandle: 0x%x\n",
       mNumaInfo[DomainIndex].InitiatorDomain,
-      mNumaInfo[DomainIndex].TargetDomain
+      mNumaInfo[DomainIndex].TargetDomain,
+      mNumaInfo[DomainIndex].IsPort,
+      mNumaInfo[DomainIndex].EfiHandle
       ));
   }
 
   // Read the memory transfer latency and bandwidth from DTB
   if (FALSE) {
-    // TODO: Check DTB for a complete NumaTransferInfoTable and copy it to mNumaTransferInfoTable
+    // JDS TODO: Check DTB for a complete NumaTransferInfoTable and copy it to mNumaTransferInfoTable
   } else {
     // Fall back to Template + PCDs
     NUMA_TRANSFER_INFO (*TransferInfoTemplate)[TARGET_MAX][LOCALITY_MAX] = NULL;
@@ -734,103 +786,119 @@ NumaInfoLibConstructor (
 
     CopyMem (mNumaTransferInfoTable, TransferInfoTemplate, sizeof (mNumaTransferInfoTable));
 
-    #define UPDATE_TEMPLATE(INIT, TAR, LOC, FIELD, PCD) \
+    #define UPDATE_TEMPLATE(INIT, TAR, LOC, FIELD, PCD, MULTIPLIER) \
   do { \
-    UINT32 Value = PcdGet32 (PCD); \
+    UINT64 Value = PcdGet32 (PCD) * MULTIPLIER; \
     if (Value != 0) { \
       mNumaTransferInfoTable[INITIATOR_##INIT][TARGET_##TAR][LOCALITY_##LOC].FIELD = Value; \
     } \
   } while (FALSE)
 
     // CPU initiator
-    UPDATE_TEMPLATE (CPU, CPU, LOCAL, ReadLatency, PcdCpuToLocalCpuReadLatency);
-    UPDATE_TEMPLATE (CPU, CPU, LOCAL, WriteLatency, PcdCpuToLocalCpuWriteLatency);
-    UPDATE_TEMPLATE (CPU, CPU, LOCAL, AccessBandwidth, PcdCpuToLocalCpuAccessBandwidth);
+    UPDATE_TEMPLATE (CPU, CPU, LOCAL, ReadLatency, PcdCpuToLocalCpuReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, LOCAL, WriteLatency, PcdCpuToLocalCpuWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, LOCAL, ReadBandwidth, PcdCpuToLocalCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, LOCAL, WriteBandwidth, PcdCpuToLocalCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
     mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_LOCAL].NormalizedDistance = NORMALIZED_DISTANCE;
 
     // All CPU memory is local rather than same socket to its CPU
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_CPU][TARGET_CPU][LOCALITY_SAME_SOCKET].NormalizedDistance = UNREACHABLE_DISTANCE;
 
-    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, ReadLatency, PcdCpuToRemoteCpuReadLatency);
-    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, WriteLatency, PcdCpuToRemoteCpuWriteLatency);
-    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, AccessBandwidth, PcdCpuToRemoteCpuAccessBandwidth);
-    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, NormalizedDistance, PcdCpuToRemoteCpuDistance);
+    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, ReadLatency, PcdCpuToRemoteCpuReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, WriteLatency, PcdCpuToRemoteCpuWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, ReadBandwidth, PcdCpuToRemoteCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, WriteBandwidth, PcdCpuToRemoteCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, CPU, REMOTE_SOCKET, NormalizedDistance, PcdCpuToRemoteCpuDistance, DISTANCE_PCD_BASE);
 
     // All GPU memory is not local to the CPU
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_CPU][TARGET_GPU][LOCALITY_LOCAL].NormalizedDistance = UNREACHABLE_DISTANCE;
 
-    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, ReadLatency, PcdCpuToLocalHbmReadLatency);
-    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, WriteLatency, PcdCpuToLocalHbmWriteLatency);
-    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, AccessBandwidth, PcdCpuToLocalHbmAccessBandwidth);
-    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, NormalizedDistance, PcdCpuToLocalHbmDistance);
+    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, ReadLatency, PcdCpuToLocalHbmReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, WriteLatency, PcdCpuToLocalHbmWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, ReadBandwidth, PcdCpuToLocalHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, WriteBandwidth, PcdCpuToLocalHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, SAME_SOCKET, NormalizedDistance, PcdCpuToLocalHbmDistance, DISTANCE_PCD_BASE);
 
-    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, ReadLatency, PcdCpuToRemoteHbmReadLatency);
-    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, WriteLatency, PcdCpuToRemoteHbmWriteLatency);
-    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, AccessBandwidth, PcdCpuToRemoteHbmAccessBandwidth);
-    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, NormalizedDistance, PcdCpuToRemoteHbmDistance);
+    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, ReadLatency, PcdCpuToRemoteHbmReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, WriteLatency, PcdCpuToRemoteHbmWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, ReadBandwidth, PcdCpuToRemoteHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, WriteBandwidth, PcdCpuToRemoteHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (CPU, GPU, REMOTE_SOCKET, NormalizedDistance, PcdCpuToRemoteHbmDistance, DISTANCE_PCD_BASE);
 
     // All PCIE memory is not local to the CPU
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_CPU][TARGET_PCIE][LOCALITY_LOCAL].NormalizedDistance = UNREACHABLE_DISTANCE;
 
     // GPU initiator
     // All CPU memory is not local to the GPU
-    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_GPU][TARGET_CPU][LOCALITY_LOCAL].NormalizedDistance = UNREACHABLE_DISTANCE;
 
-    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, ReadLatency, PcdGpuToLocalCpuReadLatency);
-    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, WriteLatency, PcdGpuToLocalCpuWriteLatency);
-    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, AccessBandwidth, PcdGpuToLocalCpuAccessBandwidth);
-    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, NormalizedDistance, PcdHbmToLocalCpuDistance);
+    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, ReadLatency, PcdGpuToLocalCpuReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, WriteLatency, PcdGpuToLocalCpuWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, ReadBandwidth, PcdGpuToLocalCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, WriteBandwidth, PcdGpuToLocalCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, SAME_SOCKET, NormalizedDistance, PcdHbmToLocalCpuDistance, DISTANCE_PCD_BASE);
 
-    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, ReadLatency, PcdGpuToRemoteCpuReadLatency);
-    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, WriteLatency, PcdGpuToRemoteCpuWriteLatency);
-    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, AccessBandwidth, PcdGpuToRemoteCpuAccessBandwidth);
-    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, NormalizedDistance, PcdHbmToRemoteCpuDistance);
+    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, ReadLatency, PcdGpuToRemoteCpuReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, WriteLatency, PcdGpuToRemoteCpuWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, ReadBandwidth, PcdGpuToRemoteCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, WriteBandwidth, PcdGpuToRemoteCpuAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, CPU, REMOTE_SOCKET, NormalizedDistance, PcdHbmToRemoteCpuDistance, DISTANCE_PCD_BASE);
 
-    UPDATE_TEMPLATE (GPU, GPU, LOCAL, ReadLatency, PcdGpuToLocalHbmReadLatency);
-    UPDATE_TEMPLATE (GPU, GPU, LOCAL, WriteLatency, PcdGpuToLocalHbmWriteLatency);
-    UPDATE_TEMPLATE (GPU, GPU, LOCAL, AccessBandwidth, PcdGpuToLocalHbmAccessBandwidth);
+    UPDATE_TEMPLATE (GPU, GPU, LOCAL, ReadLatency, PcdGpuToLocalHbmReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, LOCAL, WriteLatency, PcdGpuToLocalHbmWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, LOCAL, ReadBandwidth, PcdGpuToLocalHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, LOCAL, WriteBandwidth, PcdGpuToLocalHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
     mNumaTransferInfoTable[INITIATOR_GPU][TARGET_GPU][LOCALITY_LOCAL].NormalizedDistance = NORMALIZED_DISTANCE;
 
     // TODO: Need to update the latency and bandwidth for GPU to remote GPU_MEMORY memory on socket
-    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, ReadLatency, PcdGpuToRemoteHbmReadLatency);
-    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, WriteLatency, PcdGpuToRemoteHbmWriteLatency);
-    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, AccessBandwidth, PcdGpuToRemoteHbmAccessBandwidth);
-    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, NormalizedDistance, PcdGpuToRemoteHbmDistance);
+    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, ReadLatency, PcdGpuToRemoteHbmReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, WriteLatency, PcdGpuToRemoteHbmWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, ReadBandwidth, PcdGpuToRemoteHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, WriteBandwidth, PcdGpuToRemoteHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, SAME_SOCKET, NormalizedDistance, PcdGpuToRemoteHbmDistance, DISTANCE_PCD_BASE);
 
-    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, ReadLatency, PcdGpuToRemoteHbmReadLatency);
-    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, WriteLatency, PcdGpuToRemoteHbmWriteLatency);
-    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, AccessBandwidth, PcdGpuToRemoteHbmAccessBandwidth);
-    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, NormalizedDistance, PcdGpuToRemoteHbmDistance);
+    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, ReadLatency, PcdGpuToRemoteHbmReadLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, WriteLatency, PcdGpuToRemoteHbmWriteLatency, LACENCY_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, ReadBandwidth, PcdGpuToRemoteHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, WriteBandwidth, PcdGpuToRemoteHbmAccessBandwidth, BANDWIDTH_PCD_BASE);
+    UPDATE_TEMPLATE (GPU, GPU, REMOTE_SOCKET, NormalizedDistance, PcdGpuToRemoteHbmDistance, DISTANCE_PCD_BASE);
 
     // All PCIE memory is not local to the GPU
-    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_GPU][TARGET_PCIE][LOCALITY_LOCAL].NormalizedDistance = UNREACHABLE_DISTANCE;
 
     // PCIE initiator
     // All CPU memory is not local to the PCIE
-    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_CPU][LOCALITY_LOCAL].NormalizedDistance = UNREACHABLE_DISTANCE;
 
     // All GPU memory is not local to the PCIE
-    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY;
-    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].AccessBandwidth    = UNREACHABLE_BANDWIDTH;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].ReadLatency        = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].WriteLatency       = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].ReadBandwidth      = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
+    mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].WriteBandwidth     = UNREACHABLE_LATENCY_BANDWIDTH_RAW;
     mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_GPU][LOCALITY_LOCAL].NormalizedDistance = UNREACHABLE_DISTANCE;
 
     mNumaTransferInfoTable[INITIATOR_PCIE][TARGET_PCIE][LOCALITY_LOCAL].NormalizedDistance = NORMALIZED_DISTANCE;
@@ -851,28 +919,36 @@ NumaInfoLibConstructor (
   for (UINT32 InitiatorIndex = 0; InitiatorIndex < INITIATOR_MAX; InitiatorIndex++) {
     for (UINT32 TargetIndex = 0; TargetIndex < TARGET_MAX; TargetIndex++) {
       for (UINT32 LocalityIndex = 0; LocalityIndex < LOCALITY_MAX; LocalityIndex++) {
-        DEBUG ((
-          DEBUG_INFO,
-          "%a: mNumaTransferInfoTable[Init: %u][Tar: %u][Loc: %u] ReadLatency: %u, WriteLatency: %u, AccessBandwidth: %u, NormalizedDistance: %u\n",
-          __FUNCTION__,
-          InitiatorIndex,
-          TargetIndex,
-          LocalityIndex,
-          mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].ReadLatency,
-          mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].WriteLatency,
-          mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].AccessBandwidth,
-          mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].NormalizedDistance
-          ));
+        if (mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].NormalizedDistance == UNREACHABLE_DISTANCE) {
+          DEBUG ((
+            DEBUG_INFO,
+            "%a: mNumaTransferInfoTable[Init: %u][Tar: %u][Loc: %u] UNREACHABLE\n",
+            __FUNCTION__,
+            InitiatorIndex,
+            TargetIndex,
+            LocalityIndex
+            ));
+        } else {
+          DEBUG ((
+            DEBUG_INFO,
+            "%a: mNumaTransferInfoTable[Init: %u][Tar: %u][Loc: %u] ReadLatency: %lu, WriteLatency: %lu, ReadBandwidth: %lu, WriteBandwidth: %lu, NormalizedDistance: %u\n",
+            __FUNCTION__,
+            InitiatorIndex,
+            TargetIndex,
+            LocalityIndex,
+            mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].ReadLatency,
+            mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].WriteLatency,
+            mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].ReadBandwidth,
+            mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].WriteBandwidth,
+            mNumaTransferInfoTable[InitiatorIndex][TargetIndex][LocalityIndex].NormalizedDistance
+            ));
+        }
       }
     }
   }
 
   if (GpuHandleBuffer != NULL) {
     FreePool (GpuHandleBuffer);
-  }
-
-  if (RootBridgeHandles != NULL) {
-    FreePool (RootBridgeHandles);
   }
 
   return EFI_SUCCESS;

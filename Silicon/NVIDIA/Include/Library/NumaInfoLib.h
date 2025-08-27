@@ -30,6 +30,8 @@ typedef struct {
   EFI_ACPI_6_6_DEVICE_HANDLE    DeviceHandle;
   BOOLEAN                       InitiatorDomain;
   BOOLEAN                       TargetDomain;
+  BOOLEAN                       IsPort;
+  EFI_HANDLE                    EfiHandle;
 } NUMA_INFO_DOMAIN_INFO;
 
 typedef struct {
@@ -52,6 +54,7 @@ typedef struct {
   @param[out]   MaxProximityDomain        Pointer to Maximum Numa domain number
   @param[out]   NumberOfInitiatorDomains  Pointer to Number of Initiator domains
   @param[out]   NumberOfTargetDomains     Pointer to Number of Target domains
+  @param[out]   NumberOfGenericPorts      Pointer to Number of Generic ports
 
   @retval       EFI_SUCCESS     Limits returned successfully
   @retval       EFI_NOT_FOUND   Limits not found
@@ -62,7 +65,8 @@ EFIAPI
 NumaInfoGetDomainLimits (
   OUT UINT32  *MaxProximityDomain,
   OUT UINT32  *NumberOfInitiatorDomains,
-  OUT UINT32  *NumberOfTargetDomains
+  OUT UINT32  *NumberOfTargetDomains,
+  OUT UINT32  *NumberOfGenericPorts
   );
 
 /**
@@ -83,28 +87,34 @@ NumaInfoGetDomainDetails (
   );
 
 /**
-  Returns the distance between two domains
+  Returns the distance between two domains in the specified units.
+  Latencies are in picoseconds, bandwidths are in MB/s, multiplied by the bases.
+  If DistanceBases or Distances is NULL then only the normalized distance is valid.
 
   @param[in]    InitiatorDomain     Initiator domain number
   @param[in]    TargetDomain        Target domain number
-  @param[out]   NormalizedDistance  Pointer to Normalized distance
-  @param[out]   ReadLatency         Pointer to Read latency
-  @param[out]   WriteLatency        Pointer to Write latency
-  @param[out]   AccessBandwidth     Pointer to Access bandwidth
+  @param[out]   NormalizedDistance  Pointer to normalized distance
+  @param[in]    DistanceBases       Distance bases to use when calculating distances
+                                    (if any base is 0, then all distances are set to
+                                    UNREACHABLE_LATENCY_BANDWIDTH_BASED, since a zero
+                                    Entry Base Unit is invalid per ACPI 6.6 Table 5.180)
+  @param[out]   Distances           Pointer to structure of distances
+                                    in the specified units
 
-  @retval       EFI_SUCCESS     Distance returned successfully
-  @retval       EFI_NOT_FOUND   Domain not found
+  @retval       EFI_INVALID_PARAMETER   A distance base is 0
+  @retval       EFI_NOT_READY           NumaInfoLib not initialized
+  @retval       EFI_NOT_FOUND           Domain not found
+  @retval       EFI_SUCCESS             Distance returned successfully
+
  */
-
 EFI_STATUS
 EFIAPI
 NumaInfoGetDistances (
-  IN  UINT32  InitiatorDomain,
-  IN  UINT32  TargetDomain,
-  OUT UINT8   *NormalizedDistance OPTIONAL,
-  OUT UINT16  *ReadLatency OPTIONAL,
-  OUT UINT16  *WriteLatency OPTIONAL,
-  OUT UINT16  *AccessBandwidth OPTIONAL
+  IN  UINT32               InitiatorDomain,
+  IN  UINT32               TargetDomain,
+  OUT UINT8                *NormalizedDistance OPTIONAL,
+  IN  NUMA_DISTANCE_BASES  *DistanceBases OPTIONAL,
+  OUT NUMA_DISTANCES       *Distances OPTIONAL
   );
 
 #endif

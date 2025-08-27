@@ -1,7 +1,7 @@
 /** @file
   Heterogeneous Memory Attribute Table (HMAT) Parser.
 
-  SPDX-FileCopyrightText: Copyright (c) 2022-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -15,9 +15,12 @@
 #define ENTRY_BASE_UNIT_NANO_SEC_TO_PICO_SEC  0x3E8
 #define ENTRY_BASE_UNIT_GBPS_TO_MBPS          0x3E8
 
+#define  ACCESS_LATENCY_DATATYPE    0
 #define  READ_LATENCY_DATATYPE      1
 #define  WRITE_LATENCY_DATATYPE     2
 #define  ACCESS_BANDWIDTH_DATATYPE  3
+#define  READ_BANDWIDTH_DATATYPE    4
+#define  WRITE_BANDWIDTH_DATATYPE   5
 
 UINT64
 EFIAPI

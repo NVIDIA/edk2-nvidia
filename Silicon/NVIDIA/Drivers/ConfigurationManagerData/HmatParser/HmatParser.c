@@ -21,7 +21,8 @@
 STATIC UINT16  InfoDataType[] = {
   READ_LATENCY_DATATYPE,
   WRITE_LATENCY_DATATYPE,
-  ACCESS_BANDWIDTH_DATATYPE
+  READ_BANDWIDTH_DATATYPE,
+  WRITE_BANDWIDTH_DATATYPE
 };
 
 UINT64
@@ -56,14 +57,13 @@ HmatParser (
   UINT32                                                                  MaxProximityDomain;
   UINT32                                                                  NumInitProxDmns;
   UINT32                                                                  NumTarProxDmns;
+  UINT32                                                                  NumGenericPorts;
   UINT32                                                                  InfoStructIdx;
   UINT32                                                                  *ProximityDomainValue;
-  UINT32                                                                  ReadIndex;
-  UINT16                                                                  ReadLatency;
-  UINT32                                                                  WriteIndex;
-  UINT16                                                                  WriteLatency;
-  UINT32                                                                  AccessBandwidthIndex;
-  UINT16                                                                  AccessBandwidth;
+  UINT32                                                                  ReadLatencyIndex;
+  UINT32                                                                  WriteLatencyIndex;
+  UINT32                                                                  ReadBandwidthIndex;
+  UINT32                                                                  WriteBandwidthIndex;
   UINT16                                                                  ValueOffset;
   UINT32                                                                  *InitiatorProximityDomainList;
   UINT32                                                                  *TargetProximityDomainList;
@@ -74,23 +74,36 @@ HmatParser (
   EFI_STATUS                                                              Status = EFI_SUCCESS;
   NUMA_INFO_DOMAIN_INFO                                                   DomainInfo;
   UINT16                                                                  *LatencyBandwidthValueArray[ARRAY_SIZE (InfoDataType)];
+  NUMA_DISTANCE_BASES                                                     DistanceBases = {
+    .ReadLatencyBase    = ENTRY_BASE_UNIT_NANO_SEC_TO_PICO_SEC,
+    .WriteLatencyBase   = ENTRY_BASE_UNIT_NANO_SEC_TO_PICO_SEC,
+    .ReadBandwidthBase  = ENTRY_BASE_UNIT_GBPS_TO_MBPS,
+    .WriteBandwidthBase = ENTRY_BASE_UNIT_GBPS_TO_MBPS
+  };
+  NUMA_DISTANCES                                                          Distances;
 
-  ReadIndex                    = MAX_UINT32;
-  WriteIndex                   = MAX_UINT32;
-  AccessBandwidthIndex         = MAX_UINT32;
+  ReadLatencyIndex             = MAX_UINT32;
+  WriteLatencyIndex            = MAX_UINT32;
+  ReadBandwidthIndex           = MAX_UINT32;
+  WriteBandwidthIndex          = MAX_UINT32;
   HmatTable                    = NULL;
   TargetProximityDomainList    = NULL;
   InitiatorProximityDomainList = NULL;
 
   // Number of Latency Bandwidth Information Structures
-  // Read Latency, Write Latency and Access Bandwidth structures
+  // Read Latency, Write Latency, Read Bandwidth, Write Bandwidth structures
   NumLatBwInfoStruct = ARRAY_SIZE (InfoDataType);
 
   // Proximity Domains
-  Status = NumaInfoGetDomainLimits (&MaxProximityDomain, &NumInitProxDmns, &NumTarProxDmns);
+  Status = NumaInfoGetDomainLimits (&MaxProximityDomain, &NumInitProxDmns, &NumTarProxDmns, &NumGenericPorts);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: NumaInfoGetDomainLimits failed: %r\n", __FUNCTION__, Status));
     goto ErrorExit;
+  }
+
+  if ((NumInitProxDmns == 0) || (NumTarProxDmns == 0)) {
+    DEBUG ((DEBUG_ERROR, "%a: Invalid number of proximity domains\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
   }
 
   // Generate and populate Initiator proximity domain list
@@ -169,11 +182,28 @@ HmatParser (
     LatBwInfoStruct->Flags.MemoryHierarchy = 0x0;
     LatBwInfoStruct->DataType              = InfoDataType[InfoStructIdx];
 
-    LatBwInfoStruct->MinTransferSize                   = 1;
+    LatBwInfoStruct->MinTransferSize                   = 1; // 64 bytes
     LatBwInfoStruct->Reserved1                         = EFI_ACPI_RESERVED_BYTE;
     LatBwInfoStruct->NumberOfInitiatorProximityDomains = NumInitProxDmns;
     LatBwInfoStruct->NumberOfTargetProximityDomains    = NumTarProxDmns;
-    LatBwInfoStruct->EntryBaseUnit                     = ENTRY_BASE_UNIT_NANO_SEC_TO_PICO_SEC;
+    switch (InfoDataType[InfoStructIdx]) {
+      case READ_LATENCY_DATATYPE:
+        LatBwInfoStruct->EntryBaseUnit = DistanceBases.ReadLatencyBase;
+        break;
+      case WRITE_LATENCY_DATATYPE:
+        LatBwInfoStruct->EntryBaseUnit = DistanceBases.WriteLatencyBase;
+        break;
+      case READ_BANDWIDTH_DATATYPE:
+        LatBwInfoStruct->EntryBaseUnit = DistanceBases.ReadBandwidthBase;
+        break;
+      case WRITE_BANDWIDTH_DATATYPE:
+        LatBwInfoStruct->EntryBaseUnit = DistanceBases.WriteBandwidthBase;
+        break;
+      default:
+        DEBUG ((DEBUG_ERROR, "%a: Unimplemented DataType: %d\n", __FUNCTION__, InfoDataType[InfoStructIdx]));
+        Status = EFI_UNSUPPORTED;
+        goto ErrorExit;
+    }
 
     // assigning proximity domain values at an offset
     ProximityDomainValue = (UINT32 *)((UINT8 *)LatBwInfoStruct +
@@ -190,13 +220,16 @@ HmatParser (
 
     switch (InfoDataType[InfoStructIdx]) {
       case READ_LATENCY_DATATYPE:
-        ReadIndex = InfoStructIdx;
+        ReadLatencyIndex = InfoStructIdx;
         break;
       case WRITE_LATENCY_DATATYPE:
-        WriteIndex = InfoStructIdx;
+        WriteLatencyIndex = InfoStructIdx;
         break;
-      case ACCESS_BANDWIDTH_DATATYPE:
-        AccessBandwidthIndex = InfoStructIdx;
+      case READ_BANDWIDTH_DATATYPE:
+        ReadBandwidthIndex = InfoStructIdx;
+        break;
+      case WRITE_BANDWIDTH_DATATYPE:
+        WriteBandwidthIndex = InfoStructIdx;
         break;
       default:
         break;
@@ -215,27 +248,31 @@ HmatParser (
                       InitiatorProximityDomainList[IndexInit],
                       TargetProximityDomainList[IndexTarget],
                       NULL,
-                      &ReadLatency,
-                      &WriteLatency,
-                      &AccessBandwidth
+                      &DistanceBases,
+                      &Distances
                       );
       if (EFI_ERROR (Status)) {
         DEBUG ((DEBUG_ERROR, "%a: NumaInfoGetDistances failed: %r\n", __FUNCTION__, Status));
-        ReadLatency     = HMAT_INVALID_VALUE_ENTRY;
-        WriteLatency    = HMAT_INVALID_VALUE_ENTRY;
-        AccessBandwidth = HMAT_INVALID_VALUE_ENTRY;
+        Distances.ReadLatency    = HMAT_INVALID_VALUE_ENTRY;
+        Distances.WriteLatency   = HMAT_INVALID_VALUE_ENTRY;
+        Distances.ReadBandwidth  = HMAT_INVALID_VALUE_ENTRY;
+        Distances.WriteBandwidth = HMAT_INVALID_VALUE_ENTRY;
       }
 
-      if (ReadIndex != MAX_UINT32) {
-        LatencyBandwidthValueArray[ReadIndex][ValueOffset] = ReadLatency;
+      if (ReadLatencyIndex != MAX_UINT32) {
+        LatencyBandwidthValueArray[ReadLatencyIndex][ValueOffset] = Distances.ReadLatency;
       }
 
-      if (WriteIndex != MAX_UINT32) {
-        LatencyBandwidthValueArray[WriteIndex][ValueOffset] = WriteLatency;
+      if (WriteLatencyIndex != MAX_UINT32) {
+        LatencyBandwidthValueArray[WriteLatencyIndex][ValueOffset] = Distances.WriteLatency;
       }
 
-      if (AccessBandwidthIndex != MAX_UINT32) {
-        LatencyBandwidthValueArray[AccessBandwidthIndex][ValueOffset] = AccessBandwidth;
+      if (ReadBandwidthIndex != MAX_UINT32) {
+        LatencyBandwidthValueArray[ReadBandwidthIndex][ValueOffset] = Distances.ReadBandwidth;
+      }
+
+      if (WriteBandwidthIndex != MAX_UINT32) {
+        LatencyBandwidthValueArray[WriteBandwidthIndex][ValueOffset] = Distances.WriteBandwidth;
       }
     }
   }

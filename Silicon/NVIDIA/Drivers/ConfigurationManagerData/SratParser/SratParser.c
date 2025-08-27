@@ -17,6 +17,7 @@
 #include <Library/PlatformResourceLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
+#include <Protocol/CxlEntityProtocol.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
 
 #include <TH500/TH500Definitions.h>
@@ -118,20 +119,34 @@ SratParser (
   CM_ARCH_COMMON_GENERIC_INITIATOR_AFFINITY_INFO  *GenericInitiatorAffinityInfo;
   UINTN                                           GenericInitiatorAffinityInfoCount;
   UINTN                                           GenericInitiatorAffinityInfoIndex;
+  CM_ARCH_COMMON_GENERIC_PORT_AFFINITY_INFO       *GenericPortAffinityInfo;
+  UINTN                                           GenericPortAffinityInfoCount;
+  UINTN                                           GenericPortAffinityInfoIndex;
   CM_ARCH_COMMON_DEVICE_HANDLE_PCI                *DeviceHandlePciInfo;
   CM_OBJECT_TOKEN                                 *DeviceHandleTokenMap;
   VOID                                            *Hob;
   TEGRA_PLATFORM_RESOURCE_INFO                    *PlatformResourceInfo;
   CM_OBJ_DESCRIPTOR                               Desc;
-  UINT32                                          GiIndex;
+  UINT32                                          InfoIndex;
   UINT32                                          ProximityDomain;
   UINT32                                          MaxProximityDomain;
   UINT32                                          NumberOfInitiatorDomains;
   UINT32                                          NumberOfTargetDomains;
+  UINT32                                          NumberOfGenericPorts;
   NUMA_INFO_DOMAIN_INFO                           DomainInfo;
   UINTN                                           UsableCarveoutIndex;
   UINTN                                           UsableCarveoutAffinityCount;
   NVDA_MEMORY_REGION                              *Region;
+  CXL_ENTITY_PROTOCOL                             *CxlEntity;
+
+  MemoryAffinityInfo           = NULL;
+  GenericInitiatorAffinityInfo = NULL;
+  GenericPortAffinityInfo      = NULL;
+  DeviceHandlePciInfo          = NULL;
+  DeviceHandleTokenMap         = NULL;
+  Hob                          = NULL;
+  PlatformResourceInfo         = NULL;
+  CxlEntity                    = NULL;
 
   // Get platform resource info
   Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
@@ -144,7 +159,7 @@ SratParser (
     return EFI_NOT_FOUND;
   }
 
-  Status = NumaInfoGetDomainLimits (&MaxProximityDomain, &NumberOfInitiatorDomains, &NumberOfTargetDomains);
+  Status = NumaInfoGetDomainLimits (&MaxProximityDomain, &NumberOfInitiatorDomains, &NumberOfTargetDomains, &NumberOfGenericPorts);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: NumaInfoGetDomainLimits failed: %r\n", __FUNCTION__, Status));
     goto CleanupAndReturn;
@@ -162,14 +177,14 @@ SratParser (
 
   Status = NvAddAcpiTableGenerator (ParserHandle, &AcpiTableHeader);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to add the SRAT SSDT table\n", __FUNCTION__, Status));
+    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to add the SRAT ACPI table\n", __FUNCTION__, Status));
     goto CleanupAndReturn;
   }
 
   MemoryAffinityInfoCount = PlatformResourceInfo->ResourceInfo->DramRegionsCount;
   // Count will include CPU targets that will not generate memory entries
   // These will be removed when processing the initiator domains later
-  MemoryAffinityInfoCount += NumberOfTargetDomains;
+  MemoryAffinityInfoCount += NumberOfTargetDomains - NumberOfGenericPorts;
 
   // Firmware-usable carveouts are published to the OS as EFI_RESOURCE_MEMORY_RESERVED
   // and still enter memblock.memory on arm64. Any usable carveout that is not covered
@@ -193,7 +208,8 @@ SratParser (
   MemoryAffinityInfo = (CM_ARCH_COMMON_MEMORY_AFFINITY_INFO *)AllocateZeroPool (sizeof (CM_ARCH_COMMON_MEMORY_AFFINITY_INFO) * MemoryAffinityInfoCount);
   if (MemoryAffinityInfo == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to allocate memory affinity info\r\n", __FUNCTION__));
-    return EFI_DEVICE_ERROR;
+    Status = EFI_DEVICE_ERROR;
+    goto CleanupAndReturn;
   }
 
   for (MemoryAffinityInfoIndex = 0; MemoryAffinityInfoIndex < PlatformResourceInfo->ResourceInfo->DramRegionsCount; MemoryAffinityInfoIndex++) {
@@ -210,14 +226,43 @@ SratParser (
     }
 
     if (DomainInfo.TargetDomain) {
+      if (DomainInfo.IsPort) {
+        // Port targets do not generate memory entries, they are handled as generic ports
+        continue;
+      }
+
       if (DomainInfo.DeviceType == NUMA_INFO_TYPE_CPU) {
-        // CPU initiators do not generate memory entries, the dram regions already cover them
+        // CPU targets do not generate memory entries, the dram regions already cover them
         MemoryAffinityInfoCount--;
         continue;
       }
 
       MemoryAffinityInfo[MemoryAffinityInfoIndex].ProximityDomain = ProximityDomain;
-      MemoryAffinityInfo[MemoryAffinityInfoIndex].Flags           = EFI_ACPI_6_6_MEMORY_ENABLED|EFI_ACPI_6_6_MEMORY_HOT_PLUGGABLE;
+      if (DomainInfo.DeviceType == NUMA_INFO_TYPE_PCIE) {
+        Status = gBS->HandleProtocol (
+                        DomainInfo.EfiHandle,
+                        &gNVIDIACxlEntityProtocolGuid,
+                        (VOID **)&CxlEntity
+                        );
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Entity Protocol - %r\n", __FUNCTION__, Status));
+          goto CleanupAndReturn;
+        }
+
+        if (CxlEntity->RangeCount > 0) {
+          MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = CxlEntity->RangeInfo[0].HostPhysicalAddress;
+          MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = CxlEntity->RangeInfo[0].DesiredSize;
+        } else {
+          DEBUG ((DEBUG_ERROR, "%a: No CXL range for target domain %d\n", __FUNCTION__, ProximityDomain));
+          MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = 0;
+          MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = 0;
+        }
+      } else {
+        MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = 0;
+        MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = 0;
+      }
+
+      MemoryAffinityInfo[MemoryAffinityInfoIndex].Flags = EFI_ACPI_6_6_MEMORY_ENABLED|EFI_ACPI_6_6_MEMORY_HOT_PLUGGABLE;
       MemoryAffinityInfoIndex++;
     }
   }
@@ -257,7 +302,7 @@ SratParser (
   }
 
   // Build generic initiators
-  GenericInitiatorAffinityInfoCount = NumberOfInitiatorDomains; // Will remove CPU nodes later
+  GenericInitiatorAffinityInfoCount = NumberOfInitiatorDomains - NumberOfGenericPorts; // Will remove CPU nodes later
   GenericInitiatorAffinityInfo      = (CM_ARCH_COMMON_GENERIC_INITIATOR_AFFINITY_INFO *)AllocateZeroPool (sizeof (CM_ARCH_COMMON_GENERIC_INITIATOR_AFFINITY_INFO) * GenericInitiatorAffinityInfoCount);
   if (GenericInitiatorAffinityInfo == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to allocate generic initiator affinity info\r\n", __FUNCTION__));
@@ -280,6 +325,11 @@ SratParser (
     }
 
     if (DomainInfo.InitiatorDomain) {
+      if (DomainInfo.IsPort) {
+        // Port initiators do not generate generic initiator entries, they are handled as generic ports
+        continue;
+      }
+
       if (DomainInfo.DeviceType == NUMA_INFO_TYPE_CPU) {
         // CPU initiators do not generate generic initiator entries, there are GIC entries for them
         GenericInitiatorAffinityInfoCount--;
@@ -315,9 +365,11 @@ SratParser (
       goto CleanupAndReturn;
     }
 
-    for (GiIndex = 0; GiIndex < GenericInitiatorAffinityInfoCount; GiIndex++) {
-      GenericInitiatorAffinityInfo[GiIndex].DeviceHandleToken = DeviceHandleTokenMap[GiIndex];
+    for (InfoIndex = 0; InfoIndex < GenericInitiatorAffinityInfoCount; InfoIndex++) {
+      GenericInitiatorAffinityInfo[InfoIndex].DeviceHandleToken = DeviceHandleTokenMap[InfoIndex];
     }
+
+    FREE_NON_NULL (DeviceHandleTokenMap);
 
     Desc.ObjectId = CREATE_CM_ARCH_COMMON_OBJECT_ID (EArchCommonObjGenericInitiatorAffinityInfo);
     Desc.Size     = sizeof (CM_ARCH_COMMON_GENERIC_INITIATOR_AFFINITY_INFO) * GenericInitiatorAffinityInfoCount;
@@ -329,7 +381,84 @@ SratParser (
     }
   }
 
+  // Build generic ports
+  GenericPortAffinityInfoCount = NumberOfGenericPorts;
+  GenericPortAffinityInfo      = (CM_ARCH_COMMON_GENERIC_PORT_AFFINITY_INFO *)AllocateZeroPool (sizeof (CM_ARCH_COMMON_GENERIC_PORT_AFFINITY_INFO) * GenericPortAffinityInfoCount);
+  if (GenericPortAffinityInfo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate generic port affinity info\r\n", __FUNCTION__));
+    Status = EFI_DEVICE_ERROR;
+    goto CleanupAndReturn;
+  }
+
+  FREE_NON_NULL (DeviceHandlePciInfo);
+
+  DeviceHandlePciInfo = (CM_ARCH_COMMON_DEVICE_HANDLE_PCI *)AllocateZeroPool (sizeof (CM_ARCH_COMMON_DEVICE_HANDLE_PCI) * GenericPortAffinityInfoCount);
+  if (DeviceHandlePciInfo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate device handle PCI info\r\n", __FUNCTION__));
+    Status = EFI_DEVICE_ERROR;
+    goto CleanupAndReturn;
+  }
+
+  GenericPortAffinityInfoIndex = 0;
+  for (ProximityDomain = 0; ProximityDomain <= MaxProximityDomain; ProximityDomain++) {
+    Status = NumaInfoGetDomainDetails (ProximityDomain, &DomainInfo);
+    if (EFI_ERROR (Status)) {
+      continue;
+    }
+
+    if (DomainInfo.IsPort) {
+      // Only support PCI device handle type for now
+      if (DomainInfo.DeviceHandleType != EFI_ACPI_6_6_PCI_DEVICE_HANDLE) {
+        GenericPortAffinityInfoCount--;
+        continue;
+      }
+
+      GenericPortAffinityInfo[GenericPortAffinityInfoIndex].ProximityDomain  = ProximityDomain;
+      GenericPortAffinityInfo[GenericPortAffinityInfoIndex].Flags            = EFI_ACPI_6_6_GENERIC_PORT_AFFINITY_STRUCTURE_ENABLED;
+      GenericPortAffinityInfo[GenericPortAffinityInfoIndex].DeviceHandleType = DomainInfo.DeviceHandleType;
+      DeviceHandlePciInfo[GenericPortAffinityInfoIndex].SegmentNumber        = DomainInfo.DeviceHandle.Pci.PciSegment;
+      DeviceHandlePciInfo[GenericPortAffinityInfoIndex].BusNumber            = DomainInfo.DeviceHandle.Pci.PciBdfNumber & 0xFF;
+      DeviceHandlePciInfo[GenericPortAffinityInfoIndex].DeviceNumber         = (DomainInfo.DeviceHandle.Pci.PciBdfNumber >> 11) & 0x1F;
+      DeviceHandlePciInfo[GenericPortAffinityInfoIndex].FunctionNumber       = (DomainInfo.DeviceHandle.Pci.PciBdfNumber >> 8) & 0x7;
+      GenericPortAffinityInfoIndex++;
+    }
+  }
+
+  ASSERT (GenericPortAffinityInfoIndex == GenericPortAffinityInfoCount);
+
+  if (GenericPortAffinityInfoCount != 0) {
+    Desc.ObjectId = CREATE_CM_ARCH_COMMON_OBJECT_ID (EArchCommonObjDeviceHandlePci);
+    Desc.Size     = sizeof (CM_ARCH_COMMON_DEVICE_HANDLE_PCI) * GenericPortAffinityInfoCount;
+    Desc.Count    = GenericPortAffinityInfoCount;
+    Desc.Data     = DeviceHandlePciInfo;
+    Status        = NvAddMultipleCmObjGetTokens (ParserHandle, &Desc, &DeviceHandleTokenMap, NULL);
+    if (EFI_ERROR (Status)) {
+      goto CleanupAndReturn;
+    }
+
+    for (InfoIndex = 0; InfoIndex < GenericPortAffinityInfoCount; InfoIndex++) {
+      GenericPortAffinityInfo[InfoIndex].DeviceHandleToken = DeviceHandleTokenMap[InfoIndex];
+    }
+
+    FREE_NON_NULL (DeviceHandleTokenMap);
+
+    Desc.ObjectId = CREATE_CM_ARCH_COMMON_OBJECT_ID (EArchCommonObjGenericPortAffinityInfo);
+    Desc.Size     = sizeof (CM_ARCH_COMMON_GENERIC_PORT_AFFINITY_INFO) * GenericPortAffinityInfoCount;
+    Desc.Count    = GenericPortAffinityInfoCount;
+    Desc.Data     = GenericPortAffinityInfo;
+    Status        = NvAddMultipleCmObjGetTokens (ParserHandle, &Desc, NULL, NULL);
+    if (EFI_ERROR (Status)) {
+      goto CleanupAndReturn;
+    }
+  }
+
 CleanupAndReturn:
+  FREE_NON_NULL (MemoryAffinityInfo);
+  FREE_NON_NULL (GenericInitiatorAffinityInfo);
+  FREE_NON_NULL (GenericPortAffinityInfo);
+  FREE_NON_NULL (DeviceHandlePciInfo);
+  FREE_NON_NULL (DeviceHandleTokenMap);
+
   return Status;
 }
 
