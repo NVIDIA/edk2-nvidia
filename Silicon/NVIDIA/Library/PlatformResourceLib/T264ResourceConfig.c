@@ -69,6 +69,7 @@ STATIC COMMON_RESOURCE_CONFIG_INFO  T264CommonResourceConfigInfo = {
   T264SocketFuseBaseAddr,
   T264CoreDisableFuseOffset,
   T264CoreDisableFuseMask,
+  NULL
 };
 
 TEGRA_MMIO_INFO  T264MmioInfo[] = {
@@ -689,6 +690,11 @@ T264GetMmioBaseAndSize (
                sizeof (T264MmioInfo) +
                (TEGRABL_MAX_SOCKETS * ARRAY_SIZE (T264SocketMmioTables) * sizeof (TEGRA_MMIO_INFO))
                );
+  if (MmioInfo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate MmioInfo\n", __FUNCTION__));
+    return NULL;
+  }
+
   CopyMem (MmioInfo, T264MmioInfo, sizeof (T264MmioInfo));
 
   // point to the table terminating entry copied from T264MmioInfo
@@ -975,14 +981,19 @@ T264InitFloorSweepingInfo (
 
   // Get PCIe disable reg
   PcieDisableRegArray = AllocateZeroPool (TEGRABL_MAX_SOCKETS * sizeof (*PcieDisableRegArray));
-  Status              = GetDisableRegArray (
-                          SocketMask,
-                          T264_SOCKET_OFFSET,
-                          T264_UPHY0_FUSE_BASE + T264_PCIE_FLOORSWEEPING_DISABLE_OFFSET,
-                          ~T264_PCIE_FLOORSWEEPING_DISABLE_MASK,
-                          T264_FUSE_NO_SHIFT,
-                          PcieDisableRegArray
-                          );
+  if (PcieDisableRegArray == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate PcieDisableRegArray\n", __FUNCTION__));
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = GetDisableRegArray (
+             SocketMask,
+             T264_SOCKET_OFFSET,
+             T264_UPHY0_FUSE_BASE + T264_PCIE_FLOORSWEEPING_DISABLE_OFFSET,
+             ~T264_PCIE_FLOORSWEEPING_DISABLE_MASK,
+             T264_FUSE_NO_SHIFT,
+             PcieDisableRegArray
+             );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: PcieDisableRegArray failed: %r\n", __FUNCTION__, Status));
   }
@@ -1012,6 +1023,12 @@ T264InitFloorSweepingInfo (
                    (ARRAY_SIZE (mT264FloorSweepingIpTable) +
                     ARRAY_SIZE (mT264FloorSweepingPresilIpTable))
                    );
+  if (TegraIpTable == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate TegraIpTable\n", __FUNCTION__));
+    FreePool (PcieDisableRegArray);
+    return EFI_OUT_OF_RESOURCES;
+  }
+
   TegraIpTableNextEntry = TegraIpTable;
   Status                = T264InitFloorSweepingIpTable (
                             SocketMask,
@@ -1020,6 +1037,8 @@ T264InitFloorSweepingInfo (
                             );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: IpTable failed: %r\n", __FUNCTION__, Status));
+    FreePool (TegraIpTable);
+    FreePool (PcieDisableRegArray);
     return Status;
   }
 
@@ -1035,7 +1054,14 @@ T264InitFloorSweepingInfo (
     }
   }
 
-  Info                       = AllocateZeroPool (sizeof (TEGRA_FLOOR_SWEEPING_INFO));
+  Info = AllocateZeroPool (sizeof (TEGRA_FLOOR_SWEEPING_INFO));
+  if (Info == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate floor sweeping info\n", __FUNCTION__));
+    FreePool (TegraIpTable);
+    FreePool (PcieDisableRegArray);
+    return EFI_OUT_OF_RESOURCES;
+  }
+
   Info->SocketAddressMask    = T264_SOCKET_MASK;
   Info->AddressToSocketShift = T264_SOCKET_SHIFT;
   Info->PcieEpCompatibility  = "nvidia,tegra264-pcie-ep";

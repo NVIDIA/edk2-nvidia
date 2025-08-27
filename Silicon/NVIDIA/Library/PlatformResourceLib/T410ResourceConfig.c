@@ -703,6 +703,11 @@ T410GetMmioBaseAndSize (
                sizeof (T410MmioInfo) +
                (T410_MAX_SOCKETS * T410_MMIO_ALLOCTION_ENTRIES * sizeof (TEGRA_MMIO_INFO))
                );
+  if (MmioInfo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate MmioInfo\n", __FUNCTION__));
+    return NULL;
+  }
+
   CopyMem (MmioInfo, T410MmioInfo, sizeof (T410MmioInfo));
 
   // point to the table terminating entry copied from T410MmioInfo

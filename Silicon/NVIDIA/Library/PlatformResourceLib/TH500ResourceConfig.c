@@ -842,6 +842,11 @@ TH500GetMmioBaseAndSize (
                sizeof (TH500MmioInfo) +
                (TH500_MAX_SOCKETS * 6 * sizeof (TEGRA_MMIO_INFO))
                );
+  if (MmioInfo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate MmioInfo\n", __FUNCTION__));
+    return NULL;
+  }
+
   CopyMem (MmioInfo, TH500MmioInfo, sizeof (TH500MmioInfo));
 
   // point to the table terminating entry copied from TH500MmioInfo
@@ -1084,14 +1089,19 @@ TH500InitFloorSweepingInfo (
 
   // Get PCIe disable reg
   PcieDisableRegArray = AllocateZeroPool (TH500_MAX_SOCKETS * sizeof (*PcieDisableRegArray));
-  Status              = GetDisableRegArray (
-                          PlatformResourceInfo->SocketMask,
-                          (0x1ULL << TH500_SOCKET_SHFT),
-                          TH500_SCRATCH_BASE_SOCKET_0 + TH500_PCIE_FLOORSWEEPING_DISABLE_OFFSET,
-                          ~TH500_PCIE_FLOORSWEEPING_DISABLE_MASK,
-                          TH500_PCIE_FLOORSWEEPING_DISABLE_SHIFT,
-                          PcieDisableRegArray
-                          );
+  if (PcieDisableRegArray == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate PcieDisableRegArray\n", __FUNCTION__));
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = GetDisableRegArray (
+             PlatformResourceInfo->SocketMask,
+             (0x1ULL << TH500_SOCKET_SHFT),
+             TH500_SCRATCH_BASE_SOCKET_0 + TH500_PCIE_FLOORSWEEPING_DISABLE_OFFSET,
+             ~TH500_PCIE_FLOORSWEEPING_DISABLE_MASK,
+             TH500_PCIE_FLOORSWEEPING_DISABLE_SHIFT,
+             PcieDisableRegArray
+             );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: PcieDisableRegArray failed: %r\n", __FUNCTION__, Status));
   }
@@ -1102,7 +1112,13 @@ TH500InitFloorSweepingInfo (
     PcieDisableRegArray[0] = TH500_PCIE_FPGA_FLOORSWEEPING_INFO;
   }
 
-  Info                       = AllocateZeroPool (sizeof (TEGRA_FLOOR_SWEEPING_INFO));
+  Info = AllocateZeroPool (sizeof (TEGRA_FLOOR_SWEEPING_INFO));
+  if (Info == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate floor sweeping info\n", __FUNCTION__));
+    FreePool (PcieDisableRegArray);
+    return EFI_OUT_OF_RESOURCES;
+  }
+
   Info->SocketAddressMask    = TH500_SOCKET_MASK;
   Info->AddressToSocketShift = TH500_SOCKET_SHFT;
   Info->PcieDisableRegArray  = PcieDisableRegArray;

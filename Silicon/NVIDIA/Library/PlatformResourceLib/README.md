@@ -206,6 +206,17 @@ gNVIDIATokenSpaceGuid.PcdTegraMceAriApertureBaseAddress|0x40000000
 - Golden registers provide hardware configuration
 - Bootloader parameters are parsed during initialization
 
+### Allocation Failure Handling
+- MMIO information table builders return `NULL` when the dynamically extended
+  table cannot be allocated. Callers must treat a missing table as unavailable
+  platform resource data rather than dereferencing it.
+- T264, T410, and TH500 floor sweeping initialization returns
+  `EFI_OUT_OF_RESOURCES` when the PCIe disable array, IP table, or floor
+  sweeping information structure cannot be allocated.
+- If floor sweeping setup fails after an intermediate allocation, the library
+  releases the partial state before returning so no stale platform resource
+  pointer is published.
+
 ### Error Handling
 - Both approaches include comprehensive error handling
 - Invalid configurations are detected and reported
