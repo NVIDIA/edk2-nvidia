@@ -16,6 +16,118 @@
 #include <Library/IoLib.h>
 #include <Library/PcieLib.h>
 #include <Library/CxlLib.h>
+#include <Library/MemoryAllocationLib.h>
+#include <Library/TimerLib.h>
+
+#define PCIE_CONFIG_POLL_INTERVAL_US  (1000 * 100) // 0.1 seconds
+#define US_TO_100NS(us)  ((us) * 10)
+#define MS_TO_100NS(ms)  ((ms) * 1000 * 10)
+#define S_TO_100NS(s)    ((s) * 1000 * 1000 * 10)
+
+/**
+  Poll an MMIO register. Returns when either the
+  polling exit criteria is satisfied or after a defined duration.
+
+  This function provides a standard way to poll a MMIO register. A MMIO
+  read operation is performed at the MMIO address specified by Address for
+  the width specified by Width.
+  The result of this MMIO read operation is stored in Result. This MMIO
+  read operation is repeated until either a timeout of Delay 100 ns units has
+  expired, or (Result & Mask) is equal to Value.
+
+  @param[in] Width     Width of the MMIO read operations, in bits. Valid values are 8, 16, 32, and 64.
+  @param[in] Address   The base address of the MMIO read operations. The caller is
+                       responsible for aligning Address if required.
+  @param[in] Mask      Mask used for the polling criteria. Bytes above Width in
+                       Mask are ignored. The bits in the bytes below Width
+                       which are zero in Mask are ignored when polling the MMIO
+                       address.
+  @param[in] Value     The comparison value used for the polling exit criteria.
+  @param[in] Delay     The number of 100 ns units to poll. Note that timer
+                       available may be of poorer granularity.
+  @param[out] Result   Pointer to the last value read from the MMIO location.
+
+  @retval EFI_SUCCESS            The last data returned from the access matched
+                                 the poll exit criteria.
+  @retval EFI_INVALID_PARAMETER  Width is invalid.
+  @retval EFI_INVALID_PARAMETER  Result is NULL.
+  @retval EFI_TIMEOUT            Delay expired before a match occurred.
+  @retval EFI_OUT_OF_RESOURCES   The request could not be completed due to a
+                                 lack of resources.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+PollMmio (
+  IN  UINT8   Width,
+  IN  UINT64  Address,
+  IN  UINT64  Mask,
+  IN  UINT64  Value,
+  IN  UINT64  Delay,
+  OUT VOID    *Result
+  )
+{
+  UINT64  TotalDelay100ns = 0;
+
+  if (Result == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  //
+  // No matter what, always do a single poll.
+  //
+
+  do {
+    switch (Width) {
+      case 8:
+        *(UINT8 *)Result = MmioRead8 (Address);
+        if ((*(UINT8 *)Result & (UINT8)Mask) == (UINT8)Value) {
+          return EFI_SUCCESS;
+        }
+
+        break;
+      case 16:
+        *(UINT16 *)Result = MmioRead16 (Address);
+        if ((*(UINT16 *)Result & (UINT16)Mask) == (UINT16)Value) {
+          return EFI_SUCCESS;
+        }
+
+        break;
+      case 32:
+        *(UINT32 *)Result = MmioRead32 (Address);
+        if ((*(UINT32 *)Result & (UINT32)Mask) == (UINT32)Value) {
+          return EFI_SUCCESS;
+        }
+
+        break;
+      case 64:
+        *(UINT64 *)Result = MmioRead64 (Address);
+        if ((*(UINT64 *)Result & (UINT64)Mask) == (UINT64)Value) {
+          return EFI_SUCCESS;
+        }
+
+        break;
+      default:
+        return EFI_INVALID_PARAMETER;
+    }
+
+    DEBUG ((DEBUG_VERBOSE, "%a: Result = 0x%lx, Mask = 0x%lx, Value = 0x%lx\n", __FUNCTION__, *(UINT64 *)Result, Mask, Value));
+    DEBUG ((DEBUG_VERBOSE, "%a: Delay = %d, TotalDelay100ns = %d\n", __FUNCTION__, Delay, TotalDelay100ns));
+    if (Delay == 0) {
+      return EFI_SUCCESS;
+    } else {
+      if (TotalDelay100ns >= Delay) {
+        return EFI_TIMEOUT;
+      }
+
+      MicroSecondDelay (PCIE_CONFIG_POLL_INTERVAL_US);
+      TotalDelay100ns += US_TO_100NS (PCIE_CONFIG_POLL_INTERVAL_US);
+    }
+  } while (TRUE);
+
+  ASSERT (FALSE && "Should be unreachable");
+  return EFI_DEVICE_ERROR;
+}
 
 //
 // Functions that deal with PCI
@@ -1047,4 +1159,308 @@ PcieLibLocateMmioRegisterBlock (
   *RegisterBlockAddress = Bars[BlockLocator.Bits.RegisterBir] + (BlockLocator.Uint64 & PCI_EXPRESS_MRBL_LOCATOR_REGISTER_OFFSET_MASK);
   DEBUG ((DEBUG_VERBOSE, "%a: Register block address for RegisterBlockId 0x%x is 0x%lx\n", __FUNCTION__, RegisterBlockId, *RegisterBlockAddress));
   return EFI_SUCCESS;
+}
+
+/**
+  Wait for the MMB to be read
+
+  Also requests attention if supported
+
+  @param[in]    MmbBaseAddress    Base address of the MMB.
+  @param[in]    SupportsReadyBit  Whether the MMB supports the Ready bit.
+  @param[inout] MailboxRegisters  Pointer to the mailbox registers contents to preserve.
+
+  @retval EFI_SUCCESS            Successfully waited until the MMB is ready.
+  @retval EFI_TIMEOUT            The MMB timed out.
+  @retval EFI_INVALID_PARAMETER  MmbBaseAddress is 0 or MailboxRegisters is NULL.
+  @retval Others                 Other errors.
+*/
+EFI_STATUS
+EFIAPI
+PcieLibWaitUntilMmbReady (
+  IN UINT64                     MmbBaseAddress,
+  IN BOOLEAN                    SupportsReadyBit,
+  IN OUT MMB_MAILBOX_REGISTERS  *MailboxRegisters
+  )
+{
+  EFI_STATUS                  Status;
+  CONST MMB_STATUS_REGISTER   StatusRegisterReadyMask       = { .Bits.Ready = 1 };
+  CONST MMB_CONTROL_REGISTER  ControlRegisterDoorbellMask   = { .Bits.Doorbell = 1 };
+  CONST MMB_STATUS_REGISTER   StatusRegisterAtAttentionMask = { .Bits.AtAttention = 1 };
+
+  if (MmbBaseAddress == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: MmbBaseAddress is 0\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (MailboxRegisters == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: MailboxRegisters is NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  // Make sure MMB is ready
+  if (SupportsReadyBit) {
+    Status = PollMmio (64, MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Status), StatusRegisterReadyMask.Uint64, StatusRegisterReadyMask.Uint64, S_TO_100NS (MMB_COMMAND_TIMEOUT_SECONDS), &MailboxRegisters->Status.Uint64);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: PollMmio for MailboxRegisters->Status.Bits.Ready to be set failed: %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+  }
+
+  // Request Attention (if supported)
+  if (MailboxRegisters->Capabilities.Bits.AttentionMechanismCapable) {
+    MailboxRegisters->Status.Uint64 = MmioRead64 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Status));
+    if (!MailboxRegisters->Status.Bits.AtAttention) {
+      MailboxRegisters->Control.Bits.AttentionNotNeeded = 0;
+      MmioWrite32 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Control), MailboxRegisters->Control.Uint32);
+      // Wait for AtAttention to be set
+      Status = PollMmio (64, MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Status), StatusRegisterAtAttentionMask.Uint64, StatusRegisterAtAttentionMask.Uint64, MS_TO_100NS (MMB_ATTENTION_TIMEOUT_MS), &MailboxRegisters->Status.Uint64);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: PollMmio for MailboxRegisters->Status.Bits.AtAttention to be set while preparing for command failed: %r\n", __FUNCTION__, Status));
+        return Status;
+      }
+    }
+  }
+
+  // Wait for doorbell to be clear
+  Status = PollMmio (32, MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Control), ControlRegisterDoorbellMask.Uint32, 0, S_TO_100NS (MMB_COMMAND_TIMEOUT_SECONDS), &MailboxRegisters->Control.Uint32);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: PollMmio for MailboxRegisters->Control.Bits.Doorbell to be cleared while preparing for command failed: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  return Status;
+}
+
+/**
+  Get the MMB results
+
+  @param[in]  MmbBaseAddress                   Base address of the MMB.
+  @param[out] MmbReturnCode                    Pointer to the MMB return code.
+  @param[out] MmbVendorSpecificExtendedStatus  Pointer to the MMB vendor specific extended status.
+  @param[out] MmbPayloadOutPtr                 Pointer to the MMB payload output pointer. Will be allocated if needed.
+  @param[out] MmbPayloadOutSize                Pointer to the size of the MMB payload output, in bytes.
+
+  @retval EFI_SUCCESS            Successfully got the MMB results.
+  @retval EFI_INVALID_PARAMETER  MmbBaseAddress is 0
+  @retval EFI_BUFFER_TOO_SMALL   MMB payload output size is less than the payload length.
+  @retval EFI_OUT_OF_RESOURCES   Failed to allocate pool for MMB payload output.
+  @retval Others                 Other errors.
+**/
+EFI_STATUS
+EFIAPI
+PcieLibGetMmbResults (
+  IN UINT64   MmbBaseAddress,
+  OUT UINT16  *MmbReturnCode OPTIONAL,
+  OUT UINT16  *MmbVendorSpecificExtendedStatus OPTIONAL,
+  OUT UINT8   **MmbPayloadOutPtr OPTIONAL,
+  OUT UINTN   *MmbPayloadOutSize OPTIONAL
+  )
+{
+  EFI_STATUS            Status = EFI_SUCCESS;
+  MMB_STATUS_REGISTER   StatusRegister;
+  MMB_COMMAND_REGISTER  CommandRegister;
+  UINT32                PayloadLength;
+
+  if (MmbBaseAddress == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: MmbBaseAddress is 0\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  // Parse Status register
+  StatusRegister.Uint64 = MmioRead64 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Status));
+  DEBUG ((DEBUG_VERBOSE, "%a: StatusRegister.Uint64 = 0x%lx\n", __FUNCTION__, StatusRegister.Uint64));
+  DEBUG ((DEBUG_VERBOSE, "%a: StatusRegister.Bits.BackgroundOperation = %u\n", __FUNCTION__, StatusRegister.Bits.BackgroundOperation));
+  DEBUG ((DEBUG_VERBOSE, "%a: StatusRegister.Bits.Ready = %u\n", __FUNCTION__, StatusRegister.Bits.Ready));
+  DEBUG ((DEBUG_VERBOSE, "%a: StatusRegister.Bits.AtAttention = %u\n", __FUNCTION__, StatusRegister.Bits.AtAttention));
+  DEBUG ((DEBUG_VERBOSE, "%a: StatusRegister.Bits.ReturnCode = 0x%x\n", __FUNCTION__, StatusRegister.Bits.ReturnCode));
+  DEBUG ((DEBUG_VERBOSE, "%a: StatusRegister.Bits.VendorSpecificExtendedStatus = 0x%x\n", __FUNCTION__, StatusRegister.Bits.VendorSpecificExtendedStatus));
+
+  if (MmbReturnCode != NULL) {
+    *MmbReturnCode = StatusRegister.Bits.ReturnCode;
+  }
+
+  if (MmbVendorSpecificExtendedStatus != NULL) {
+    *MmbVendorSpecificExtendedStatus = StatusRegister.Bits.VendorSpecificExtendedStatus;
+  }
+
+  // Parse Command register & Payload registers
+  CommandRegister.Uint64 = MmioRead64 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Command));
+  DEBUG ((DEBUG_VERBOSE, "%a: CommandRegister.Uint64 = 0x%lx\n", __FUNCTION__, CommandRegister.Uint64));
+  DEBUG ((DEBUG_VERBOSE, "%a: CommandRegister.Bits.CommandOpcode = 0x%x\n", __FUNCTION__, CommandRegister.Bits.CommandOpcode));
+  DEBUG ((DEBUG_VERBOSE, "%a: CommandRegister.Bits.PayloadLength = %u\n", __FUNCTION__, CommandRegister.Bits.PayloadLength));
+  DEBUG ((DEBUG_VERBOSE, "%a: CommandRegister.Bits.CommandOpcodeVendorId = 0x%x\n", __FUNCTION__, CommandRegister.Bits.CommandOpcodeVendorId));
+
+  PayloadLength = CommandRegister.Bits.PayloadLength;
+
+  if (PayloadLength > 0) {
+    if (MmbPayloadOutPtr != NULL) {
+      // Allocate a new payload output buffer if needed
+      if (*MmbPayloadOutPtr == NULL) {
+        *MmbPayloadOutPtr = AllocatePool (PayloadLength);
+        if (*MmbPayloadOutPtr == NULL) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to allocate pool for MMB payload output\n", __FUNCTION__));
+          Status = EFI_OUT_OF_RESOURCES;
+          goto CleanupAndReturn;
+        }
+
+        if (MmbPayloadOutSize != NULL) {
+          *MmbPayloadOutSize = PayloadLength;
+        }
+      } else {
+        // Make sure the existing payload output buffer is large enough
+        if ((MmbPayloadOutSize != NULL) && (*MmbPayloadOutSize < PayloadLength)) {
+          DEBUG ((DEBUG_ERROR, "%a: MMB payload output size is less than the payload length. MMB payload output size is %u, payload length is %u\n", __FUNCTION__, *MmbPayloadOutSize, PayloadLength));
+          Status = EFI_BUFFER_TOO_SMALL;
+          goto CleanupAndReturn;
+        }
+      }
+
+      MmioReadBuffer8 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, PayloadRegisters), PayloadLength, *MmbPayloadOutPtr);
+    }
+  }
+
+CleanupAndReturn:
+  if (MmbPayloadOutSize != NULL) {
+    *MmbPayloadOutSize = PayloadLength;
+  }
+
+  return Status;
+}
+
+/**
+  Do an MMB Operation
+
+  NOTE: This function does not check if the MMB operation is supported by the device.
+  It is the responsibility of the caller to check if the MMB operation is supported by the device.
+
+  @param[in]  MmbBaseAddress                   Base address of the MMB.
+  @param[in]  MmbCommandOpcode                 Command Opcode.
+  @param[in]  MmbCommandOpcodeVendorId         Vendor ID of the Command Opcode.
+  @param[in]  MmbPayloadIn                     Pointer to the MMB payload input.
+  @param[in]  MmbPayloadInSize                 Size of the MMB payload input, in bytes.
+  @param[in]  SupportsReadyBit                 Whether the MMB supports the Ready bit.
+  @param[in]  WaitForResponse                  Whether to wait for the response.
+  @param[out] MmbReturnCode                    Pointer to the MMB return code.
+  @param[out] MmbVendorSpecificExtendedStatus  Pointer to the MMB vendor specific extended status.
+  @param[out] MmbPayloadOutPtr                 Pointer to the MMB payload output pointer. Will be allocated if needed.
+  @param[out] MmbPayloadOutSize                Pointer to the size of the MMB payload output, in bytes.
+
+  @retval EFI_SUCCESS            Successfully did the MMB Operation.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or MmbAddress is 0 or MmbCommandOpcode is invalid or MmbPayloadIn is NULL or MmbPayloadInSize is 0 or MmbPayloadOut is NULL or MmbPayloadOutSize is 0 or MmbReturnCode is NULL.
+  @retval EFI_UNSUPPORTED        MMB operation requires split payloads which isn't supported by this driver.
+  @retval EFI_BUFFER_TOO_SMALL   MMB payload output size is less than the payload length.
+  @retval EFI_OUT_OF_RESOURCES   Failed to allocate pool for MMB payload output.
+  @retval Others                 Other errors.
+**/
+EFI_STATUS
+EFIAPI
+PcieLibDoMmbOperation (
+  IN UINT64   MmbBaseAddress,
+  IN UINT16   MmbCommandOpcode,
+  IN UINT16   MmbCommandOpcodeVendorId,
+  IN UINT8    *MmbPayloadIn OPTIONAL,
+  IN UINTN    MmbPayloadInSize,
+  IN BOOLEAN  SupportsReadyBit,
+  IN BOOLEAN  WaitForResponse,
+  OUT UINT16  *MmbReturnCode OPTIONAL,
+  OUT UINT16  *MmbVendorSpecificExtendedStatus OPTIONAL,
+  OUT UINT8   **MmbPayloadOutPtr OPTIONAL,
+  OUT UINTN   *MmbPayloadOutSize OPTIONAL
+  )
+{
+  EFI_STATUS                  Status;
+  MMB_MAILBOX_REGISTERS       MailboxRegisters;
+  CONST MMB_CONTROL_REGISTER  ControlRegisterDoorbellMask = { .Bits.Doorbell = 1 };
+
+  if (MmbBaseAddress == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: MmbBaseAddress is 0\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if ((MmbPayloadInSize == 0) && (MmbPayloadIn != NULL)) {
+    DEBUG ((DEBUG_ERROR, "%a: MmbPayloadInSize is 0 and MmbPayloadIn is not NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (WaitForResponse) {
+    if (MmbReturnCode == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: MmbReturnCode is NULL and WaitForResponse is TRUE\n", __FUNCTION__));
+      return EFI_INVALID_PARAMETER;
+    }
+
+    if ((MmbPayloadOutPtr == NULL) && (MmbPayloadOutSize != NULL)) {
+      DEBUG ((DEBUG_ERROR, "%a: MmbPayloadOutPtr is NULL and MmbPayloadOutSize is not NULL and WaitForResponse is TRUE\n", __FUNCTION__));
+      return EFI_INVALID_PARAMETER;
+    }
+
+    if (MmbPayloadOutPtr != NULL) {
+      if (MmbPayloadOutSize == NULL) {
+        DEBUG ((DEBUG_ERROR, "%a: MmbPayloadOutPtr is not NULL and MmbPayloadOutSize is NULL and WaitForResponse is TRUE\n", __FUNCTION__));
+        return EFI_INVALID_PARAMETER;
+      }
+
+      if ((*MmbPayloadOutPtr == NULL) && (*MmbPayloadOutSize != 0)) {
+        DEBUG ((DEBUG_ERROR, "%a: MmbPayloadOutPtr points to NULL and MmbPayloadOutSize is not 0 and WaitForResponse is TRUE\n", __FUNCTION__));
+        return EFI_INVALID_PARAMETER;
+      }
+
+      if ((*MmbPayloadOutPtr != NULL) && (*MmbPayloadOutSize == 0)) {
+        DEBUG ((DEBUG_ERROR, "%a: MmbPayloadOutPtr points to not NULL and MmbPayloadOutSize is 0 and WaitForResponse is TRUE\n", __FUNCTION__));
+        return EFI_INVALID_PARAMETER;
+      }
+    }
+  }
+
+  // Read Mailbox Capabilities, Control, and Command registers to allow for read-modify-write to preserve the RsvdP bits
+  MailboxRegisters.Capabilities.Uint32 = MmioRead32 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Capabilities));
+
+  if (MMB_PAYLOAD_REGISTERS_SIZE_IN_BYTES (MailboxRegisters.Capabilities.Bits.PayloadRegisterSize) < MmbPayloadInSize) {
+    DEBUG ((DEBUG_ERROR, "%a: MMB Payload registers size is less than the payload input size. MMB Payload registers size is %u, payload input size is %u\n", __FUNCTION__, MMB_PAYLOAD_REGISTERS_SIZE_IN_BYTES (MailboxRegisters.Capabilities.Bits.PayloadRegisterSize), MmbPayloadInSize));
+    DEBUG ((DEBUG_ERROR, "%a: This driver doesn't currently support splitting large payloads across multiple operations\n", __FUNCTION__));
+    return EFI_UNSUPPORTED;
+  }
+
+  MailboxRegisters.Control.Uint32 = MmioRead32 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Control));
+  MailboxRegisters.Command.Uint64 = MmioRead64 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Command));
+
+  // Wait for the MMB to be ready
+  Status = PcieLibWaitUntilMmbReady (MmbBaseAddress, SupportsReadyBit, &MailboxRegisters);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: PcieLibWaitUntilMmbReady failed: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  // Write command register
+  MailboxRegisters.Command.Bits.CommandOpcode         = MmbCommandOpcode;
+  MailboxRegisters.Command.Bits.PayloadLength         = MmbPayloadInSize;
+  MailboxRegisters.Command.Bits.CommandOpcodeVendorId = MmbCommandOpcodeVendorId;
+  MmioWrite64 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Command), MailboxRegisters.Command.Uint64);
+
+  // Write Payload registers
+  if (MmbPayloadInSize > 0) {
+    MmioWriteBuffer8 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, PayloadRegisters), MmbPayloadInSize, MmbPayloadIn);
+  }
+
+  // Set Doorbell
+  MailboxRegisters.Control.Bits.Doorbell = 1;
+  MmioWrite32 (MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Control), MailboxRegisters.Control.Uint32);
+
+  if (WaitForResponse) {
+    // Wait for doorbell to be cleared
+    Status = PollMmio (32, MmbBaseAddress + OFFSET_OF (MMB_MAILBOX_REGISTERS, Control), ControlRegisterDoorbellMask.Uint32, 0, S_TO_100NS (MMB_COMMAND_TIMEOUT_SECONDS), &MailboxRegisters.Control.Uint32);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: PollMmio for Control.Bits.Doorbell to be cleared while waiting for response failed: %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+
+    // Get results
+    Status = PcieLibGetMmbResults (MmbBaseAddress, MmbReturnCode, MmbVendorSpecificExtendedStatus, MmbPayloadOutPtr, MmbPayloadOutSize);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: PcieLibGetMmbResults failed: %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+  }
+
+  return Status;
 }

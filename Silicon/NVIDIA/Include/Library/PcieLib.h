@@ -130,6 +130,101 @@ typedef union {
 #define PCIE_MCAP_FM_MAILBOX_CCI_STATUS_REGISTER_ID         0x4000
 #define PCIE_MCAP_FM_MAILBOX_CCI_STATUS_REGISTER_VERSION_1  0x01
 
+// 6.3-1.0-PUB — PCI Express® Base Specification Revision 6.3
+// 6.35.1.3 MMIO Mailbox Capability (MMB) (Offset: Varies)
+// AND
+// Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.9.4 Mailbox Registers (Offset: Varies)
+
+#define MMB_COMMAND_TIMEOUT_SECONDS  2
+#define MMB_ATTENTION_TIMEOUT_MS     50
+
+typedef union {
+  struct {
+    UINT32    PayloadRegisterSize                       : 5; // bit 0..4  AKA PayloadSize
+    UINT32    CommandReadyInterruptCapable              : 1; // bit 5 AKA MbDoorbellInterruptCapable
+    UINT32    BackgroundCommandCompleteInterruptCapable : 1; // bit 6
+    UINT32    InterruptMessageNumber                    : 4; // bit 7..10
+    UINT32    ReadyTime                                 : 8; // bit 11..18 AKA MailboxReadyTime
+    UINT32    Type                                      : 4; // bit 19..22
+    UINT32    AttentionMechanismCapable                 : 1; // bit 23
+    UINT32    Reserved                                  : 8; // bit 24..31
+  } Bits;
+  UINT32    Uint32;
+} MMB_CAPABILITIES_REGISTER;
+
+// Pass in the Encoded PayloardRegisterSize value to get the size of the payload registers in bytes
+#define MMB_PAYLOAD_REGISTERS_SIZE_IN_BYTES(N)  (2u << (N))
+
+typedef union {
+  struct {
+    UINT32    Doorbell                           : 1;  // bit 0
+    UINT32    CommandReadyInterruptEnable        : 1;  // bit 1 AKA MbDoorbellInterrupt
+    UINT32    BackgroundCommandCompleteInterrupt : 1;  // bit 2
+    UINT32    AttentionNotNeeded                 : 1;  // bit 3
+    UINT32    Reserved                           : 28; // bit 4..31
+  } Bits;
+  UINT32    Uint32;
+} MMB_CONTROL_REGISTER;
+
+typedef union {
+  struct {
+    UINT64    CommandOpcode         : 16; // bit 0..15
+    UINT64    PayloadLength         : 21; // bit 16..36
+    UINT64    Reserved              : 11; // bit 37..47
+    UINT64    CommandOpcodeVendorId : 16; // bit 48..63
+  } Bits;
+  UINT64    Uint64;
+} MMB_COMMAND_REGISTER;
+
+typedef union {
+  struct {
+    UINT64    BackgroundOperation          : 1;  // bit 0
+    UINT64    Ready                        : 1;  // bit 1
+    UINT64    AtAttention                  : 1;  // bit 2
+    UINT64    Reserved                     : 29; // bit 3..31
+    UINT64    ReturnCode                   : 16; // bit 32..47
+    UINT64    VendorSpecificExtendedStatus : 16; // bit 48..63
+  } Bits;
+  UINT64    Uint64;
+} MMB_STATUS_REGISTER;
+
+// Vendor ID 0x0001 Return Codes
+#define MMB_RETURN_CODE_SUCCESS                         0x0000
+#define MMB_RETURN_CODE_RESERVED                        0x0001
+#define MMB_RETURN_CODE_INVALID_INPUT                   0x0002
+#define MMB_RETURN_CODE_UNSUPPORTED                     0x0003
+#define MMB_RETURN_CODE_INTERNAL_ERROR                  0x0004
+#define MMB_RETURN_CODE_RETRY_REQUIRED                  0x0005
+#define MMB_RETURN_CODE_INVALID_PAYLOAD_LENGTH          0x8000
+#define MMB_RETURN_CODE_UNSUPPORTED_MANAGEMENT_MESSAGE  0x8001
+#define MMB_RETURN_CODE_TRANSFER_IN_PROGRESS            0x8002
+#define MMB_RETURN_CODE_TRANSFER_OUT_OF_ORDER           0x8003
+#define MMB_RETURN_CODE_TRANSFER_ABORTED                0x8004
+
+typedef union {
+  struct {
+    UINT64    CommandOpcode                : 16; // bit 0..15
+    UINT64    PercentageComplete           : 7;  // bit 16..22
+    UINT64    Reserved                     : 9;  // bit 23..31
+    UINT64    ReturnCode                   : 16; // bit 32..47
+    UINT64    VendorSpecificExtendedStatus : 16; // bit 48..63
+  } Bits;
+  UINT64    Uint64;
+} MMB_CXL_BACKGROUND_COMMAND_STATUS_REGISTER;
+
+typedef struct {
+  MMB_CAPABILITIES_REGISTER                     Capabilities;
+  MMB_CONTROL_REGISTER                          Control;
+  MMB_COMMAND_REGISTER                          Command;
+  MMB_STATUS_REGISTER                           Status;
+  MMB_CXL_BACKGROUND_COMMAND_STATUS_REGISTER    BackgroundCommandStatus;
+  UINT8                                         PayloadRegisters[0];
+} MMB_MAILBOX_REGISTERS;
+
+// Pass in the number of payload bytes to get the full size of the mailbox registers
+#define MMB_MAILBOX_REGISTERS_SIZE(N)  (sizeof (MMB_MAILBOX_REGISTERS) + (N))
+
 //
 // 6.3-1.0-PUB — PCI Express® Base Specification Revision 6.3
 //   7.9.30.1 MRBL Extended Capability Header (Offset 00h)
@@ -525,6 +620,94 @@ PcieLibLocateMmioRegisterBlock (
   IN EFI_PCI_IO_PROTOCOL  *PciIo,
   IN UINT16               RegisterBlockId,
   OUT UINT64              *RegisterBlockAddress
+  );
+
+/**
+  Wait for the MMB to be read
+
+  Also requests attention if supported
+
+  @param[in]    MmbBaseAddress    Base address of the MMB.
+  @param[in]    SupportsReadyBit  Whether the MMB supports the Ready bit.
+  @param[inout] MailboxRegisters  Pointer to the mailbox registers contents to preserve.
+
+  @retval EFI_SUCCESS            Successfully waited until the MMB is ready.
+  @retval EFI_TIMEOUT            The MMB timed out.
+  @retval EFI_INVALID_PARAMETER  MmbBaseAddress is 0 or MailboxRegisters is NULL.
+  @retval Others                 Other errors.
+*/
+EFI_STATUS
+EFIAPI
+PcieLibWaitUntilMmbReady (
+  IN UINT64                     MmbBaseAddress,
+  IN BOOLEAN                    SupportsReadyBit,
+  IN OUT MMB_MAILBOX_REGISTERS  *MailboxRegisters
+  );
+
+/**
+  Get the MMB results
+
+  @param[in]  MmbBaseAddress                   Base address of the MMB.
+  @param[out] MmbReturnCode                    Pointer to the MMB return code.
+  @param[out] MmbVendorSpecificExtendedStatus  Pointer to the MMB vendor specific extended status.
+  @param[out] MmbPayloadOutPtr                 Pointer to the MMB payload output pointer. Will be allocated if needed.
+  @param[out] MmbPayloadOutSize                Pointer to the size of the MMB payload output, in bytes.
+
+  @retval EFI_SUCCESS            Successfully got the MMB results.
+  @retval EFI_INVALID_PARAMETER  MmbBaseAddress is 0
+  @retval EFI_BUFFER_TOO_SMALL   MMB payload output size is less than the payload length.
+  @retval EFI_OUT_OF_RESOURCES   Failed to allocate pool for MMB payload output.
+  @retval Others                 Other errors.
+**/
+EFI_STATUS
+EFIAPI
+PcieLibGetMmbResults (
+  IN UINT64   MmbBaseAddress,
+  OUT UINT16  *MmbReturnCode OPTIONAL,
+  OUT UINT16  *MmbVendorSpecificExtendedStatus OPTIONAL,
+  OUT UINT8   **MmbPayloadOutPtr OPTIONAL,
+  OUT UINTN   *MmbPayloadOutSize OPTIONAL
+  );
+
+/**
+  Do an MMB Operation
+
+  NOTE: This function does not check if the MMB operation is supported by the device.
+  It is the responsibility of the caller to check if the MMB operation is supported by the device.
+
+  @param[in]  MmbBaseAddress                   Base address of the MMB.
+  @param[in]  MmbCommandOpcode                 Command Opcode.
+  @param[in]  MmbCommandOpcodeVendorId         Vendor ID of the Command Opcode.
+  @param[in]  MmbPayloadIn                     Pointer to the MMB payload input.
+  @param[in]  MmbPayloadInSize                 Size of the MMB payload input, in bytes.
+  @param[in]  SupportsReadyBit                 Whether the MMB supports the Ready bit.
+  @param[in]  WaitForResponse                  Whether to wait for the response.
+  @param[out] MmbReturnCode                    Pointer to the MMB return code.
+  @param[out] MmbVendorSpecificExtendedStatus  Pointer to the MMB vendor specific extended status.
+  @param[out] MmbPayloadOutPtr                 Pointer to the MMB payload output pointer. Will be allocated if needed.
+  @param[out] MmbPayloadOutSize                Pointer to the size of the MMB payload output, in bytes.
+
+  @retval EFI_SUCCESS            Successfully did the MMB Operation.
+  @retval EFI_INVALID_PARAMETER  PciIo is NULL or MmbAddress is 0 or MmbCommandOpcode is invalid or MmbPayloadIn is NULL or MmbPayloadInSize is 0 or MmbPayloadOut is NULL or MmbPayloadOutSize is 0 or MmbReturnCode is NULL.
+  @retval EFI_UNSUPPORTED        MMB operation requires split payloads which isn't supported by this driver.
+  @retval EFI_BUFFER_TOO_SMALL   MMB payload output size is less than the payload length.
+  @retval EFI_OUT_OF_RESOURCES   Failed to allocate pool for MMB payload output.
+  @retval Others                 Other errors.
+**/
+EFI_STATUS
+EFIAPI
+PcieLibDoMmbOperation (
+  IN UINT64   MmbBaseAddress,
+  IN UINT16   MmbCommandOpcode,
+  IN UINT16   MmbCommandOpcodeVendorId,
+  IN UINT8    *MmbPayloadIn OPTIONAL,
+  IN UINTN    MmbPayloadInSize,
+  IN BOOLEAN  SupportsReadyBit,
+  IN BOOLEAN  WaitForResponse,
+  OUT UINT16  *MmbReturnCode OPTIONAL,
+  OUT UINT16  *MmbVendorSpecificExtendedStatus OPTIONAL,
+  OUT UINT8   **MmbPayloadOutPtr OPTIONAL,
+  OUT UINTN   *MmbPayloadOutSize OPTIONAL
   );
 
 #endif // __PCIE_LIB_H__
