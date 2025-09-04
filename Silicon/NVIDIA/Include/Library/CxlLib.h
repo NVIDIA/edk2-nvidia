@@ -215,6 +215,109 @@ typedef union {
 #define CXL_MEM_DEVICE_RESET_NEEDED_CXL   0x4
 
 // Compute Express Link Specification Revision 3.2, Version 1.0
+// 8.2.9.4 Mailbox Registers (Offset: Varies)
+
+// Vendor ID 0x0000/0x1E98 Return Codes
+#define MMB_CXL_RETURN_CODE_SUCCESS                                              0x0000
+#define MMB_CXL_RETURN_CODE_BACKGROUND_COMMAND_STARTED                           0x0001
+#define MMB_CXL_RETURN_CODE_INVALID_INPUT                                        0x0002
+#define MMB_CXL_RETURN_CODE_UNSUPPORTED                                          0x0003
+#define MMB_CXL_RETURN_CODE_INTERNAL_ERROR                                       0x0004
+#define MMB_CXL_RETURN_CODE_RETRY_REQUIRED                                       0x0005
+#define MMB_CXL_RETURN_CODE_BUSY                                                 0x0006
+#define MMB_CXL_RETURN_CODE_MEDIA_DISABLED                                       0x0007
+#define MMB_CXL_RETURN_CODE_FW_TRANSFER_IN_PROGRESS                              0x0008
+#define MMB_CXL_RETURN_CODE_FW_TRANSFER_OUT_OF_ORDER                             0x0009
+#define MMB_CXL_RETURN_CODE_FW_VERIFICATION_FAILED                               0x000A
+#define MMB_CXL_RETURN_CODE_INVALID_SLOT                                         0x000B
+#define MMB_CXL_RETURN_CODE_ACTIVATION_FAILED_FW_ROLLED_BACK                     0x000C
+#define MMB_CXL_RETURN_CODE_ACTIVATION_FAILED_COLD_RESET_REQUIRED                0x000D
+#define MMB_CXL_RETURN_CODE_INVALID_HANDLE                                       0x000E
+#define MMB_CXL_RETURN_CODE_INVALID_PHYSICAL_ADDRESS                             0x000F
+#define MMB_CXL_RETURN_CODE_INJECT_POISON_LIMIT_REACHED                          0x0010
+#define MMB_CXL_RETURN_CODE_PERMANENT_MEDIA_FAILURE                              0x0011
+#define MMB_CXL_RETURN_CODE_ABORTED                                              0x0012
+#define MMB_CXL_RETURN_CODE_INVALID_SECURITY_STATE                               0x0013
+#define MMB_CXL_RETURN_CODE_INCORRECT_PASSPHRASE                                 0x0014
+#define MMB_CXL_RETURN_CODE_UNSUPPORTED_MAILBOX_OR_CCI                           0x0015
+#define MMB_CXL_RETURN_CODE_INVALID_PAYLOAD_LENGTH                               0x0016
+#define MMB_CXL_RETURN_CODE_INVALID_LOG                                          0x0017
+#define MMB_CXL_RETURN_CODE_INTERRUPTED                                          0x0018
+#define MMB_CXL_RETURN_CODE_UNSUPPORTED_FEATURE_VERSION                          0x0019
+#define MMB_CXL_RETURN_CODE_UNSUPPORTED_FEATURE_SELECTION_VALUE                  0x001A
+#define MMB_CXL_RETURN_CODE_FEATURE_TRANSFER_IN_PROGRESS                         0x001B
+#define MMB_CXL_RETURN_CODE_FEATURE_TRANSFER_OUT_OF_ORDER                        0x001C
+#define MMB_CXL_RETURN_CODE_RESOURCES_EXHAUSTED                                  0x001D
+#define MMB_CXL_RETURN_CODE_INVALID_EXTENT_LIST                                  0x001E
+#define MMB_CXL_RETURN_CODE_TRANSFER_OUT_OF_ORDER                                0x001F
+#define MMB_CXL_RETURN_CODE_REQUEST_ABORT_NOT_SUPPORTED_BY_BACKGROUND_OPERATION  0x0020
+
+// Vendor ID 0x0000/0x1E98 Command Opcodes
+#define MMB_CXL_COMMAND_OPCODE_IDENTIFY                                0x0001
+#define MMB_CXL_COMMAND_OPCODE_BACKGROUND_OPERATION_STATUS             0x0002
+#define MMB_CXL_COMMAND_OPCODE_GET_RESPONSE_MESSAGE_LIMIT              0x0003
+#define MMB_CXL_COMMAND_OPCODE_SET_RESPONSE_MESSAGE_LIMIT              0x0004
+#define MMB_CXL_COMMAND_OPCODE_REQUEST_ABORT_BACKGROUND_OPERATION      0x0005
+#define MMB_CXL_COMMAND_OPCODE_GET_EVENT_RECORDS                       0x0100
+#define MMB_CXL_COMMAND_OPCODE_CLEAR_EVENT_RECORDS                     0x0101
+#define MMB_CXL_COMMAND_OPCODE_GET_EVENT_INTERRUPT_POLICY              0x0102
+#define MMB_CXL_COMMAND_OPCODE_SET_EVENT_INTERRUPT_POLICY              0x0103
+#define MMB_CXL_COMMAND_OPCODE_GET_MCTP_EVENT_INTERRUPT_POLICY         0x0104
+#define MMB_CXL_COMMAND_OPCODE_SET_MCTP_EVENT_INTERRUPT_POLICY         0x0105
+#define MMB_CXL_COMMAND_OPCODE_EVENT_NOTIFICATION                      0x0106
+#define MMB_CXL_COMMAND_OPCODE_GFD_ENHANCED_EVENT_NOTIFICATION         0x0107
+#define MMB_CXL_COMMAND_OPCODE_GFD_TO_GAE_ENHANCED_EVENT_NOTIFICATION  0x0108
+#define MMB_CXL_COMMAND_OPCODE_GET_GAM_BUFFER                          0x0109
+#define MMB_CXL_COMMAND_OPCODE_SET_GAM_BUFFER                          0x010A
+#define MMB_CXL_COMMAND_OPCODE_GET_FW_INFO                             0x0200
+#define MMB_CXL_COMMAND_OPCODE_TRANSFER_FW                             0x0201
+#define MMB_CXL_COMMAND_OPCODE_ACTIVATE_FW                             0x0202
+#define MMB_CXL_COMMAND_OPCODE_GET_TIMESTAMP                           0x0300
+#define MMB_CXL_COMMAND_OPCODE_SET_TIMESTAMP                           0x0301
+#define MMB_CXL_COMMAND_OPCODE_GET_SUPPORTED_LOGS                      0x0400
+#define MMB_CXL_COMMAND_OPCODE_GET_LOG                                 0x0401
+#define MMB_CXL_COMMAND_OPCODE_GET_LOG_CAPABILITIES                    0x0402
+#define MMB_CXL_COMMAND_OPCODE_CLEAR_LOG                               0x0403
+#define MMB_CXL_COMMAND_OPCODE_POPULATE_LOG                            0x0404
+#define MMB_CXL_COMMAND_OPCODE_GET_SUPPORTED_LOGS_SUBLIST              0x0405
+#define MMB_CXL_COMMAND_OPCODE_GET_SUPPORTED_FEATURES                  0x0500
+#define MMB_CXL_COMMAND_OPCODE_GET_FEATURE                             0x0501
+#define MMB_CXL_COMMAND_OPCODE_SET_FEATURE                             0x0502
+#define MMB_CXL_COMMAND_OPCODE_PERFORM_MAINTENANCE                     0x0600
+#define MMB_CXL_COMMAND_OPCODE_IDENTIFY_PBR_COMPONENT                  0x0700
+#define MMB_CXL_COMMAND_OPCODE_CLAIM_OWNERSHIP                         0x0701
+#define MMB_CXL_COMMAND_OPCODE_READ_CDAT                               0x0702
+
+typedef enum {
+  CXL_EVENT_LOG_INTERRUPT_MODE_NONE         = 0x0,
+  CXL_EVENT_LOG_INTERRUPT_MODE_MSI_MSIX     = 0x1,
+  CXL_EVENT_LOG_INTERRUPT_MODE_FW_INTERRUPT = 0x2, // Reserved for Dynamic Capacity Events
+  CXL_EVENT_LOG_INTERRUPT_MODE_RESERVED     = 0x3
+} CXL_EVENT_LOG_INTERRUPT_MODE;
+
+typedef union {
+  struct {
+    UINT8    InterruptMode            : 2; // CXL_EVENT_LOG_INTERRUPT_MODE
+    UINT8    Reserved                 : 2;
+    UINT8    FwInterruptMessageNumber : 4; // Reserved in Dynamic Capacity input payload
+  } Bits;
+  UINT8    Uint8;
+} CXL_EVENT_LOG_INTERRUPT_SETTINGS;
+
+typedef struct {
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS    InformationalEventLogInterruptSettings;
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS    WarningEventLogInterruptSettings;
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS    FailureEventLogInterruptSettings;
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS    FatalEventLogInterruptSettings;
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS    DynamicCapacityEventLogInterruptSettings; // Added in "Device Status Registers" version 2 (NOT Primary/Secondary Mailbox version 2)
+} CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD;
+
+#define CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD_SIZE_VERSION_1  (OFFSET_OF (CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD, DynamicCapacityEventLogInterruptSettings))
+#define CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD_SIZE_VERSION_2  (sizeof (CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD))
+
+#define CXL_LIB_DEVICE_STATUS_REGISTERS_SUPPORTED_VERSION  0x2
+
+// Compute Express Link Specification Revision 3.2, Version 1.0
 // 8.2.4.21 CXL Extended Security Capability Header
 #define CXL_EXTENDED_SECURITY_CAPABILITY_HEADER_VERSION_2  0x2
 
@@ -872,6 +975,29 @@ CxlLibWriteExtendedSecurityCapabilityTrustLevel (
   IN UINT8                             RootPortId,
   IN CXL_SECURITY_DEVICE_TRUST_LEVEL   TrustLevel,
   IN CXL_EXTENDED_SECURITY_CAPABILITY  **ExtendedSecurityCapabilityBuffer OPTIONAL
+  );
+
+/**
+  Set the Event Log Interrupt Policy.
+
+  Note: Payload size is calculated based on the DeviceStatusRegistersVersion parameter.
+
+  @param[in] MailboxRegistersBase             Base address of the Mailbox registers to use.
+  @param[in] DeviceStatusRegistersVersion     Version of the Device Status Registers.
+                                              This is used to calculate the payload size of the Event Interrupt Policy.
+  @param[in] EventInterruptPolicy             The Event Interrupt Policy to set.
+
+  @retval EFI_SUCCESS            Successfully set the Event Log Interrupt Policy.
+  @retval EFI_UNSUPPORTED        DeviceStatusRegistersVersion is greater than what this code supports.
+  @retval EFI_INVALID_PARAMETER  MailboxRegistersBase is 0 or EventInterruptPolicy is NULL.
+  @retval Others                 Other error.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibSetEventLogInterruptPolicy (
+  IN UINT64                                    MailboxRegistersBase,
+  IN INT8                                      DeviceStatusRegistersVersion,
+  IN CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
   );
 
 #endif // __CXL_LIB_H__
