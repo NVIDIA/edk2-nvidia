@@ -80,6 +80,9 @@ typedef enum {
 #define HDM_DECODER_SIZE_LOW_FROM_SIZE(Size)   (((UINT32)(Size)) >> 28)
 #define HDM_DECODER_SIZE_HIGH_FROM_SIZE(Size)  ((UINT32)((Size) >> 32))
 
+#define HDM_DECODER_BASE_FROM_BASE_HIGH_AND_BASE_LOW(BaseHigh, BaseLow)  (((UINT64)(BaseHigh) << 32) | ((UINT64)BaseLow << 28))
+#define HDM_DECODER_SIZE_FROM_SIZE_HIGH_AND_SIZE_LOW(SizeHigh, SizeLow)  (((UINT64)(SizeHigh) << 32) | ((UINT64)SizeLow << 28))
+
 #define HDM_DECODER_DPA_SKIP_LOW_FROM_DPA_SKIP(DpaSkip)   (((UINT32)(DpaSkip)) >> 28)
 #define HDM_DECODER_DPA_SKIP_HIGH_FROM_DPA_SKIP(DpaSkip)  ((UINT32)((DpaSkip) >> 32))
 

@@ -1136,7 +1136,15 @@ CxlLibWriteHdmDecoderRegisters (
     while (MillisecondDelayCounter < CXL_HDM_DECODER_COMMIT_TIMEOUT_MS) {
       HdmDecoderControl.Uint32 = MmioRead32 (HdmDecoderBase + OFFSET_OF (CXL_HDM_DECODER, DecoderControl));
       if (HdmDecoderControl.Bits.Committed) {
-        DEBUG ((DEBUG_VERBOSE, "%a: HDM decoder N=%u registers committed, LockOnCommit: %u\n", __FUNCTION__, HdmDecoderIndex, HdmDecoderRegisters->DecoderControl.Bits.LockOnCommit));
+        DEBUG ((
+          DEBUG_VERBOSE,
+          "%a: HDM decoder N=%u registers committed, LockOnCommit: %u, BaseAddress: 0x%lx, Size: 0x%lx\n",
+          __FUNCTION__,
+          HdmDecoderIndex,
+          HdmDecoderRegisters->DecoderControl.Bits.LockOnCommit,
+          HDM_DECODER_BASE_FROM_BASE_HIGH_AND_BASE_LOW (HdmDecoderRegisters->DecoderBaseHigh.Bits.MemoryBaseHigh, HdmDecoderRegisters->DecoderBaseLow.Bits.MemoryBaseLow),
+          HDM_DECODER_SIZE_FROM_SIZE_HIGH_AND_SIZE_LOW (HdmDecoderRegisters->DecoderSizeHigh.Bits.MemorySizeHigh, HdmDecoderRegisters->DecoderSizeLow.Bits.MemorySizeLow)
+          ));
         return EFI_SUCCESS;
       } else if (HdmDecoderControl.Bits.ErrorNotCommitted) {
         DEBUG ((DEBUG_ERROR, "%a: Failed to commit HDM decoder N=%u registers due to error\n", __FUNCTION__, HdmDecoderIndex));
