@@ -50,12 +50,39 @@ CxlEventHandler (
   IN VOID       *Context
   )
 {
-  EFI_STATUS           Status;
-  CXL_ENTITY_PROTOCOL  *CxlEntityProtocol;
-  EFI_HANDLE           *CxlEntityHandles = NULL;
-  UINTN                CxlEntityCount;
-  UINTN                CxlEntityIndex;
-  CXL_ENTITY_PROTOCOL  **CxlEntityProtocols = NULL;
+  EFI_STATUS                                Status;
+  CXL_ENTITY_PROTOCOL                       *CxlEntityProtocol;
+  EFI_HANDLE                                *CxlEntityHandles = NULL;
+  UINTN                                     CxlEntityCount;
+  UINTN                                     CxlEntityIndex;
+  CXL_ENTITY_PROTOCOL                       **CxlEntityProtocols = NULL;
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  EventInterruptPolicy = {
+    .InformationalEventLogInterruptSettings   = {
+      .Bits                                   = {
+        .InterruptMode                        = CXL_EVENT_LOG_INTERRUPT_MODE_MSI_MSIX,
+      }
+    },
+    .WarningEventLogInterruptSettings         = {
+      .Bits                                   = {
+        .InterruptMode                        = CXL_EVENT_LOG_INTERRUPT_MODE_MSI_MSIX,
+      }
+    },
+    .FailureEventLogInterruptSettings         = {
+      .Bits                                   = {
+        .InterruptMode                        = CXL_EVENT_LOG_INTERRUPT_MODE_MSI_MSIX,
+      }
+    },
+    .FatalEventLogInterruptSettings           = {
+      .Bits                                   = {
+        .InterruptMode                        = CXL_EVENT_LOG_INTERRUPT_MODE_MSI_MSIX,
+      }
+    },
+    .DynamicCapacityEventLogInterruptSettings = {
+      .Bits                                   = {
+        .InterruptMode                        = CXL_EVENT_LOG_INTERRUPT_MODE_MSI_MSIX,
+      }
+    }
+  };
 
   if (Event == PcieEnumerationCompletedEvent) {
     gBS->CloseEvent (PcieEnumerationCompletedEvent);
@@ -162,13 +189,24 @@ CxlEventHandler (
         }
       }
 
-      // Program the DVSEC range bases for the device
+      // For devices, program the DVSEC range bases & set the Event Interrupt Policy
       if (IsDevice) {
         DEBUG ((DEBUG_VERBOSE, "%a: Programming DVSEC range bases for %s\n", __FUNCTION__, CxlEntityProtocol->Name));
         Status = CxlProtocolLibProgramDvsecRangeBases (CxlEntityProtocol, LockEverything);
         if (EFI_ERROR (Status)) {
           DEBUG ((DEBUG_ERROR, "%a: Failed to program DVSEC range bases - %r\n", __FUNCTION__, Status));
           continue;
+        }
+
+        DEBUG ((DEBUG_VERBOSE, "%a: Setting Event Interrupt Policy for %s\n", __FUNCTION__, CxlEntityProtocol->Name));
+        Status = CxlProtocolLibSetEventInterruptPolicy (CxlEntityProtocol, NULL, &EventInterruptPolicy);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to set Event Interrupt Policy - %r\n", __FUNCTION__, Status));
+          if (Status == EFI_UNSUPPORTED) {
+            DEBUG ((DEBUG_ERROR, "%a: This device may not support device registers (eg. CXL 2.0 device).\n", __FUNCTION__));
+          } else {
+            continue;
+          }
         }
       }
     }

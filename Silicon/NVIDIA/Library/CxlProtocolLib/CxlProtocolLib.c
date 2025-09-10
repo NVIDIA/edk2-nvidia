@@ -3067,3 +3067,139 @@ CleanupAndReturn:
 
   return Status;
 }
+
+/**
+  Set the Event Interrupt Policy.
+
+  @param[in] CxlEntityProtocol    The protocol whose Event Interrupt Policy to set.
+  @param[in] PciIo                The PCI I/O protocol.
+  @param[in] EventInterruptPolicy The Event Interrupt Policy to set.
+
+  @retval EFI_SUCCESS            Successfully set the Event Interrupt Policy.
+  @retval EFI_INVALID_PARAMETER  CxlEntityProtocol and PciIo are NULL or EventInterruptPolicy is invalid.
+  @retval EFI_DEVICE_ERROR       Failed to set the Event Interrupt Policy.
+  @retval EFI_UNSUPPORTED        This device might not support device registers.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlProtocolLibSetEventInterruptPolicy (
+  IN CXL_ENTITY_PROTOCOL                       *CxlEntityProtocol OPTIONAL,
+  IN EFI_PCI_IO_PROTOCOL                       *PciIo OPTIONAL,
+  IN CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
+  )
+{
+  EFI_STATUS                 Status;
+  UINT64                     DeviceRegistersBase;
+  UINT64                     PrimaryMailboxHeaderAddress;
+  INT8                       PrimaryMailboxVersion;
+  PCIE_MCAP_HEADER_REGISTER  PrimaryMailboxHeader;
+  UINT64                     PrimaryMailboxRegistersBase;
+  INT8                       DeviceStatusRegistersVersion;
+
+  if ((CxlEntityProtocol == NULL) && (PciIo == NULL)) {
+    DEBUG ((DEBUG_ERROR, "%a: CxlEntityProtocol and PciIo are NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (EventInterruptPolicy == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: EventInterruptPolicy is NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (PciIo == NULL) {
+    Status = gBS->HandleProtocol (
+                    CxlEntityProtocol->Handle,
+                    &gEfiPciIoProtocolGuid,
+                    (VOID **)&PciIo
+                    );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get PciIo - %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+  }
+
+  // Note: CXL spec says to prefer the PciIo method, but if we already have the address from the CXL entity protocol that's faster
+  DeviceRegistersBase = 0;
+  if ((CxlEntityProtocol != NULL) && (CxlEntityProtocol->RegisterOffsets.DeviceRegisters != 0)) {
+    DeviceRegistersBase = CxlEntityProtocol->RegisterOffsets.DeviceRegisters;
+    DEBUG ((DEBUG_VERBOSE, "%a: Using CXL Entity Protocol to get Primary Mailbox base. DeviceRegistersBase = 0x%lx\n", __FUNCTION__, DeviceRegistersBase));
+  } else {
+    Status = PcieLibLocateMmioRegisterBlock (PciIo, PCIE_MBRL_REGISTER_BLOCK_MCAP_ID, &DeviceRegistersBase);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to locate Device Registers register Block: %r\n", __FUNCTION__, Status));
+      if (Status == EFI_NOT_FOUND) {
+        // Can't find MBRL and didn't find the register locator entry for Device registers, so might be CXL 2.0 device
+        DEBUG ((DEBUG_ERROR, "%a: This device might not support device registers (eg. CXL 2.0 device).\n", __FUNCTION__));
+        return EFI_UNSUPPORTED;
+      }
+
+      return Status;
+    }
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: DeviceRegistersBase = 0x%lx\n", __FUNCTION__, DeviceRegistersBase));
+
+  Status = CxlLibLocateCxlDeviceCapabilityHeader (PciIo, DeviceRegistersBase, CXL_DEVICE_CAPABILITY_ID_PRIMARY_MAILBOX, PCIE_MCAP_ARRAY_REGISTER_TYPE_INFERRED, &PrimaryMailboxHeaderAddress, &PrimaryMailboxVersion);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to locate Primary Mailbox header: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  if (PrimaryMailboxVersion < PCIE_MCAP_PRIMARY_MAILBOX_REGISTERS_VERSION) {
+    DEBUG ((DEBUG_ERROR, "%a: Primary Mailbox version %d is not supported. Need version %d or higher\n", __FUNCTION__, PrimaryMailboxVersion, PCIE_MCAP_PRIMARY_MAILBOX_REGISTERS_VERSION));
+    return EFI_UNSUPPORTED;
+  }
+
+  MmioReadBuffer32 (PrimaryMailboxHeaderAddress, sizeof (PrimaryMailboxHeader), &PrimaryMailboxHeader.Uint32[0]);
+
+  DEBUG_CODE_BEGIN ();
+  {
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Bits.McapId = 0x%x\n", __FUNCTION__, PrimaryMailboxHeader.Bits.McapId));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Bits.McapVersion = 0x%x\n", __FUNCTION__, PrimaryMailboxHeader.Bits.McapVersion));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Bits.McapOffset = 0x%lx\n", __FUNCTION__, PrimaryMailboxHeader.Bits.McapOffset));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Bits.McapLength = 0x%lx\n", __FUNCTION__, PrimaryMailboxHeader.Bits.McapLength));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Bits.McapVendorId = 0x%x\n", __FUNCTION__, PrimaryMailboxHeader.Bits.McapVendorId));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Bits.Reserved2 = 0x%x\n", __FUNCTION__, PrimaryMailboxHeader.Bits.Reserved2));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Uint32[0] = 0x%lx\n", __FUNCTION__, PrimaryMailboxHeader.Uint32[0]));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Uint32[1] = 0x%lx\n", __FUNCTION__, PrimaryMailboxHeader.Uint32[1]));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Uint32[2] = 0x%lx\n", __FUNCTION__, PrimaryMailboxHeader.Uint32[2]));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxHeader.Uint32[3] = 0x%lx\n", __FUNCTION__, PrimaryMailboxHeader.Uint32[3]));
+  }
+  DEBUG_CODE_END ();
+
+  PrimaryMailboxRegistersBase = PrimaryMailboxHeader.Bits.McapOffset + DeviceRegistersBase;
+
+  DEBUG_CODE_BEGIN ();
+  {
+    MMB_MAILBOX_REGISTERS  PrimaryMailboxRegisters;
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxRegistersBase = 0x%lx (0x%lx + 0x%lx)\n", __FUNCTION__, PrimaryMailboxRegistersBase, PrimaryMailboxHeader.Bits.McapOffset, DeviceRegistersBase));
+    PrimaryMailboxRegisters.Capabilities.Uint32            = MmioRead32 (PrimaryMailboxRegistersBase + OFFSET_OF (MMB_MAILBOX_REGISTERS, Capabilities));
+    PrimaryMailboxRegisters.Control.Uint32                 = MmioRead32 (PrimaryMailboxRegistersBase + OFFSET_OF (MMB_MAILBOX_REGISTERS, Control));
+    PrimaryMailboxRegisters.Command.Uint64                 = MmioRead64 (PrimaryMailboxRegistersBase + OFFSET_OF (MMB_MAILBOX_REGISTERS, Command));
+    PrimaryMailboxRegisters.Status.Uint64                  = MmioRead64 (PrimaryMailboxRegistersBase + OFFSET_OF (MMB_MAILBOX_REGISTERS, Status));
+    PrimaryMailboxRegisters.BackgroundCommandStatus.Uint64 = MmioRead64 (PrimaryMailboxRegistersBase + OFFSET_OF (MMB_MAILBOX_REGISTERS, BackgroundCommandStatus));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxRegisters.Capabilities.Uint32 = 0x%lx\n", __FUNCTION__, PrimaryMailboxRegisters.Capabilities.Uint32));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxRegisters.Control.Uint32 = 0x%lx\n", __FUNCTION__, PrimaryMailboxRegisters.Control.Uint32));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxRegisters.Command.Uint64 = 0x%lx\n", __FUNCTION__, PrimaryMailboxRegisters.Command.Uint64));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxRegisters.Status.Uint64 = 0x%lx\n", __FUNCTION__, PrimaryMailboxRegisters.Status.Uint64));
+    DEBUG ((DEBUG_VERBOSE, "%a: PrimaryMailboxRegisters.BackgroundCommandStatus.Uint64 = 0x%lx\n", __FUNCTION__, PrimaryMailboxRegisters.BackgroundCommandStatus.Uint64));
+  }
+  DEBUG_CODE_END ();
+
+  Status = CxlLibLocateCxlDeviceCapabilityHeader (PciIo, DeviceRegistersBase, CXL_DEVICE_CAPABILITY_ID_DEVICE_STATUS, PCIE_MCAP_ARRAY_REGISTER_TYPE_INFERRED, NULL, &DeviceStatusRegistersVersion);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to locate Device Status Registers header to get version: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: DeviceStatusRegistersVersion = %u\n", __FUNCTION__, DeviceStatusRegistersVersion));
+
+  Status = CxlLibSetEventLogInterruptPolicy (PrimaryMailboxRegistersBase, DeviceStatusRegistersVersion, EventInterruptPolicy);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to write Event Log Interrupt Policy: %r\n", __FUNCTION__, Status));
+  }
+
+  return Status;
+}

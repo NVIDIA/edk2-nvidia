@@ -1076,7 +1076,7 @@ PcieLibLocateMmioRegisterBlock (
   UINT8                                   Version;
   PCI_EXPRESS_MRBL_CAPABILITIES_REGISTER  Capabilities;
   UINT32                                  BlockCount;
-  UINT64                                  BlockAddress;
+  UINT64                                  BlockOffset;
   UINT32                                  BlockIndex;
   PCI_EXPRESS_MRBL_LOCATOR_REGISTER       BlockLocator;
   UINT64                                  Bars[MAX (PCIE_MAX_TYPE0_BARS, PCIE_MAX_TYPE1_BARS)];
@@ -1131,8 +1131,19 @@ PcieLibLocateMmioRegisterBlock (
 
   // Find the register block id
   for (BlockIndex = 0; BlockIndex < BlockCount; BlockIndex++) {
-    BlockAddress        = CapabilityOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL, Locator[BlockIndex]);
-    BlockLocator.Uint64 = MmioRead64 (BlockAddress);
+    BlockOffset = CapabilityOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_MRBL, Locator[BlockIndex]);
+    Status      = PciIo->Pci.Read (
+                               PciIo,
+                               EfiPciIoWidthUint64,
+                               BlockOffset,
+                               1,
+                               &BlockLocator.Uint64
+                               );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to read MRBL locator register - %r\n", __FUNCTION__, Status));
+      return Status;
+    }
+
     DEBUG ((DEBUG_VERBOSE, "%a: Block %u, RegisterBlockId is 0x%x\n", __FUNCTION__, BlockIndex, BlockLocator.Bits.RegisterBlockId));
     if (BlockLocator.Bits.RegisterBlockId == RegisterBlockId) {
       break;

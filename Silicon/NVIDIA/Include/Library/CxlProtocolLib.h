@@ -418,6 +418,27 @@ CxlProtocolLibGenerateMemoryRegions (
   );
 
 /**
+  Set the Event Interrupt Policy.
+
+  @param[in] CxlEntityProtocol    The protocol whose Event Interrupt Policy to set.
+  @param[in] PciIo                The PCI I/O protocol.
+  @param[in] EventInterruptPolicy The Event Interrupt Policy to set.
+
+  @retval EFI_SUCCESS            Successfully set the Event Interrupt Policy.
+  @retval EFI_INVALID_PARAMETER  CxlEntityProtocol and PciIo are NULL or EventInterruptPolicy is invalid.
+  @retval EFI_DEVICE_ERROR       Failed to set the Event Interrupt Policy.
+  @retval Others                 Other error.
+
+**/
+EFI_STATUS
+EFIAPI
+CxlProtocolLibSetEventInterruptPolicy (
+  IN CXL_ENTITY_PROTOCOL                       *CxlEntityProtocol OPTIONAL,
+  IN EFI_PCI_IO_PROTOCOL                       *PciIo OPTIONAL,
+  IN CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
+  );
+
+/**
   Prints the list of CXL Entity Protocols in the system.
 
   @param[in] Verbosity  The verbosity level to use.
