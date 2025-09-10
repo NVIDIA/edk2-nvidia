@@ -881,6 +881,17 @@ CEntryPoint (
 
   // Initialize the Serial Port
   SerialPortInitialize ();
+  CharCount = AsciiSPrint (
+                Buffer,
+                sizeof (Buffer),
+                "%s UEFI firmware (version %s built on %s)\n\r",
+                (CHAR16 *)PcdGetPtr (PcdPlatformFamilyName),
+                (CHAR16 *)PcdGetPtr (PcdUefiVersionString),
+                (CHAR16 *)PcdGetPtr (PcdUefiDateTimeBuiltString)
+                );
+  SerialPortWrite ((UINT8 *)Buffer, CharCount);
+
+  DEBUG_CODE_BEGIN ();
   if (PcdGet64 (PcdNvFdtBlobBase) != 0) {
     CharCount = AsciiSPrint (
                   Buffer,
@@ -894,17 +905,6 @@ CEntryPoint (
     SerialPortWrite ((UINT8 *)Buffer, CharCount);
   }
 
-  CharCount = AsciiSPrint (
-                Buffer,
-                sizeof (Buffer),
-                "%s UEFI firmware (version %s built on %s)\n\r",
-                (CHAR16 *)PcdGetPtr (PcdPlatformFamilyName),
-                (CHAR16 *)PcdGetPtr (PcdUefiVersionString),
-                (CHAR16 *)PcdGetPtr (PcdUefiDateTimeBuiltString)
-                );
-  SerialPortWrite ((UINT8 *)Buffer, CharCount);
-
-  DEBUG_CODE_BEGIN ();
   CharCount = AsciiSPrint (
                 Buffer,
                 sizeof (Buffer),
