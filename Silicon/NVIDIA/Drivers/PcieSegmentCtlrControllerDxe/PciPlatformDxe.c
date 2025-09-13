@@ -18,11 +18,13 @@
 #include <Library/PciHostBridgeLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
+#include <Library/TegraPlatformInfoLib.h>
 #include <Protocol/PciHostBridgeResourceAllocation.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
 #include <Protocol/PciRootBridgeIo.h>
 #include <Protocol/PciIo.h>
 #include <Protocol/PciPlatform.h>
+#include "PcieSegmentCtlrRasComm.h"
 
 #pragma pack(1)
 typedef struct {
@@ -31,7 +33,8 @@ typedef struct {
 } EFI_PCI_ROOT_BRIDGE_DEVICE_PATH;
 #pragma pack ()
 
-BOOLEAN  gRootBridgeCapCfgComplete = FALSE;
+BOOLEAN  gRootBridgeCapCfgComplete      = FALSE;
+BOOLEAN  gRootBridgeEnumerationComplete = FALSE;
 
 EFI_STATUS
 RootPortConfigPcieCapability (
@@ -58,6 +61,65 @@ NotifyPhaseCallBack (
 
   switch (Phase) {
     case EfiPciHostBridgeEndEnumeration:
+      if (!gRootBridgeEnumerationComplete) {
+        Status = gBS->LocateHandleBuffer (ByProtocol, &gNVIDIAPciHostBridgeProtocolGuid, NULL, &NumberOfHandles, &Handles);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to locate host bridge protocols, %r.\r\n", __FUNCTION__, Status));
+          goto handle_case_exit;
+        }
+
+        for (CurrentHandle = 0; CurrentHandle < NumberOfHandles; CurrentHandle++) {
+          NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo = NULL;
+
+          Status = gBS->HandleProtocol (Handles[CurrentHandle], &gNVIDIAPciRootBridgeConfigurationIoProtocolGuid, (VOID **)&RootBridgeCfgIo);
+          if (EFI_ERROR (Status)) {
+            DEBUG ((DEBUG_ERROR, "%a: Failed to get protocol for handle %p, %r.\r\n", __FUNCTION__, Handles[CurrentHandle], Status));
+            break;
+          }
+
+          DEBUG ((
+            DEBUG_INFO,
+            "%a: Notifying RAS - SocketID: %u, ControllerID: %u, RPID: %u\n",
+            __FUNCTION__,
+            RootBridgeCfgIo->SocketID,
+            RootBridgeCfgIo->ControllerID,
+            RootBridgeCfgIo->RpID
+            ));
+
+          Status = PcieNotifyEnumerationCompleteToRas (
+                     RootBridgeCfgIo->SocketID,
+                     RootBridgeCfgIo->ControllerID,
+                     RootBridgeCfgIo->RpID
+                     );
+          if (EFI_ERROR (Status)) {
+            if (TegraGetPlatform () == TEGRA_PLATFORM_SILICON) {
+              DEBUG ((
+                DEBUG_ERROR,
+                "%a: FATAL - RAS notification failed for Skt:%u Ctrl:%u RP:%u: %r\n",
+                __FUNCTION__,
+                RootBridgeCfgIo->SocketID,
+                RootBridgeCfgIo->ControllerID,
+                RootBridgeCfgIo->RpID,
+                Status
+                ));
+              ASSERT (FALSE);
+            } else {
+              DEBUG ((
+                DEBUG_WARN,
+                "%a: RAS notification failed for Skt:%u Ctrl:%u RP:%u: %r (non-silicon, continuing)\n",
+                __FUNCTION__,
+                RootBridgeCfgIo->SocketID,
+                RootBridgeCfgIo->ControllerID,
+                RootBridgeCfgIo->RpID,
+                Status
+                ));
+            }
+          }
+        }
+
+        gRootBridgeEnumerationComplete = TRUE;
+      }
+
       break;
     case EfiPciHostBridgeBeginEnumeration:
       break;

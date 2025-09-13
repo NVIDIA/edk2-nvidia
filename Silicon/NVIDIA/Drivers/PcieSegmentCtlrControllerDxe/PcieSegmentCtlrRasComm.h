@@ -27,7 +27,8 @@
  * @brief PCIe HSP communication commands
  */
 typedef enum {
-  PXIR_FW_READY = 0x1            /* Notification from PXIR-FW that it is ready */
+  PXIR_FW_READY             = 0x1, /* Notification from PXIR-FW that it is ready */
+  PCIE_ENUMERATION_COMPLETE = 0x2  /* Notification that PCIe enumeration is complete */
 } PCIE_HSP_COMMANDS;
 
 /**
@@ -39,6 +40,10 @@ typedef union {
     UINT16     Segment;        /* Segment number of the host bridge */
     BOOLEAN    OsNativeAER;    /* Whether the Error handling is done by the OS or RAS-FW */
   } PxirFwReady;
+  struct {
+    UINT8    ControllerID;     /* Controller ID */
+    UINT8    RPID;             /* Root Port ID */
+  } EnumerationComplete;
 } PCIE_HSP_DATA;
 
 /**
@@ -64,6 +69,23 @@ PcieUpdatePxirReadinessToRas (
   IN UINT32   SegmentCtlrId,
   IN UINT32   Segment,
   IN BOOLEAN  OsNativeAER
+  );
+
+/**
+ * @brief Notify RAS-FW that PCIe enumeration is complete
+ *        Sends notification to the specified socket
+ *
+ * @param SocketID Socket ID (also used as target socket number)
+ * @param ControllerID Controller ID
+ * @param RPID Root Port ID
+ *
+ * @return EFI_STATUS
+ */
+EFI_STATUS
+PcieNotifyEnumerationCompleteToRas (
+  IN UINT8  SocketID,
+  IN UINT8  ControllerID,
+  IN UINT8  RPID
   );
 
 #endif /* __PCIE_SEGMENT_CTLR_RAS_COMM_H__ */

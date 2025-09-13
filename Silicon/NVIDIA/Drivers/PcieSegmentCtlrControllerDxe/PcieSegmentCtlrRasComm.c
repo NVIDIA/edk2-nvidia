@@ -47,3 +47,45 @@ PcieUpdatePxirReadinessToRas (
 
   return Status;
 }
+
+EFI_STATUS
+PcieNotifyEnumerationCompleteToRas (
+  IN UINT8  SocketID,
+  IN UINT8  ControllerID,
+  IN UINT8  RPID
+  )
+{
+  EFI_STATUS                 Status;
+  RAS_FW_INTERFACE           *RasFwInterface;
+  PCIE_HSP_COMM_DATA         *PcieHspCommData;
+  EFI_MM_COMMUNICATE_HEADER  CommunicationHeader;
+
+  RasFwInterface = GetRasFwInterface ();
+  if (RasFwInterface == NULL) {
+    return EFI_UNSUPPORTED;
+  }
+
+  DEBUG ((
+    DEBUG_INFO,
+    "PcieNotifyEnumerationCompleteToRas: Socket: %u, ControllerID: %u, RPID: %u\n",
+    SocketID,
+    ControllerID,
+    RPID
+    ));
+
+  CopyGuid (&(CommunicationHeader.HeaderGuid), &gEfiApeiPcieCommGuid);
+  CommunicationHeader.MessageLength = sizeof (PCIE_HSP_COMM_DATA);
+  PcieHspCommData                   = (PCIE_HSP_COMM_DATA *)(RasFwInterface->RasFwBufferInfo[SocketID].CommBase + sizeof (CommunicationHeader.HeaderGuid) +
+                                                             sizeof (CommunicationHeader.MessageLength));
+
+  PcieHspCommData->Command                               = PCIE_ENUMERATION_COMPLETE;
+  PcieHspCommData->Data.EnumerationComplete.ControllerID = ControllerID;
+  PcieHspCommData->Data.EnumerationComplete.RPID         = RPID;
+
+  Status = RasFwInterface->GuidedComm (SocketID, &CommunicationHeader, &(RasFwInterface->RasFwBufferInfo[SocketID]));
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "PcieNotifyEnumerationCompleteToRas: FAILED: %r\n", Status));
+  }
+
+  return Status;
+}
