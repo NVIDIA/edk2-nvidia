@@ -33,6 +33,7 @@
   UefiBootServicesTableLib
 
 [Pcd]
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType2
 
 [Guids]
 

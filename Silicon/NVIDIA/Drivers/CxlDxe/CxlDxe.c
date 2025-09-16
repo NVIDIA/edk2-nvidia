@@ -22,6 +22,7 @@
 #include <Library/DevicePathLib.h>
 #include <Library/DeviceTreeHelperLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/PcdLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
 #include <Protocol/PciIo.h>
@@ -383,6 +384,11 @@ InitializeCxlDxe (
   )
 {
   EFI_STATUS  Status;
+
+  if (PcdGetBool (PcdSkipCxl)) {
+    DEBUG ((DEBUG_WARN, "%a: Skipping CXL Driver due to PcdSkipCxl being TRUE\n", __FUNCTION__));
+    return EFI_SUCCESS;
+  }
 
   Status = EfiLibInstallDriverBinding (
              ImageHandle,

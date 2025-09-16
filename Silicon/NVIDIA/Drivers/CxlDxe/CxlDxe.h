@@ -11,6 +11,8 @@
 #ifndef __CXL_DXE_H__
 #define __CXL_DXE_H__
 
+#include <Library/DebugLib.h>
+#include <Library/PcdLib.h>
 #include <Library/UefiLib.h>
 
 #include <Protocol/DriverBinding.h>
@@ -72,6 +74,11 @@ REGISTER_CXL_PARSER_FUNCTION_NAME (PARSER_FUNCTION) (\
 {\
   EFI_STATUS  Status;\
   CXL_PARSER_INFO Parser = CREATE_CXL_PARSER (PARSER_FUNCTION);\
+\
+  if (PcdGetBool (PcdSkip##PARSER_FUNCTION)) {\
+    DEBUG ((DEBUG_WARN, "%a: Skipping %a due to %a being TRUE\n", __FUNCTION__, Parser.ParserName, STR(PcdSkip##PARSER_FUNCTION)));\
+    return EFI_SUCCESS;\
+  }\
 \
   Status = CxlDxeRegisterTypeParser (&Parser, PARSER_SKIP_STRING);\
   if (EFI_ERROR (Status)) {\

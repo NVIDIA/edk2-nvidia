@@ -36,6 +36,15 @@
   UefiBootServicesTableLib
   UefiDriverEntryPoint
 
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdSkipCxl
+  gNVIDIATokenSpaceGuid.PcdSkipCxlRootPort
+  gNVIDIATokenSpaceGuid.PcdSkipCxlUpstreamPort
+  gNVIDIATokenSpaceGuid.PcdSkipCxlDownstreamPort
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType1
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType2
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType3
+
 [Protocols]
   gEfiPciIoProtocolGuid                       ## TO_START
   gEfiDevicePathProtocolGuid

@@ -34,6 +34,7 @@
   UefiBootServicesTableLib
 
 [Pcd]
+  gNVIDIATokenSpaceGuid.PcdSkipCxlRootPort
 
 [Guids]
 

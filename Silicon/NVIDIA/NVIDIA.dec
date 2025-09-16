@@ -985,6 +985,15 @@
 #Option to generate GPU PXM _DSD entries.
   gNVIDIATokenSpaceGuid.PcdGenerateGpuPxmInfoDsd|FALSE|BOOLEAN|0x000000B0
 
+#Option to skip CXL parsers
+  gNVIDIATokenSpaceGuid.PcdSkipCxl|FALSE|BOOLEAN|0x0000018F
+  gNVIDIATokenSpaceGuid.PcdSkipCxlRootPort|FALSE|BOOLEAN|0x00000190
+  gNVIDIATokenSpaceGuid.PcdSkipCxlUpstreamPort|FALSE|BOOLEAN|0x00000191
+  gNVIDIATokenSpaceGuid.PcdSkipCxlDownstreamPort|FALSE|BOOLEAN|0x00000192
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType1|FALSE|BOOLEAN|0x00000193
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType2|FALSE|BOOLEAN|0x00000194
+  gNVIDIATokenSpaceGuid.PcdSkipCxlType3|FALSE|BOOLEAN|0x00000195
+
 [PcdsFixedAtBuild,PcdsPatchableInModule,PcdsDynamic,PcdsDynamicEx]
   # User Authentication for BIOS Setup Menu feature
   # Indicate whether the password is cleared.
