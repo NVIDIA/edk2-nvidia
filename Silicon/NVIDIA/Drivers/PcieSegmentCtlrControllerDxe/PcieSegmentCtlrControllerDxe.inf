@@ -23,6 +23,7 @@
   PcieConfigDxe.c
   PcieSegmentCtlrMailbox.c
   PcieSegmentCtlrRasComm.c
+  PcieConfigSupportDxe.c
 
 [Packages]
   ArmPkg/ArmPkg.dec

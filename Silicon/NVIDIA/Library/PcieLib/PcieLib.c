@@ -626,6 +626,65 @@ PcieLibLocatePciCapabilityViaConfig (
 }
 
 /**
+  Get the offset of the next PCI Express Extended Capability matching the given capability ID,
+  using Cfg space MMIO rather than PciIo protocol.
+
+  This function follows the same pattern as PcieLibLocatePciExpressCapability
+  but works directly with config base address instead of PciIo protocol.
+
+  @param[in] CfgBase    Config space base address.
+  @param[in] CapId      Extended capability ID to locate.
+  @param[inout] Offset  Starting offset on entry, found offset on success.
+
+  @retval EFI_SUCCESS            Successfully located capability register block.
+  @retval EFI_INVALID_PARAMETER  CfgBase is 0 or Offset is NULL.
+  @retval EFI_NOT_FOUND          Capability not found.
+
+**/
+EFI_STATUS
+PcieLibLocatePciExpressCapabilityViaConfig (
+  IN     UINT64  CfgBase,
+  IN     UINT16  CapId,
+  IN OUT UINT32  *Offset
+  )
+{
+  UINT32  CapabilityOffset;
+  volatile union {
+    PCI_EXPRESS_EXTENDED_CAPABILITIES_HEADER    Entry;
+    UINT32                                      Uint32;
+  } CapabilityEntry;
+
+  if ((CfgBase == 0) || (Offset == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (*Offset != 0) {
+    CapabilityOffset = *Offset;
+  } else {
+    CapabilityOffset = EFI_PCIE_CAPABILITY_BASE_OFFSET;
+  }
+
+  while (CapabilityOffset != 0) {
+    // Mask it to DWORD alignment per PCI spec
+    CapabilityOffset      &= 0xFFC;
+    CapabilityEntry.Uint32 = MmioRead32 (CfgBase + CapabilityOffset);
+
+    if (CapabilityEntry.Uint32 == MAX_UINT32) {
+      break;
+    }
+
+    if (CapabilityEntry.Entry.CapabilityId == CapId) {
+      *Offset = CapabilityOffset;
+      return EFI_SUCCESS;
+    }
+
+    CapabilityOffset = CapabilityEntry.Entry.NextCapabilityOffset;
+  }
+
+  return EFI_NOT_FOUND;
+}
+
+/**
   Get the Device Port Type of the Pcie device.
 
   @param[in] PciIo            Pci Io Protocol.

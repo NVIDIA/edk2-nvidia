@@ -482,6 +482,29 @@ PcieLibLocatePciCapabilityViaConfig (
   );
 
 /**
+  Get the offset of the next PCI Express Extended Capability matching the given capability ID,
+  using Cfg space MMIO rather than PciIo protocol.
+
+  This function follows the same pattern as PcieLibLocatePciExpressCapability
+  but works directly with config base address instead of PciIo protocol.
+
+  @param[in] CfgBase    Config space base address.
+  @param[in] CapId      Extended capability ID to locate.
+  @param[inout] Offset  Starting offset on entry, found offset on success.
+
+  @retval EFI_SUCCESS            Successfully located capability register block.
+  @retval EFI_INVALID_PARAMETER  CfgBase is 0 or Offset is NULL.
+  @retval EFI_NOT_FOUND          Capability not found.
+
+**/
+EFI_STATUS
+PcieLibLocatePciExpressCapabilityViaConfig (
+  IN     UINT64  CfgBase,
+  IN     UINT16  CapId,
+  IN OUT UINT32  *Offset
+  );
+
+/**
   Get the Device Port Type of the Pcie device.
 
   @param[in] PciIo            Pci Io Protocol.
