@@ -121,6 +121,8 @@ typedef struct {
 #define T410_PCIE_ECAM_PROP_LEN                    4
 #define T410_PCIE_RANGES_PREF_NONPREF_PROP_LEN     14
 #define T410_PCIE_RANGES_IO_PREF_NONPREF_PROP_LEN  21
+#define T410_PCIE_IOMMU_MAP_PROP_LEN               4
+#define T410_PCIE_MSI_MAP_PROP_LEN                 4
 
 //
 // CXL_BRG register offsets.  The bank is shared by every root port

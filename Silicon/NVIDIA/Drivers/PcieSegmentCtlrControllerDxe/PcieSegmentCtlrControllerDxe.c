@@ -1571,6 +1571,7 @@ UpdatePcieNode (
   UINT32                            Tmp32;
   INT32                             NodeOffset;
   INT32                             Length;
+  UINT32                            Segment;
 
   RegisterCount = ARRAY_SIZE (RegisterData);
   Status        = DeviceTreeGetRegisters (SegmentCtlrNodeOffset, RegisterData, &RegisterCount);
@@ -1592,6 +1593,43 @@ UpdatePcieNode (
   EcamBase  = EcamBase << 32;
   EcamBase |= MmioRead32 (CxlBrgBase + NV_CXL_BRG_ECAM_BASE_LO_0);
   DEBUG ((DEBUG_VERBOSE, "Skt-%u:SegmentCtlr-%u: ECAM Base Addr = 0x%llx\n", Socket, SegmentCtlrId, EcamBase));
+
+  Status = DeviceTreeGetNodePropertyValue32 (SegmentCtlrNodeOffset, "linux,pci-domain", &Segment);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "Unexpected format for \"linux,pci-domain\" property\n"));
+    return EFI_UNSUPPORTED;
+  }
+
+  DEBUG ((DEBUG_INFO, "Segment = %u\n", Segment));
+
+  /* Patch "linux,pci-domain" property */
+  Tmp32  = CpuToFdt32 (Segment);
+  Status = DeviceTreeSetNodeProperty (SegmentCtlrNodeOffset, "linux,pci-domain", &Tmp32, sizeof (Tmp32));
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "Failed to update \"linux,pci-domain\" property: %r\n", Status));
+    return EFI_UNSUPPORTED;
+  }
+
+  /* Patch "iommu-map" entry */
+  Status = DeviceTreeGetNodeProperty (SegmentCtlrNodeOffset, "iommu-map", (CONST VOID **)&Property, (UINT32 *)&Length);
+  if (EFI_ERROR (Status) || (Length != sizeof (Tmp32) * T410_PCIE_IOMMU_MAP_PROP_LEN)) {
+    DEBUG ((DEBUG_ERROR, "Unexpected \"iommu-map\" property. Length = %d\n", Length));
+    return EFI_UNSUPPORTED;
+  }
+
+  DEBUG ((DEBUG_INFO, "Patching \"iommu-map\" entry with Segment = %u\n", Segment));
+  ((UINT32 *)Property)[2] = CpuToFdt32 (Segment << 16);
+
+  /* Patch "msi-map" entry*/
+  Status = DeviceTreeGetNodeProperty (SegmentCtlrNodeOffset, "msi-map", (CONST VOID **)&Property, (UINT32 *)&Length);
+  if (EFI_ERROR (Status) || (Length != sizeof (Tmp32) * T410_PCIE_MSI_MAP_PROP_LEN)) {
+    DEBUG ((DEBUG_ERROR, "Unexpected \"msi-map\" property. Length = %d\n", Length));
+    return EFI_UNSUPPORTED;
+  }
+
+  DEBUG ((DEBUG_INFO, "Patching \"msi-map\" entry with Segment = %u\n", Segment));
+  ((UINT32 *)Property)[0] = CpuToFdt32 (Segment << 16);
+  ((UINT32 *)Property)[2] = CpuToFdt32 (Segment << 16);
 
   FdtForEachSubnode (NodeOffset, Dtb, SegmentCtlrNodeOffset) {
     UINT32  RpId;
