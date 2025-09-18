@@ -37,6 +37,7 @@
   BpmpSsdtSocket3_TH500.asl
   SsdtTpm_TH500.asl
   Dsdt_T410.asl
+  SsdtSocket1_T410.asl
   SsdtLfa_T410.asl
 
 [Packages]

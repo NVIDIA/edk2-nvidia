@@ -66,6 +66,10 @@ extern AML_OFFSET_TABLE_ENTRY  SSDT_BPMP_S3_OffsetTable[];
 extern unsigned char  dsdt_t410_aml_code[];
 // #include "Dsdt_T410.offset.h"
 extern AML_OFFSET_TABLE_ENTRY  DSDT_T410_OffsetTable[];
+// #include "SsdtSocket1_T410.hex"
+extern unsigned char  ssdtsocket1_t410_aml_code[];
+// #include "SsdtSocket1_T410.offset.h"
+extern AML_OFFSET_TABLE_ENTRY  SSDT_T410_S1_OffsetTable[];
 
 // #include "SdcTemplate.hex"
 extern unsigned char  sdctemplate_aml_code[];
@@ -194,11 +198,13 @@ STATIC AML_OFFSET_TABLE_ENTRY  *OffsetTableArray_TH500[] = {
 */
 
 STATIC EFI_ACPI_DESCRIPTION_HEADER  *AcpiTableArray_T410[] = {
-  (EFI_ACPI_DESCRIPTION_HEADER *)dsdt_t410_aml_code
+  (EFI_ACPI_DESCRIPTION_HEADER *)dsdt_t410_aml_code,
+  (EFI_ACPI_DESCRIPTION_HEADER *)ssdtsocket1_t410_aml_code
 };
 
 STATIC AML_OFFSET_TABLE_ENTRY  *OffsetTableArray_T410[] = {
-  DSDT_T410_OffsetTable
+  DSDT_T410_OffsetTable,
+  SSDT_T410_S1_OffsetTable
 };
 
 /** Acpi table list parser function.
@@ -343,6 +349,11 @@ AcpiTableListParser (
     for (SocketId = 1; SocketId <= MaxSocket; SocketId++) {
       Status = MpCoreInfoGetSocketInfo (SocketId, NULL, NULL, NULL, NULL, NULL);
       if (!EFI_ERROR (Status)) {
+        if (SocketId >= ArraySize) {
+          DEBUG ((DEBUG_ERROR, "%a: SocketId %u is greater than Acpi ArraySize %u\n", __FUNCTION__, SocketId, ArraySize));
+          break;
+        }
+
         NewAcpiTable.AcpiTableData = (EFI_ACPI_DESCRIPTION_HEADER *)AcpiTableArray[SocketId];
 
         Status = NvAddAcpiTableGenerator (ParserHandle, &NewAcpiTable);

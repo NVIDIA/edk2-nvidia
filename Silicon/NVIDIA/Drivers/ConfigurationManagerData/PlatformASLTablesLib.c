@@ -1,7 +1,7 @@
 /** @file
   Include the needed generated files from PlatformASLTablesLib and ASLTemplateTablesLib
 
-  SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -32,6 +32,8 @@
 
 #include "Dsdt_T410.hex"
 #include "Dsdt_T410.offset.h"
+#include "SsdtSocket1_T410.hex"
+#include "SsdtSocket1_T410.offset.h"
 
 #include "SdcTemplate.offset.h"
 #include "I2cTemplate.offset.h"

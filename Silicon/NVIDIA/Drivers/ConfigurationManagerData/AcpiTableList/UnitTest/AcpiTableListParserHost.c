@@ -13,6 +13,7 @@ unsigned char  dsdt_t234_aml_code[]             = { 0 };
 unsigned char  dsdt_t264_aml_code[]             = { 0 };
 unsigned char  dsdt_th500_aml_code[]            = { 0 };
 unsigned char  dsdt_t410_aml_code[]             = { 0 };
+unsigned char  ssdtsocket1_t410_aml_code[]      = { 0 };
 unsigned char  ssdtsocket1_th500_aml_code[]     = { 0 };
 unsigned char  ssdtsocket2_th500_aml_code[]     = { 0 };
 unsigned char  ssdtsocket3_th500_aml_code[]     = { 0 };
@@ -34,6 +35,9 @@ AML_OFFSET_TABLE_ENTRY  DSDT_TH500_OffsetTable[] = {
   { NULL, 0, 0, 0 }
 };
 AML_OFFSET_TABLE_ENTRY  DSDT_T410_OffsetTable[] = {
+  { NULL, 0, 0, 0 }
+};
+AML_OFFSET_TABLE_ENTRY  SSDT_T410_S1_OffsetTable[] = {
   { NULL, 0, 0, 0 }
 };
 AML_OFFSET_TABLE_ENTRY  SSDT_TH500_S1_OffsetTable[] = {
