@@ -1,6 +1,6 @@
 /** @file
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2020-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -12,12 +12,21 @@
 #include <Uefi/UefiBaseType.h>
 #include <Protocol/HardwareInterrupt.h>
 
-#define DEVICETREE_TO_ACPI_SPI_INTERRUPT_OFFSET  0x20
-#define DEVICETREE_TO_ACPI_PPI_INTERRUPT_OFFSET  0x10
+#define DEVICETREE_TO_ACPI_SPI_INTERRUPT_OFFSET           0x20
+#define DEVICETREE_TO_ACPI_PPI_INTERRUPT_OFFSET           0x10
+#define DEVICETREE_TO_ACPI_EXTENDED_SPI_INTERRUPT_OFFSET  0x1000
 #define DEVICETREE_TO_ACPI_INTERRUPT_NUM(InterruptData) \
-  (InterruptData.Interrupt + (InterruptData.Type == INTERRUPT_SPI_TYPE ? \
-                                                 DEVICETREE_TO_ACPI_SPI_INTERRUPT_OFFSET :\
-                                                 DEVICETREE_TO_ACPI_PPI_INTERRUPT_OFFSET))
+  (InterruptData.Interrupt + (InterruptData.Type == INTERRUPT_SPI_TYPE ?\
+                                DEVICETREE_TO_ACPI_SPI_INTERRUPT_OFFSET :\
+                                (InterruptData.Type == INTERRUPT_PPI_TYPE ?\
+                                   DEVICETREE_TO_ACPI_PPI_INTERRUPT_OFFSET :\
+                                   (InterruptData.Type == INTERRUPT_EXTENDED_SPI_TYPE ?\
+                                      DEVICETREE_TO_ACPI_EXTENDED_SPI_INTERRUPT_OFFSET :\
+                                      0\
+                                   )\
+                                )\
+                             )\
+  )
 #define NVIDIA_DEVICE_TREE_COMPATIBLE_MAX_STRING_LEN  32
 
 #define NVIDIA_DEVICE_TREE_PHANDLE_INVALID  MAX_UINT32
@@ -26,6 +35,7 @@
 typedef enum {
   INTERRUPT_SPI_TYPE,
   INTERRUPT_PPI_TYPE,
+  INTERRUPT_EXTENDED_SPI_TYPE,
   INTERRUPT_MAX_TYPE
 } NVIDIA_DEVICE_TREE_INTERRUPT_TYPE;
 
