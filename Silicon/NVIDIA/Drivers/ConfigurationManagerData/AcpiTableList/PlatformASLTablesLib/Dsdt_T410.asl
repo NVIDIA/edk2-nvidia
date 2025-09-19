@@ -17,6 +17,40 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
 {
   Scope(_SB)
   {
+    Device (PSC0)
+    {
+      Name (_HID, "NVDA2026")
+      Name (_UID, 0)
+      Name (_CCA, 1)
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (ResourceConsumer,
+                     ,
+                     MinFixed,
+                     MaxFixed,
+                     NonCacheable,
+                     ReadWrite,
+                     0x0,                              // Granularity
+                     T410_PSC_MBOX_VM_BASE_SOCKET_0,   // Range Minimum
+                     T410_PSC_MBOX_LIMIT_SOCKET_0,     // Range Maximum
+                     0x0,                              // Translation Offset
+                     T410_PSC_MBOX_TOTAL_SIZE          // Length
+                     )
+        Interrupt(ResourceConsumer, Level, ActiveHigh, Exclusive) {
+            T410_PSC_MBOX_VM0_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM1_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM2_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM3_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM4_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM5_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM6_INTR_SOCKET_0,
+            T410_PSC_MBOX_VM7_INTR_SOCKET_0
+        }
+      })
+      Method (_STA) {
+        Return (0xF)
+      }
+    }
+
     //---------------------------------------------------------------------
     // SMMU0_CMDQV @ 0xfe1506000000
     //---------------------------------------------------------------------

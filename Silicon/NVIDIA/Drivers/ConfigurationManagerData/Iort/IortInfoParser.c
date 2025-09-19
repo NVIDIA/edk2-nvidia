@@ -214,6 +214,7 @@ AddIortPropNodes (
 
   ItsNodePresent    = FALSE;
   CompatibleInfo[1] = NULL;
+  RegisterArray     = NULL;
 
   for ( ; DevMap->Compatibility != NULL; DevMap++) {
     CompatibleInfo[0] = DevMap->Compatibility;
@@ -262,28 +263,30 @@ AddIortPropNodes (
       // The reg property is mandatory with requested entries
       NumberOfRegisters = 0;
       Status            = DeviceTreeGetRegisters (NodeOffset, NULL, &NumberOfRegisters);
-      if (EFI_ERROR (Status) && (Status != EFI_BUFFER_TOO_SMALL)) {
+      if (EFI_ERROR (Status) && (Status != EFI_BUFFER_TOO_SMALL) && (Status != EFI_NOT_FOUND)) {
         DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get register count for %a node\n", __FUNCTION__, Status, DevMap->Compatibility));
         continue;
       }
 
-      if (NumberOfRegisters == 0) {
-        DEBUG ((DEBUG_ERROR, "%a: Found zero registers for %a node\n", __FUNCTION__, DevMap->Compatibility));
-        Status = EFI_DEVICE_ERROR;
-        continue;
-      }
+      if (Status != EFI_NOT_FOUND) {
+        if (NumberOfRegisters == 0) {
+          DEBUG ((DEBUG_ERROR, "%a: Found zero registers for %a node\n", __FUNCTION__, DevMap->Compatibility));
+          Status = EFI_DEVICE_ERROR;
+          continue;
+        }
 
-      RegisterArray = (NVIDIA_DEVICE_TREE_REGISTER_DATA  *)AllocatePool (sizeof (NVIDIA_DEVICE_TREE_REGISTER_DATA) * NumberOfRegisters);
-      if (RegisterArray == NULL) {
-        DEBUG ((DEBUG_ERROR, "%a: Failed to allocate space for %u registers for %a node\n", __FUNCTION__, NumberOfRegisters, DevMap->Compatibility));
-        Status = EFI_OUT_OF_RESOURCES;
-        continue;
-      }
+        RegisterArray = (NVIDIA_DEVICE_TREE_REGISTER_DATA  *)AllocatePool (sizeof (NVIDIA_DEVICE_TREE_REGISTER_DATA) * NumberOfRegisters);
+        if (RegisterArray == NULL) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to allocate space for %u registers for %a node\n", __FUNCTION__, NumberOfRegisters, DevMap->Compatibility));
+          Status = EFI_OUT_OF_RESOURCES;
+          continue;
+        }
 
-      Status = DeviceTreeGetRegisters (NodeOffset, RegisterArray, &NumberOfRegisters);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get registers for %a node\n", __FUNCTION__, Status, DevMap->Compatibility));
-        continue;
+        Status = DeviceTreeGetRegisters (NodeOffset, RegisterArray, &NumberOfRegisters);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get registers for %a node\n", __FUNCTION__, Status, DevMap->Compatibility));
+          continue;
+        }
       }
 
       DualSmmuPresent = 0;
@@ -379,6 +382,7 @@ AllocatePropNode:
 
         PropNode->RegCount = NumberOfRegisters;
         PropNode->RegArray = &RegisterArray[Indx];
+
         CopyMem (&PropNode->MsiProp, &MsiProp, sizeof (MsiProp));
         CopyMem (&PropNode->IommusProp, &IommusProp, sizeof (IommusProp));
         CopyMem (&PropNode->IommuMapProp, &IommuMapProp, sizeof (IommuMapProp));
@@ -1713,6 +1717,8 @@ STATIC CONST IORT_DEVICE_NODE_MAP  mIortDevTypeMap[] = {
   { EArmObjNamedComponent, "nvidia,th500-soc-hwpm", SetupIortNodeForNComp,    NULL,            "\\_SB_.HWP0", 0 },
   { EArmObjNamedComponent, "nvidia,t410-soc-hwpm",  SetupIortNodeForNComp,    NULL,            "\\_SB_.HWP0", 0 },
   { EArmObjNamedComponent, "nvidia,th500-psc",      SetupIortNodeForNComp,    NULL,            "\\_SB_.PSC0", 0 },
+  { EArmObjNamedComponent, "nvidia,t410-psc",       SetupIortNodeForNComp,    "socket0_psc",   "\\_SB_.PSC0", 0 },
+  { EArmObjNamedComponent, "nvidia,t410-psc",       SetupIortNodeForNComp,    "socket1_psc",   "\\_SB_.PSC1", 0 },
   { EArmObjPmcg,           "arm,smmu-v3-pmcg",      SetupIortNodeForPmcg,     NULL,            NULL,          0 },
   // { EArmObjNamedComponent, "nvidia,tegra194-rce",    SetupIortNodeForNComp,     NULL,          "\\_SB_.RCE0",    0 },
   // { EArmObjNamedComponent, "nvidia,tegra234-vi",     SetupIortNodeForNComp,     "tegra-vi0",   "\\_SB_.VI00",    0 },
