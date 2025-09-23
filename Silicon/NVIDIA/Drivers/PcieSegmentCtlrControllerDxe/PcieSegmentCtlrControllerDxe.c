@@ -2123,7 +2123,7 @@ ParseRpNode (
     Status = DeviceTreeGetNodePropertyValue32 (RpNodeOffset, "c2c-agent", &C2cAgentId);
     if (!EFI_ERROR (Status)) {
       DEBUG ((DEBUG_INFO, "C2C Init Required for RP:%u\n", RpId));
-      Status = C2cGetPartition (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &RpInfo->C2cProtocol.Partitions);
+      Status = C2cGetPartition (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &RpInfo->C2cProtocol.Partitions, &RpInfo->C2cProtocol.LinkEnableMask);
       if (EFI_ERROR (Status)) {
         DEBUG ((DEBUG_ERROR, "%a: Unable to get C2C partition (%r)\r\n", __FUNCTION__, Status));
         RpInfo->C2cInitRequired = FALSE;

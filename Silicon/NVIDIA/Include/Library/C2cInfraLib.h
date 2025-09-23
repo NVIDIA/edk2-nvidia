@@ -22,12 +22,12 @@ typedef struct {
 } NVDA_GPU_MEMORY_REGION;
 
 /**
-  Determine if C2C initialization is required for the current platform/configuration.
+  Determine if C2C initialization is required for the current boot.
 
-  This function evaluates platform state (e.g., connectivity mode scratch register)
-  to decide if C2C link initialization should be performed.
+  The decision is platform/configuration dependent and may consider
+  platform type, policy, and connectivity settings.
 
-  @retval TRUE   C2C initialization is required.
+  @retval TRUE   C2C initialization should be performed.
   @retval FALSE  C2C initialization is not required.
 **/
 BOOLEAN
@@ -37,24 +37,19 @@ C2cInitRequired (
   );
 
 /**
-  Get the GPU memory region corresponding to a given Socket/SEGMENT_CTLR/RP.
+  Get the GPU memory region for a given (Socket, SEGMENT_CTLR, Root Port).
 
-  This function determines which GPU (0-3) is connected to the specified
-  `SegmentCtlrId` and root port `RpId` on a given `Socket`, and returns the
-  associated GPU memory base and size.
+  Returns the base address and size of the GPU memory window wired to the
+  specified tuple. The mapping source and valid index ranges are
+  platform-specific; callers must pass indices valid for the platform.
 
-  - If C2C initialization is required (GRS mode indicates 1GPU/2GPU), the
-    mapping is derived from `SCRATCH_GRS_COH_GPU_MAP_REG_OFFSET` fields.
-  - Otherwise, it uses `SCRATCH_PEX_CONNECTIVITY_REG_OFFSET` and the
-    per-SEGMENT_CTLR bitfields to identify the GPU presence for that SEGMENT_CTLR.
-
-  @param[in]  Socket           Socket index (0..T410_MAX_SOCKETS-1).
-  @param[in]  SegmentCtlrId          SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLRS-1).
-  @param[in]  RpId             Root Port index (0..T410_MAX_RP-1).
-  @param[out] GpuMemoryRegion  On success, filled with GPU memory base and size.
+  @param[in]  Socket           Socket index.
+  @param[in]  SegmentCtlrId          SEGMENT_CTLR index.
+  @param[in]  RpId             Root Port index.
+  @param[out] GpuMemoryRegion  On success, receives GPU memory base and size.
 
   @retval EFI_SUCCESS           Mapping found and `GpuMemoryRegion` populated.
-  @retval EFI_INVALID_PARAMETER Input parameters are invalid.
+  @retval EFI_INVALID_PARAMETER Any input is invalid or NULL where required.
   @retval EFI_NOT_FOUND         No GPU mapped to the given Socket/SEGMENT_CTLR/RP.
 **/
 EFI_STATUS
@@ -67,27 +62,24 @@ C2cGetGpuMemoryRegion (
   );
 
 /**
-  Determine the C2C partition for a given Socket/SEGMENT_CTLR/Root Port tuple.
+  Determine the C2C partition for a given (Socket, SEGMENT_CTLR, Root Port) and
+  return the corresponding link-enable mask.
 
-  This function identifies whether the specified `SegmentCtlrId` and `RpId`
-  correspond to GPU0 or GPU1 using the GRS GPU map register, and then scans
-  the connectivity scratch register ports to locate a port that reflects the
-  same GPU presence. The partition is selected based on the port range:
+  Selects the partition corresponding to the GPU wiring for the specified
+  tuple. Also returns a link-enable mask for the selected partition. If both
+  partitions are selected, the mask encodes both partitions (lower bits for
+  partition 0, upper bits for partition 1). Exact bit layout is
+  platform-defined.
 
-  - Ports [C2C_PORT_PARTITION_0_START..C2C_PORT_PARTITION_0_END] -> CmdC2cPartition0
-  - Ports [C2C_PORT_PARTITION_1_START..C2C_PORT_PARTITION_1_END] -> CmdC2cPartition1
+  @param[in]  Socket         Socket index.
+  @param[in]  SegmentCtlrId        SEGMENT_CTLR index.
+  @param[in]  RpId           Root Port index.
+  @param[out] Partition      On success, receives the selected partition.
+  @param[out] LinkEnableMask On success, receives the link-enable mask.
 
-  If no matching port is found reflecting the present GPU, the function
-  returns EFI_NOT_FOUND with `Partition` set to CmdC2cPartitionNone.
-
-  @param[in]  Socket     Socket index (0..T410_MAX_SOCKETS-1).
-  @param[in]  SegmentCtlrId    SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
-  @param[in]  RpId       Root Port index (0..T410_MAX_RP_PER_SEGMENT_CTLR-1).
-  @param[out] Partition  On success, receives the selected partition.
-
-  @retval EFI_SUCCESS           Matching port found and partition set.
-  @retval EFI_INVALID_PARAMETER Input parameters are invalid.
-  @retval EFI_NOT_FOUND         No matching port for the present GPU.
+  @retval EFI_SUCCESS           Partition (and mask) identified and returned.
+  @retval EFI_INVALID_PARAMETER Any input is invalid or NULL where required.
+  @retval EFI_NOT_FOUND         No matching partition for the present wiring.
 **/
 EFI_STATUS
 EFIAPI
@@ -95,7 +87,8 @@ C2cGetPartition (
   IN  UINT32              Socket,
   IN  UINT32              SegmentCtlrId,
   IN  UINT32              RpId,
-  OUT MRQ_C2C_PARTITIONS  *Partition
+  OUT MRQ_C2C_PARTITIONS  *Partition,
+  OUT UINT32              *LinkEnableMask
   );
 
 #endif // __C2C_INFRA_LIB_H__

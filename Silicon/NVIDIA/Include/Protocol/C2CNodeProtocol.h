@@ -14,7 +14,7 @@
 
 #define NVIDIA_C2C_NODE_PROTOCOL_GUID \
   { \
-  0x50740212, 0xd769, 0x4b70, { 0xaf, 0x49, 0x3d, 0xa2, 0x95, 0x4b, 0xe2, 0xca } \
+  0x1f768035, 0x5aec, 0x49a2, { 0xa0, 0x51, 0xb1, 0xd9, 0x80, 0x08, 0x92, 0x47 } \
   }
 
 #define C2C_STATUS_INIT_NOT_STARTED         0
@@ -71,6 +71,7 @@ struct _NVIDIA_C2C_NODE_PROTOCOL {
   C2C_NODE_INIT         Init;
   UINT32                BpmpPhandle;
   MRQ_C2C_PARTITIONS    Partitions;
+  UINT32                LinkEnableMask;
 };
 
 extern EFI_GUID  gNVIDIAC2cNodeProtocolGuid;

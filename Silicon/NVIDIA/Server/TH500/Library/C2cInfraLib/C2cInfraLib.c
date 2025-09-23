@@ -27,12 +27,15 @@ STATIC UINT64  T410SocketGpuMemoryBaseAddr[T410_MAX_SOCKETS] = {
 };
 
 /**
-  Determine if C2C initialization is required for the current platform/configuration.
+  Determine whether C2C initialization must be performed for the current boot.
 
-  This function evaluates platform state (e.g., connectivity mode scratch register)
-  to decide if C2C link initialization should be performed.
+  Behavior:
+  - Inspects `SCRATCH_GRS_CONNECTIVITY_REG_OFFSET` on the primary
+    socket and returns TRUE if either partition (PART0 or PART1) is configured
+    for a GPU mode (`SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU0/1`). If neither
+    partition advertises a GPU mode, returns FALSE.
 
-  @retval TRUE   C2C initialization is required.
+  @retval TRUE   C2C initialization is required for this configuration.
   @retval FALSE  C2C initialization is not required.
 **/
 BOOLEAN
@@ -44,13 +47,25 @@ C2cInitRequired (
   UINTN  ConnectivityMode;
 
   // C2C Connectivity is supposed to be same on both sockets.
+  // Check if C2C is enabled on any of the partitions.
   ConnectivityMode = MmioBitFieldRead32 (
                        T410SocketScratchBaseAddr[T410_PRIMARY_SOCKET] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
-                       SCRATCH_GRS_CONNECTIVITY_MODE_BIT_START,
-                       SCRATCH_GRS_CONNECTIVITY_MODE_BIT_END
+                       SCRATCH_GRS_CONNECTIVITY_PART0_MODE_BIT_START,
+                       SCRATCH_GRS_CONNECTIVITY_PART0_MODE_BIT_END
                        );
-  if ((ConnectivityMode == SCRATCH_GRS_CONNECTIVITY_MODE_1GPU) ||
-      (ConnectivityMode == SCRATCH_GRS_CONNECTIVITY_MODE_2GPU))
+  if ((ConnectivityMode == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU0) ||
+      (ConnectivityMode == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU1))
+  {
+    return TRUE;
+  }
+
+  ConnectivityMode = MmioBitFieldRead32 (
+                       T410SocketScratchBaseAddr[T410_PRIMARY_SOCKET] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
+                       SCRATCH_GRS_CONNECTIVITY_PART1_MODE_BIT_START,
+                       SCRATCH_GRS_CONNECTIVITY_PART1_MODE_BIT_END
+                       );
+  if ((ConnectivityMode == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU0) ||
+      (ConnectivityMode == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU1))
   {
     return TRUE;
   }
@@ -59,25 +74,29 @@ C2cInitRequired (
 }
 
 /**
-  Get the GPU memory region corresponding to a given Socket/SEGMENT_CTLR/RP.
+  Get the GPU memory region corresponding to a given Socket/SEGMENT_CTLR/Root Port.
 
-  This function determines which GPU (0-3) is connected to the specified
-  `SegmentCtlrId` and root port `RpId` on a given `Socket`, and returns the
-  associated GPU memory base and size.
+  Determines which GPU instance (GPU0..GPU3) is wired to the specified
+  `SegmentCtlrId` and `RpId` on `Socket`, and returns its memory window
+  (base, length). The memory base is computed from the per-socket GPU
+  memory region base with an offset of `N * T410_GPU_MEMORY_REGION_SIZE`,
+  where N is the GPU index (0..3).
 
-  - If C2C initialization is required (GRS mode indicates 1GPU/2GPU), the
-    mapping is derived from `SCRATCH_GRS_COH_GPU_MAP_REG_OFFSET` fields.
-  - Otherwise, it uses `SCRATCH_PEX_CONNECTIVITY_REG_OFFSET` and the
-    per-SEGMENT_CTLR bitfields to identify the GPU presence for that SEGMENT_CTLR.
+  Source of truth for wiring:
+  - If C2C initialization is required (see C2cInitRequired), the mapping is
+    read from `SCRATCH_GRS_COH_GPU_MAP_REG_OFFSET` (GPUx_SEGMENT_CTLR and GPUx_RP
+    bitfields).
+  - Otherwise, the mapping falls back to `SCRATCH_PEX_CONNECTIVITY_REG_OFFSET`
+    per-SEGMENT_CTLR bitfields, which identify GPU0..GPU3 presence for that SEGMENT_CTLR.
 
   @param[in]  Socket           Socket index (0..T410_MAX_SOCKETS-1).
   @param[in]  SegmentCtlrId          SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
-  @param[in]  RpId             Root Port index (0..T410_MAX_RP-1).
-  @param[out] GpuMemoryRegion  On success, filled with GPU memory base and size.
+  @param[in]  RpId             Root Port index (0..T410_MAX_RP_PER_SEGMENT_CTLR-1).
+  @param[out] GpuMemoryRegion  On success, receives GPU memory base and length.
 
   @retval EFI_SUCCESS           Mapping found and `GpuMemoryRegion` populated.
-  @retval EFI_INVALID_PARAMETER Input parameters are invalid.
-  @retval EFI_NOT_FOUND         No GPU mapped to the given Socket/SEGMENT_CTLR/RP.
+  @retval EFI_INVALID_PARAMETER Any input is out of range or NULL where required.
+  @retval EFI_NOT_FOUND         No GPU is mapped to the given (Socket,SEGMENT_CTLR,RP).
 **/
 EFI_STATUS
 EFIAPI
@@ -194,27 +213,33 @@ C2cGetGpuMemoryRegion (
 }
 
 /**
-  Determine the C2C partition for a given Socket/SEGMENT_CTLR/Root Port tuple.
+  Determine the C2C partition for a given (Socket, SEGMENT_CTLR, Root Port) and
+  return the corresponding link-enable mask.
 
-  This function identifies whether the specified `SegmentCtlrId` and `RpId`
-  correspond to GPU0 or GPU1 using the GRS GPU map register, and then scans
-  the connectivity scratch register ports to locate a port that reflects the
-  same GPU presence. The partition is selected based on the port range:
+  Flow:
+  - Identify which GPU (GPU0/GPU1) is present for the (SEGMENT_CTLR, RP) using
+    `SCRATCH_GRS_COH_GPU_MAP_REG_OFFSET`.
+  - Select the partition by checking PART0/PART1 GPU mode in
+    `SCRATCH_GRS_CONNECTIVITY_REG_OFFSET` and correlating to the GPU identity:
+      - If PART0 advertises the matching GPUx, choose CmdC2cPartition0.
+      - If PART1 advertises the matching GPUx, choose CmdC2cPartition1.
+      - If both advertise the matching GPUx, choose CmdC2cPartitionBoth.
+  - Read per-partition link disable masks from
+    `SCRATCH_GRS_CONNECTIVITY_REG_OFFSET`, convert to link-enable masks by
+    inverting the lower LINK_ENABLE_MASK_BITS_PER_PARTITION bits, and return
+    the enable mask for the selected partition. If both partitions are
+    selected, pack the masks as: lower bits for partition 0, upper bits for
+    partition 1 (shifted by LINK_ENABLE_MASK_BITS_PER_PARTITION).
 
-  - Ports [C2C_PORT_PARTITION_0_START..C2C_PORT_PARTITION_0_END] -> CmdC2cPartition0
-  - Ports [C2C_PORT_PARTITION_1_START..C2C_PORT_PARTITION_1_END] -> CmdC2cPartition1
+  @param[in]  Socket         Socket index (0..T410_MAX_SOCKETS-1).
+  @param[in]  SegmentCtlrId        SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
+  @param[in]  RpId           Root Port index (0..T410_MAX_RP_PER_SEGMENT_CTLR-1).
+  @param[out] Partition      On success, receives the selected partition.
+  @param[out] LinkEnableMask On success, receives the link-enable mask.
 
-  If no matching port is found reflecting the present GPU, the function
-  returns EFI_NOT_FOUND with `Partition` set to CmdC2cPartitionNone.
-
-  @param[in]  Socket     Socket index (0..T410_MAX_SOCKETS-1).
-  @param[in]  SegmentCtlrId    SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
-  @param[in]  RpId       Root Port index (0..T410_MAX_RP_PER_SEGMENT_CTLR-1).
-  @param[out] Partition  On success, receives the selected partition.
-
-  @retval EFI_SUCCESS           Matching port found and partition set.
-  @retval EFI_INVALID_PARAMETER Input parameters are invalid.
-  @retval EFI_NOT_FOUND         No matching port for the present GPU.
+  @retval EFI_SUCCESS           Partition (and mask) identified and returned.
+  @retval EFI_INVALID_PARAMETER Any input is out of range or NULL where required.
+  @retval EFI_NOT_FOUND         No partition matches the present GPU mapping.
 **/
 EFI_STATUS
 EFIAPI
@@ -222,15 +247,16 @@ C2cGetPartition (
   IN  UINT32              Socket,
   IN  UINT32              SegmentCtlrId,
   IN  UINT32              RpId,
-  OUT MRQ_C2C_PARTITIONS  *Partition
+  OUT MRQ_C2C_PARTITIONS  *Partition,
+  OUT UINT32              *LinkEnableMask
   )
 {
   BOOLEAN  IsGpu0Present;
   BOOLEAN  IsGpu1Present;
-  UINT32   PortVal;
-  UINTN    BitStart;
-  UINTN    BitEnd;
-  UINTN    Port;
+  UINTN    ConnectivityMode0;
+  UINTN    ConnectivityMode1;
+  UINT32   LinkEnableMask0;
+  UINT32   LinkEnableMask1;
 
   if (Socket >= T410_MAX_SOCKETS) {
     return EFI_INVALID_PARAMETER;
@@ -264,96 +290,68 @@ C2cGetPartition (
                      SCRATCH_GRS_COH_GPU1_RP_BIT_END
                      ) == RpId);
 
-  for (Port = C2C_PORT_PARTITION_0_START; Port <= C2C_PORT_PARTITION_0_END; Port++) {
-    switch (Port) {
-      case C2C_PORT_PARTITION_0_START:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT0_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT0_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_0_START + 1:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT1_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT1_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_0_START + 2:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT2_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT2_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_0_START + 3:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT3_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT3_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_0_START + 4:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT4_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT4_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_0_START + 5:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT5_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT5_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_0_START + 6:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT6_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT6_BIT_END;
-        break;
-      default:
-        continue;
-    }
-
-    PortVal = MmioBitFieldRead32 (
-                T410SocketScratchBaseAddr[Socket] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
-                BitStart,
-                BitEnd
-                );
-    if (((PortVal == SCRATCH_GRS_CONNECTIVITY_PORT_GPU0) && IsGpu0Present) ||
-        ((PortVal == SCRATCH_GRS_CONNECTIVITY_PORT_GPU1) && IsGpu1Present))
-    {
-      *Partition = CmdC2cPartition0;
-      return EFI_SUCCESS;
-    }
+  if ((IsGpu0Present && IsGpu1Present) || (!IsGpu0Present && !IsGpu1Present)) {
+    *Partition = CmdC2cPartitionNone;
+    return EFI_NOT_FOUND;
   }
 
-  for (Port = C2C_PORT_PARTITION_1_START; Port <= C2C_PORT_PARTITION_1_END; Port++) {
-    switch (Port) {
-      case C2C_PORT_PARTITION_1_START:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT7_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT7_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_1_START + 1:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT8_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT8_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_1_START + 2:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT9_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT9_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_1_START + 3:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT10_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT10_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_1_START + 4:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT11_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT11_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_1_START + 5:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT12_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT12_BIT_END;
-        break;
-      case C2C_PORT_PARTITION_1_START + 6:
-        BitStart = SCRATCH_GRS_CONNECTIVITY_PORT13_BIT_START;
-        BitEnd   = SCRATCH_GRS_CONNECTIVITY_PORT13_BIT_END;
-        break;
-      default:
-        continue;
-    }
+  ConnectivityMode0 = MmioBitFieldRead32 (
+                        T410SocketScratchBaseAddr[Socket] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
+                        SCRATCH_GRS_CONNECTIVITY_PART0_MODE_BIT_START,
+                        SCRATCH_GRS_CONNECTIVITY_PART0_MODE_BIT_END
+                        );
 
-    PortVal = MmioBitFieldRead32 (
-                T410SocketScratchBaseAddr[Socket] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
-                BitStart,
-                BitEnd
-                );
-    if (((PortVal == SCRATCH_GRS_CONNECTIVITY_PORT_GPU0) && IsGpu0Present) ||
-        ((PortVal == SCRATCH_GRS_CONNECTIVITY_PORT_GPU1) && IsGpu1Present))
-    {
-      *Partition = CmdC2cPartition1;
+  ConnectivityMode1 = MmioBitFieldRead32 (
+                        T410SocketScratchBaseAddr[Socket] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
+                        SCRATCH_GRS_CONNECTIVITY_PART1_MODE_BIT_START,
+                        SCRATCH_GRS_CONNECTIVITY_PART1_MODE_BIT_END
+                        );
+
+  LinkEnableMask0 = MmioBitFieldRead32 (
+                      T410SocketScratchBaseAddr[Socket] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
+                      SCRATCH_GRS_CONNECTIVITY_PART0_LINK_DISABLE_MASK_BIT_START,
+                      SCRATCH_GRS_CONNECTIVITY_PART0_LINK_DISABLE_MASK_BIT_END
+                      );
+
+  LinkEnableMask1 = MmioBitFieldRead32 (
+                      T410SocketScratchBaseAddr[Socket] + SCRATCH_GRS_CONNECTIVITY_REG_OFFSET,
+                      SCRATCH_GRS_CONNECTIVITY_PART1_LINK_DISABLE_MASK_BIT_START,
+                      SCRATCH_GRS_CONNECTIVITY_PART1_LINK_DISABLE_MASK_BIT_END
+                      );
+
+  // Convert disabled-mask encoding to enabled-mask encoding by inverting
+  // the lower LINK_ENABLE_MASK_BITS_PER_PARTITION bits of each partition.
+  LinkEnableMask0 = (~LinkEnableMask0) & ((1U << LINK_ENABLE_MASK_BITS_PER_PARTITION) - 1U);
+  LinkEnableMask1 = (~LinkEnableMask1) & ((1U << LINK_ENABLE_MASK_BITS_PER_PARTITION) - 1U);
+
+  if (IsGpu0Present) {
+    if (ConnectivityMode0 == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU0) {
+      *Partition      = CmdC2cPartition0;
+      *LinkEnableMask = LinkEnableMask0;
+      if (ConnectivityMode1 == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU0) {
+        *Partition      = CmdC2cPartitionBoth;
+        *LinkEnableMask = (LinkEnableMask1 << LINK_ENABLE_MASK_BITS_PER_PARTITION)| LinkEnableMask0;
+      }
+
+      return EFI_SUCCESS;
+    } else if (ConnectivityMode1 == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU0) {
+      *Partition      = CmdC2cPartition1;
+      *LinkEnableMask = LinkEnableMask1;
+      return EFI_SUCCESS;
+    }
+  } else if (IsGpu1Present) {
+    if (ConnectivityMode0 == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU1) {
+      *Partition      = CmdC2cPartition0;
+      *LinkEnableMask = LinkEnableMask0;
+      if (ConnectivityMode1 == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU1) {
+        *Partition      = CmdC2cPartitionBoth;
+        *LinkEnableMask = (LinkEnableMask1 << LINK_ENABLE_MASK_BITS_PER_PARTITION)| LinkEnableMask0;
+      }
+
+      return EFI_SUCCESS;
+    } else if (ConnectivityMode1 == SCRATCH_GRS_CONNECTIVITY_PART_MODE_GPU1) {
+      *Partition      = CmdC2cPartition1;
+      *LinkEnableMask = LinkEnableMask1;
       return EFI_SUCCESS;
     }
   }
