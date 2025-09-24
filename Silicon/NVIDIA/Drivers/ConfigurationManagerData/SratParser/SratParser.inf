@@ -40,4 +40,4 @@
   gNVIDIAPlatformResourceDataGuid
 
 [Protocols]
-  gNVIDIACxlEntityProtocolGuid
+  gNVIDIACxlMemoryRegionProtocolGuid

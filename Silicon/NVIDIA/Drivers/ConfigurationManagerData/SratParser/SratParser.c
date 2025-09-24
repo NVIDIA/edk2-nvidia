@@ -8,7 +8,7 @@
 #include "SratParser.h"
 #include "../ConfigurationManagerDataRepoLib.h"
 
-#include <Library/DebugLib.h>
+#include <Library/NVIDIADebugLib.h>
 #include <Library/FloorSweepingLib.h>
 #include <Library/HobLib.h>
 #include <Library/MemoryAllocationLib.h>
@@ -17,7 +17,7 @@
 #include <Library/PlatformResourceLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
-#include <Protocol/CxlEntityProtocol.h>
+#include <Protocol/CxlMemoryRegion.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
 
 #include <TH500/TH500Definitions.h>
@@ -137,7 +137,7 @@ SratParser (
   UINTN                                           UsableCarveoutIndex;
   UINTN                                           UsableCarveoutAffinityCount;
   NVDA_MEMORY_REGION                              *Region;
-  CXL_ENTITY_PROTOCOL                             *CxlEntity;
+  CXL_MEMORY_REGION                               *CxlMemoryRegion;
 
   MemoryAffinityInfo           = NULL;
   GenericInitiatorAffinityInfo = NULL;
@@ -146,7 +146,7 @@ SratParser (
   DeviceHandleTokenMap         = NULL;
   Hob                          = NULL;
   PlatformResourceInfo         = NULL;
-  CxlEntity                    = NULL;
+  CxlMemoryRegion              = NULL;
 
   // Get platform resource info
   Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
@@ -239,27 +239,31 @@ SratParser (
 
       MemoryAffinityInfo[MemoryAffinityInfoIndex].ProximityDomain = ProximityDomain;
       if (DomainInfo.DeviceType == NUMA_INFO_TYPE_PCIE) {
+        if (DomainInfo.InitiatorDomain) {
+          DEBUG ((DEBUG_ERROR, "%a: Proximity domain %u EfiHandle 0x%x is an unexpected PCIE Initiator domain - continuing anyway\n", __FUNCTION__, ProximityDomain, DomainInfo.EfiHandle));
+          // Remove the bad Type2 entry from the count as well
+          MemoryAffinityInfoCount--;
+          continue;
+        }
+
         Status = gBS->HandleProtocol (
                         DomainInfo.EfiHandle,
-                        &gNVIDIACxlEntityProtocolGuid,
-                        (VOID **)&CxlEntity
+                        &gNVIDIACxlMemoryRegionProtocolGuid,
+                        (VOID **)&CxlMemoryRegion
                         );
         if (EFI_ERROR (Status)) {
-          DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Entity Protocol - %r\n", __FUNCTION__, Status));
+          DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Memory Region Protocol - %r\n", __FUNCTION__, Status));
           goto CleanupAndReturn;
         }
 
-        if (CxlEntity->RangeCount > 0) {
-          MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = CxlEntity->RangeInfo[0].HostPhysicalAddress;
-          MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = CxlEntity->RangeInfo[0].DesiredSize;
-        } else {
-          DEBUG ((DEBUG_ERROR, "%a: No CXL range for target domain %d\n", __FUNCTION__, ProximityDomain));
-          MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = 0;
-          MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = 0;
-        }
+        MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = CxlMemoryRegion->HostPhysicalAddress;
+        MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = CxlMemoryRegion->Size;
+        DEBUG ((DEBUG_VERBOSE, "%a: Assigning proximity domain %u to memory region base 0x%p size 0x%p\n", __FUNCTION__, ProximityDomain, MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress, MemoryAffinityInfo[MemoryAffinityInfoIndex].Length));
       } else {
+        // GPU entries don't get address/size info
         MemoryAffinityInfo[MemoryAffinityInfoIndex].BaseAddress = 0;
         MemoryAffinityInfo[MemoryAffinityInfoIndex].Length      = 0;
+        DEBUG ((DEBUG_VERBOSE, "%a: Assigning proximity domain %u to GPU memory region\n", __FUNCTION__, ProximityDomain));
       }
 
       MemoryAffinityInfo[MemoryAffinityInfoIndex].Flags = EFI_ACPI_6_6_MEMORY_ENABLED|EFI_ACPI_6_6_MEMORY_HOT_PLUGGABLE;

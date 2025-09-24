@@ -66,11 +66,11 @@ struct _CXL_MEMORY_REGION {
   UINT64                 EfiMemoryAttributes;
   UINT64                 EfiMemoryType;
 
-  // NUMA Info
+  // NUMA Info - performance for the hops from this CXL entity down to the leaf regions
   NUMA_DISTANCE_BASES    NumaDistanceBases;
   NUMA_DISTANCES         NumaDistances;
 
-  // Proximity Info - performance for the hops from this entity down to the leaf regions
+  // Proximity Info
   BOOLEAN                ProximityDomainValid;
   UINT32                 ProximityDomain;
 

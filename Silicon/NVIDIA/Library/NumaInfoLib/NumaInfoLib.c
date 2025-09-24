@@ -27,6 +27,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 
 #include <Protocol/CxlEntityProtocol.h>
+#include <Protocol/CxlMemoryRegion.h>
 #include <Protocol/PciIo.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
 
@@ -267,6 +268,84 @@ GetTransferType (
   return EFI_SUCCESS;
 }
 
+// Assigns proximity domains to regions that are either a leaf or the root of an interleave
+// If this region is neither, recursively assign domains to its child regions
+// Returns the number of memory regions that need proximity domains
+STATIC
+UINTN
+AssignProximityDomainsInRegion (
+  IN CXL_MEMORY_REGION  *CxlMemoryRegion,
+  IN UINTN              *NextCxlProximityDomain
+  )
+{
+  UINTN  ProximityDomainCount = 0;
+  UINTN  RegionIndex;
+
+  if ((CxlMemoryRegion == NULL) || (NextCxlProximityDomain == NULL) || (CxlMemoryRegion->ProximityDomainValid)) {
+    return ProximityDomainCount;
+  }
+
+  // An interleaved region counts as one proximity domain
+  // A region with no child regions counts as one proximity domain
+  if ((CxlMemoryRegion->InterleaveWays > 1) || (CxlMemoryRegion->ChildRegionCount == 0)) {
+    if ((CxlMemoryRegion->Attributes.Bits.HasType2Memory) && (CxlMemoryRegion->InterleaveWays == 1)) {
+      // JDS TODO - Use the Generic Initiator's proximity domain for non-interleaved Type 2 memory regions
+      ProximityDomainCount = 0;
+    } else {
+      if (!CxlMemoryRegion->ProximityDomainValid) {
+        CxlMemoryRegion->ProximityDomainValid = TRUE;
+        CxlMemoryRegion->ProximityDomain      = *NextCxlProximityDomain;
+        (*NextCxlProximityDomain)++;
+      }
+
+      ProximityDomainCount = 1;
+    }
+  } else {
+    for (RegionIndex = 0; RegionIndex < CxlMemoryRegion->ChildRegionCount; RegionIndex++) {
+      ProximityDomainCount += AssignProximityDomainsInRegion (CxlMemoryRegion->ChildRegions[RegionIndex], NextCxlProximityDomain);
+    }
+  }
+
+  return ProximityDomainCount;
+}
+
+// Assigns proximity domains to the memory regions of a CXL entity
+// Returns the number of memory regions that need proximity domains
+STATIC
+UINTN
+AssignProximityDomainsInEntity (
+  IN CXL_ENTITY_PROTOCOL  *CxlEntityProtocol,
+  IN UINTN                *NextCxlProximityDomain
+  )
+{
+  EFI_STATUS         Status;
+  UINTN              ProximityDomainCount = 0;
+  UINTN              RegionIndex;
+  CXL_MEMORY_REGION  *CxlMemoryRegion;
+
+  if ((CxlEntityProtocol == NULL) || (NextCxlProximityDomain == NULL)) {
+    return ProximityDomainCount;
+  }
+
+  for (RegionIndex = 0; RegionIndex < CxlEntityProtocol->MemoryRegionCount; RegionIndex++) {
+    if (CxlEntityProtocol->MemoryRegionHandles[RegionIndex] == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: Memory region handle[%u] is NULL for %s. Skipping memory region.\n", __FUNCTION__, RegionIndex, CxlEntityProtocol->Name));
+      continue;
+    }
+
+    Status = gBS->HandleProtocol (CxlEntityProtocol->MemoryRegionHandles[RegionIndex], &gNVIDIACxlMemoryRegionProtocolGuid, (VOID **)&CxlMemoryRegion);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get CXL Memory Region Protocol - %r. Skipping memory region.\n", __FUNCTION__, Status));
+      continue;
+    }
+
+    ProximityDomainCount += AssignProximityDomainsInRegion (CxlMemoryRegion, NextCxlProximityDomain);
+  }
+
+  DEBUG ((DEBUG_VERBOSE, "%a: ProximityDomainCount: %u for %s\n", __FUNCTION__, ProximityDomainCount, CxlEntityProtocol->Name));
+  return ProximityDomainCount;
+}
+
 /**
   Returns the distance between two domains in the specified units.
   Latencies are in picoseconds, bandwidths are in MB/s, multiplied by the bases.
@@ -444,13 +523,12 @@ NumaInfoLibConstructor (
   UINTN                                             NumberOfGpus;
   UINTN                                             NumberOfGpuDomains;
   UINTN                                             NumberOfCxlGenericInitiators;
-  UINTN                                             NumberOfCxlMemories;
+  UINTN                                             NumberOfCxlMemories; // Will NOT include GPU memories
   UINTN                                             NumberOfCxlGenericPorts;
   UINTN                                             GpuIndex;
   UINT32                                            SocketIndex;
   UINTN                                             NumaIndex;
   UINTN                                             DomainIndex;
-  UINTN                                             CxlDomainIndex;
   EFI_HANDLE                                        *GpuHandleBuffer = NULL;
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeCfgIo;
   EFI_PCI_IO_PROTOCOL                               *PciIo;
@@ -465,7 +543,12 @@ NumaInfoLibConstructor (
   UINTN                                             CxlEntityIndex;
   CXL_ENTITY_PROTOCOL                               *CxlEntityProtocol;
   NUMA_INFO_DOMAIN_START                            *DomainStart;
-  UINTN                                             ChipId = TegraGetChipID ();
+  UINTN                                             ChipId                     = TegraGetChipID ();
+  UINTN                                             NextCxlProximityDomain     = 0;
+  EFI_HANDLE                                        *CxlMemoryRegionHandles    = NULL;
+  UINTN                                             CxlMemoryRegionHandleCount = 0;
+  UINTN                                             CxlMemoryRegionIndex;
+  CXL_MEMORY_REGION                                 *CxlMemoryRegion;
 
   // JDS TODO - this should probably be moved into PlatformResourceLib
   switch (ChipId) {
@@ -527,19 +610,20 @@ NumaInfoLibConstructor (
     NumberOfGpuDomains += RootBridgeCfgIo->NumProximityDomains;
   }
 
-  // Get all of the CXL entities
-  NumberOfCxlGenericInitiators = 0;
-  NumberOfCxlMemories          = 0;
-  NumberOfCxlGenericPorts      = 0;
+  // Get all of the CXL entities and assign their proximity domain numbers
+  NumberOfCxlGenericInitiators = 0; // This should be Type 2 entities
+  NumberOfCxlMemories          = 0; // This should be Regions made from Type 3 entities
+  NumberOfCxlGenericPorts      = 0; // This should be Host Bridges
   CxlEntityHandleCount         = 0;
   if (DomainStart->CxlDomainStart != UNSUPPORTED_CXL_NUMA_DOMAIN_START) {
-    Status = gBS->LocateHandleBuffer (
-                    ByProtocol,
-                    &gNVIDIACxlEntityProtocolGuid,
-                    NULL,
-                    &CxlEntityHandleCount,
-                    &CxlEntityHandles
-                    );
+    NextCxlProximityDomain = DomainStart->CxlDomainStart;
+    Status                 = gBS->LocateHandleBuffer (
+                                    ByProtocol,
+                                    &gNVIDIACxlEntityProtocolGuid,
+                                    NULL,
+                                    &CxlEntityHandleCount,
+                                    &CxlEntityHandles
+                                    );
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Entity Protocol handles - %r\n", __FUNCTION__, Status));
       CxlEntityHandleCount = 0;
@@ -570,16 +654,36 @@ NumaInfoLibConstructor (
       }
 
       switch (CxlEntityProtocol->Type) {
+        case CXL_HOST_BRIDGE:
+          if (!CxlEntityProtocol->ProximityDomainValid) {
+            CxlEntityProtocol->ProximityDomainValid = TRUE;
+            CxlEntityProtocol->ProximityDomain      = NextCxlProximityDomain;
+            NextCxlProximityDomain++;
+          }
+
+          NumberOfCxlGenericPorts++;
+
+          // Handle all the memory regions associated with this host bridge
+          NumberOfCxlMemories += AssignProximityDomainsInEntity (CxlEntityProtocol, &NextCxlProximityDomain);
+          break;
+
+        case CXL_ROOT_PORT:
+          CxlEntityHandles[CxlEntityIndex] = NULL;
+          break;
+
         case CXL_TYPE2_DEVICE:
+          if (!CxlEntityProtocol->ProximityDomainValid) {
+            CxlEntityProtocol->ProximityDomainValid = TRUE;
+            CxlEntityProtocol->ProximityDomain      = NextCxlProximityDomain;
+            NextCxlProximityDomain++;
+          }
+
           NumberOfCxlGenericInitiators++;
           break;
 
         case CXL_TYPE3_DEVICE:
-          NumberOfCxlMemories++;
-          break;
-
-        case CXL_HOST_BRIDGE:
-          NumberOfCxlGenericPorts++;
+          // Type 3 devices only have memory, which we handle via memory regions rather than entities
+          CxlEntityHandles[CxlEntityIndex] = NULL;
           break;
 
         default:
@@ -682,10 +786,9 @@ NumaInfoLibConstructor (
     }
   }
 
-  CxlDomainIndex = 0;
-
   // CXL entities
   if (NumberOfCxlGenericInitiators + NumberOfCxlMemories + NumberOfCxlGenericPorts > 0) {
+    // Create Generic Port and Generic Initiator entries for CXL entities
     for (CxlEntityIndex = 0; CxlEntityIndex < CxlEntityHandleCount; CxlEntityIndex++) {
       if (CxlEntityHandles[CxlEntityIndex] == NULL) {
         continue;
@@ -703,19 +806,15 @@ NumaInfoLibConstructor (
 
       switch (CxlEntityProtocol->Type) {
         case CXL_HOST_BRIDGE:
+          // Generic Port
           mNumaInfo[NumaIndex].InitiatorDomain = TRUE;
           mNumaInfo[NumaIndex].TargetDomain    = TRUE;
           mNumaInfo[NumaIndex].IsPort          = TRUE;
           break;
 
         case CXL_TYPE2_DEVICE:
+          // Generic Initiator
           mNumaInfo[NumaIndex].InitiatorDomain = TRUE;
-          mNumaInfo[NumaIndex].TargetDomain    = TRUE;
-          mNumaInfo[NumaIndex].IsPort          = FALSE;
-          break;
-
-        case CXL_TYPE3_DEVICE:
-          mNumaInfo[NumaIndex].InitiatorDomain = FALSE;
           mNumaInfo[NumaIndex].TargetDomain    = TRUE;
           mNumaInfo[NumaIndex].IsPort          = FALSE;
           break;
@@ -725,15 +824,9 @@ NumaInfoLibConstructor (
           break;
       }
 
-      if (CxlEntityProtocol->ProximityDomainValid) {
-        NV_ASSERT_RETURN (CxlEntityProtocol->ProximityDomain >= DomainStart->CxlDomainStart, continue, "CxlEntityProtocol has an invalid ProximityDomain 0x%x, must be at least 0x%x\n", CxlEntityProtocol->ProximityDomain, DomainStart->CxlDomainStart);
-        mNumaInfo[NumaIndex].ProximityDomain = CxlEntityProtocol->ProximityDomain;
-      } else {
-        mNumaInfo[NumaIndex].ProximityDomain    = DomainStart->CxlDomainStart + CxlDomainIndex;
-        CxlEntityProtocol->ProximityDomain      = mNumaInfo[NumaIndex].ProximityDomain;
-        CxlEntityProtocol->ProximityDomainValid = TRUE;
-        CxlDomainIndex++;
-      }
+      NV_ASSERT_RETURN (CxlEntityProtocol->ProximityDomainValid, continue, "CxlEntityProtocol %s has an invalid ProximityDomainValid\n", CxlEntityProtocol->Name);
+      NV_ASSERT_RETURN (CxlEntityProtocol->ProximityDomain >= DomainStart->CxlDomainStart, continue, "CxlEntityProtocol %s has an invalid ProximityDomain 0x%x, must be at least 0x%x\n", CxlEntityProtocol->ProximityDomain, DomainStart->CxlDomainStart);
+      mNumaInfo[NumaIndex].ProximityDomain = CxlEntityProtocol->ProximityDomain;
 
       mNumaInfo[NumaIndex].SocketId                      = CxlEntityProtocol->Socket;
       mNumaInfo[NumaIndex].DeviceType                    = NUMA_INFO_TYPE_PCIE;
@@ -743,8 +836,56 @@ NumaInfoLibConstructor (
       mNumaInfo[NumaIndex].EfiHandle                     = CxlEntityHandles[CxlEntityIndex];
       NumaIndex++;
     }
+
+    // Create Memory domains for the CXL memory regions that have a valid proximity domain
+    Status = gBS->LocateHandleBuffer (
+                    ByProtocol,
+                    &gNVIDIACxlMemoryRegionProtocolGuid,
+                    NULL,
+                    &CxlMemoryRegionHandleCount,
+                    &CxlMemoryRegionHandles
+                    );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get Cxl Memory Region Protocol handles - %r\n", __FUNCTION__, Status));
+      CxlMemoryRegionHandleCount = 0;
+    }
+
+    for (CxlMemoryRegionIndex = 0; CxlMemoryRegionIndex < CxlMemoryRegionHandleCount; CxlMemoryRegionIndex++) {
+      Status = gBS->HandleProtocol (CxlMemoryRegionHandles[CxlMemoryRegionIndex], &gNVIDIACxlMemoryRegionProtocolGuid, (VOID **)&CxlMemoryRegion);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to get CXL Memory Region Protocol - %r. Skipping memory region.\n", __FUNCTION__, Status));
+        continue;
+      }
+
+      if (!CxlMemoryRegion->ProximityDomainValid) {
+        continue;
+      }
+
+      // Get the associated Cxl Entity protocol
+      CxlEntityProtocol = NULL;
+      Status            = gBS->HandleProtocol (CxlMemoryRegion->AssociatedCxlEntityHandle, &gNVIDIACxlEntityProtocolGuid, (VOID **)&CxlEntityProtocol);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to get Associated Cxl Entity Protocol - %r. Skipping memory region.\n", __FUNCTION__, Status));
+        // JDS TODO - do we need to go up levels to find an associated Cxl Entity protocol?
+        continue;
+      }
+
+      DEBUG ((DEBUG_VERBOSE, "%a: Assigning proximity domain %u to memory region associated with %s\n", __FUNCTION__, CxlMemoryRegion->ProximityDomain, CxlEntityProtocol->Name));
+      mNumaInfo[NumaIndex].InitiatorDomain               = FALSE;
+      mNumaInfo[NumaIndex].TargetDomain                  = TRUE;
+      mNumaInfo[NumaIndex].IsPort                        = FALSE;
+      mNumaInfo[NumaIndex].ProximityDomain               = CxlMemoryRegion->ProximityDomain;
+      mNumaInfo[NumaIndex].SocketId                      = CxlEntityProtocol->Socket;
+      mNumaInfo[NumaIndex].DeviceType                    = NUMA_INFO_TYPE_PCIE;
+      mNumaInfo[NumaIndex].DeviceHandleType              = EFI_ACPI_6_6_PCI_DEVICE_HANDLE;
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciBdfNumber = PCI_BDF_NUMBER (CxlEntityProtocol->Bus, CxlEntityProtocol->Device, CxlEntityProtocol->Function);
+      mNumaInfo[NumaIndex].DeviceHandle.Pci.PciSegment   = CxlEntityProtocol->Segment;
+      mNumaInfo[NumaIndex].EfiHandle                     = CxlMemoryRegionHandles[CxlMemoryRegionIndex];
+      NumaIndex++;
+    }
   }
 
+  NV_ASSERT_RETURN (NumaIndex == mNumberOfDomains, return EFI_DEVICE_ERROR, "NumaIndex: %u, mNumberOfDomains: %u\n", NumaIndex, mNumberOfDomains);
   for (DomainIndex = 0; DomainIndex < mNumberOfDomains; DomainIndex++) {
     DEBUG ((
       DEBUG_INFO,
