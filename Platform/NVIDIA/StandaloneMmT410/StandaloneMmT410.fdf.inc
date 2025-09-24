@@ -13,6 +13,8 @@
 
   INF ArmPkg/Drivers/StandaloneMmCpu/StandaloneMmCpu.inf
 
+  INF Silicon/NVIDIA/StandaloneMm/Drivers/StandaloneMmGetBuffers/StandaloneMmGetBuffers.inf
+
 
 ################################################################################
 #

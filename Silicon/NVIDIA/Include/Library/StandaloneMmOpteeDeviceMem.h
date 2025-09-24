@@ -25,6 +25,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #define RASFW_VMID                      0x8003
 #define STMM_VMID                       0x8002
 #define SATMC_VMID                      0x8001
+#define NS_VMID                         0x0
 #define RAS_FW_MM_RESET_REQ             0xC0270006
 #define ARM_SVC_ID_FFA_SUCCESS_AARCH64  0xC4000061
 // Setup UUID in accordance with the FF-A ABIs. (Byte order swapped from usual UUID format)
@@ -47,7 +48,9 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 /* This is based on the FF-A 1.0 EAC specification */
 #define FFA_OK  0
 
-#define GET_MM_NS_BUFFER_FID  0x1
+#define GET_MM_NS_BUFFER_FID   0x1
+#define GET_MM_S_BUFFER_FID    0x5243ff01
+#define GET_MM_PRM_BUFFER_FID  0x2
 
 #define ADDRESS_IN_RANGE(addr, min, max)  (((addr) > (min)) && ((addr) < (max)))
 #define NVPT_PATITION_NAME_MAX_LEN  36

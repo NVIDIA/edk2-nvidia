@@ -1,0 +1,44 @@
+## @file
+#  MM driver to get buffers from the Standalone MM SP.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = StandaloneMmGetBuffers
+  FILE_GUID                      = cb2bd4a8-5c01-4acf-a9cd-f91f1f98ff20
+  MODULE_TYPE                    = MM_STANDALONE
+  VERSION_STRING                 = 1.0
+  PI_SPECIFICATION_VERSION       = 0x00010032
+  ENTRY_POINT                    = StandaloneMmGetBuffersEntryPoint
+
+[Sources]
+  StandaloneMmGetBuffers.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  ArmPkg/ArmPkg.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+
+[LibraryClasses]
+  BaseMemoryLib
+  DebugLib
+  HobLib
+  StandaloneMmDriverEntryPoint
+  StandaloneMmOpteeLib
+
+[Protocols]
+
+[Guids]
+  gEfiStandaloneMmNonSecureBufferGuid
+  gEfiMmPeiMmramMemoryReserveGuid
+  gNVIDIAStandaloneMmBuffersGuid
+  gNVIDIAPrmBufferGuid
+
+[Depex]
+  TRUE

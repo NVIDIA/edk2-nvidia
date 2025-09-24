@@ -1168,6 +1168,10 @@ GetMboxAddrSize (
     *MboxStartAddr = StmmCommBuffers->SatMcMmBufferAddr;
     *MboxSize      = StmmCommBuffers->SatMcMmBufferSize;
     Status         = EFI_SUCCESS;
+  } else if (SpId == NS_VMID) {
+    *MboxStartAddr = StmmCommBuffers->NsBufferAddr;
+    *MboxSize      = StmmCommBuffers->NsBufferSize;
+    Status         = EFI_SUCCESS;
   } else {
     DEBUG ((DEBUG_ERROR, "%a: Unsupported VM %u\n", __FUNCTION__, SpId));
     goto GetMboxAddrSize;

@@ -122,6 +122,11 @@
   #
   StandaloneMmPkg/Core/StandaloneMmCore.inf
 
+  #
+  # Standalone MM Get Buffers Driver
+  #
+  Silicon/NVIDIA/StandaloneMm/Drivers/StandaloneMmGetBuffers/StandaloneMmGetBuffers.inf
+
 [Components.AARCH64]
   ArmPkg/Drivers/StandaloneMmCpu/StandaloneMmCpu.inf
 
