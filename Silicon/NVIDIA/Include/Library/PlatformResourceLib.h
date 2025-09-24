@@ -53,6 +53,7 @@ typedef enum {
   TegrablBootInvalid,
   TegrablBootColdBoot,
   TegrablBootRcm,
+  TegrablBootBootwrapperBoot,
   TegrablBootTypeMax,
 } TEGRA_BOOT_TYPE;
 

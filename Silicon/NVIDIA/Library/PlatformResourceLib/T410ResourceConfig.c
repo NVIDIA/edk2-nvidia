@@ -1012,7 +1012,11 @@ SocGetPlatformResourceInformation (
   {
     PlatformResourceInfo->BootType = TegrablBootRcm;
   } else {
-    PlatformResourceInfo->BootType = TegrablBootColdBoot;
+    if (DeviceTreeCheckIfBootwrapperBoot (CpuBootloaderAddress)) {
+      PlatformResourceInfo->BootType = TegrablBootBootwrapperBoot;
+    } else {
+      PlatformResourceInfo->BootType = TegrablBootColdBoot;
+    }
   }
 
   PlatformResourceInfo->PhysicalDramSize = 0;

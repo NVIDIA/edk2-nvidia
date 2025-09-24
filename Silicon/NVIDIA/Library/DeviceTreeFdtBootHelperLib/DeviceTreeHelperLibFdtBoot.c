@@ -1,6 +1,6 @@
 /** @file
 *  FDT Parser Library.
-*  SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -507,4 +507,49 @@ DeviceTreeCheckFdtBoot (
   }
 
   return EFI_SUCCESS;
+}
+
+/**
+  Check whether bootwrapper boot is enabled in the FDT.
+
+  This checks for the presence of a boolean property named "bootwrapper-boot"
+  under the "/chosen" node. If the property exists, bootwrapper boot is
+  considered enabled.
+
+  @param[in]  FdtBase  FDT base address.
+
+  @retval TRUE   If /chosen/bootwrapper-boot property exists.
+  @retval FALSE  Otherwise, or if the FDT base is invalid or lookup fails.
+**/
+BOOLEAN
+EFIAPI
+DeviceTreeCheckIfBootwrapperBoot (
+  IN  UINTN  FdtBase
+  )
+{
+  UINTN  FdtSize;
+  INT32  NodeOffset;
+  CHAR8  *NodePath;
+
+  if (FdtBase == 0) {
+    return FALSE;
+  }
+
+  // Initialize DT helper with provided FDT
+  FdtSize = FdtTotalSize ((CONST VOID *)FdtBase);
+  SetDeviceTreePointer ((VOID *)FdtBase, FdtSize);
+
+  // Look for /chosen node
+  NodeOffset = 0;
+  NodePath   = "/chosen";
+  if (EFI_ERROR (DeviceTreeGetNodeByPath (NodePath, &NodeOffset))) {
+    return FALSE;
+  }
+
+  // bootwrapper-boot is a boolean property under /chosen; presence means enabled
+  if (!EFI_ERROR (DeviceTreeGetNodeProperty (NodeOffset, "bootwrapper-boot", NULL, NULL))) {
+    return TRUE;
+  }
+
+  return FALSE;
 }

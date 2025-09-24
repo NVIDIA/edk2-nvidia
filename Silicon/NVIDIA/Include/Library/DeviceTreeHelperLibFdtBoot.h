@@ -1,6 +1,6 @@
 /** @file
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -143,6 +143,24 @@ EFI_STATUS
 EFIAPI
 DeviceTreeCheckFdtBoot (
   IN UINTN  Base
+  );
+
+/**
+  Check whether bootwrapper boot is enabled in the FDT.
+
+  This checks for the presence of a boolean property named "bootwrapper-boot"
+  under the "/chosen" node. If the property exists, bootwrapper boot is
+  considered enabled.
+
+  @param[in]  FdtBase  FDT base address.
+
+  @retval TRUE   If /chosen/bootwrapper-boot property exists.
+  @retval FALSE  Otherwise, or if the FDT base is invalid or lookup fails.
+**/
+BOOLEAN
+EFIAPI
+DeviceTreeCheckIfBootwrapperBoot (
+  IN  UINTN  FdtBase
   );
 
 #endif // __DEVICE_TREE_HELPER_LIB_FDT_BOOT_H__
