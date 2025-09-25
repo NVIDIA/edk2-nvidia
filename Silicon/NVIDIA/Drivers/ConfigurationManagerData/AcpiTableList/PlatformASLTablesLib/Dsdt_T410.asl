@@ -52,6 +52,170 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
     }
 
     //---------------------------------------------------------------------
+    // Compute GPIO Device
+    //---------------------------------------------------------------------
+    Device (IOC0) {
+      Name (_HID, "NVDA0708")
+      Name (_UID, 0)
+      Name (_STA, 0xF)
+
+      Name (_CRS, ResourceTemplate () {
+        QWordMemory (
+          ,                                          // ResourceUsage
+          ,                                          // Decode
+          ,                                          // IsMinFixed
+          ,                                          // IsMaxFixed
+          ,                                          // Cacheable
+          ReadWrite,                                 // ReadAndWrite
+          0x0,                                       // AddressGranularity
+          T410_COMPUTE_GPIO_CTL_TOP_BASE_SOCKET_0,   // AddressMinimum
+          T410_COMPUTE_GPIO_CTL_TOP_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                         // AddressTranslation
+          T410_COMPUTE_GPIO_CTL_TOP_SIZE,            // RangeLength
+          ,                                          // ResourceSourceIndex
+          ,                                          // ResourceSource
+          ,                                          // DescriptorName
+          ,                                          // MemoryRangeType
+                                                     // TranslationType
+        ) // QWordMemory
+        QWordMemory (
+          ,                                            // ResourceUsage
+          ,                                            // Decode
+          ,                                            // IsMinFixed
+          ,                                            // IsMaxFixed
+          ,                                            // Cacheable
+          ReadWrite,                                   // ReadAndWrite
+          0x0,                                         // AddressGranularity
+          T410_COMPUTE_GPIO_CTL0_GPIO_BASE_SOCKET_0,   // AddressMinimum
+          T410_COMPUTE_GPIO_CTL0_GPIO_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                           // AddressTranslation
+          T410_COMPUTE_GPIO_CTL0_GPIO_SIZE,            // RangeLength
+          ,                                            // ResourceSourceIndex
+          ,                                            // ResourceSource
+          ,                                            // DescriptorName
+          ,                                            // MemoryRangeType
+                                                       // TranslationType
+        ) // QWordMemory
+        Interrupt (
+          ResourceConsumer,   // ResourceUsage
+          Level,              // EdgeLevel
+          ActiveHigh,         // ActiveLevel
+          Exclusive,          // Shared
+          ,                   // ResourceSourceIndex
+          ,                   // ResourceSource
+                              // DescriptorName
+          ) {
+            T410_COMPUTE_GPIO_CTL0_INTR0_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR1_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR2_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR3_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR4_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR5_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR6_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL0_INTR7_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR0_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR1_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR2_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR3_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR4_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR5_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR6_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL1_INTR7_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR0_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR1_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR2_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR3_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR4_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR5_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR6_SOCKET_0,
+            T410_COMPUTE_GPIO_CTL2_INTR7_SOCKET_0
+        } // Interrupt
+      }) // Name
+    }
+
+    //---------------------------------------------------------------------
+    // System GPIO Device
+    //---------------------------------------------------------------------
+    Device (IOS0) {
+      Name (_HID, "NVDA0808")
+      Name (_UID, 0)
+      Name (_STA, 0xF)
+
+      Name (_CRS, ResourceTemplate () {
+        QWordMemory (
+          ,                                         // ResourceUsage
+          ,                                         // Decode
+          ,                                         // IsMinFixed
+          ,                                         // IsMaxFixed
+          ,                                         // Cacheable
+          ReadWrite,                                // ReadAndWrite
+          0x0,                                      // AddressGranularity
+          T410_SYSTEM_GPIO_CTL_TOP_BASE_SOCKET_0,   // AddressMinimum
+          T410_SYSTEM_GPIO_CTL_TOP_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                        // AddressTranslation
+          T410_SYSTEM_GPIO_CTL_TOP_SIZE,           // RangeLength
+          ,                                         // ResourceSourceIndex
+          ,                                         // ResourceSource
+          ,                                         // DescriptorName
+          ,                                         // MemoryRangeType
+                                                    // TranslationType
+        ) // QWordMemory
+        QWordMemory (
+          ,                                           // ResourceUsage
+          ,                                           // Decode
+          ,                                           // IsMinFixed
+          ,                                           // IsMaxFixed
+          ,                                           // Cacheable
+          ReadWrite,                                  // ReadAndWrite
+          0x0,                                        // AddressGranularity
+          T410_SYSTEM_GPIO_CTL0_GPIO_BASE_SOCKET_0,   // AddressMinimum
+          T410_SYSTEM_GPIO_CTL0_GPIO_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                          // AddressTranslation
+          T410_SYSTEM_GPIO_CTL0_GPIO_SIZE,            // RangeLength
+          ,                                           // ResourceSourceIndex
+          ,                                           // ResourceSource
+          ,                                           // DescriptorName
+          ,                                           // MemoryRangeType
+                                                      // TranslationType
+        ) // QWordMemory
+        Interrupt (
+          ResourceConsumer,   // ResourceUsage
+          Level,              // EdgeLevel
+          ActiveHigh,         // ActiveLevel
+          Exclusive,          // Shared
+          ,                   // ResourceSourceIndex
+          ,                   // ResourceSource
+                              // DescriptorName
+          ) {
+            T410_SYSTEM_GPIO_CTL0_INTR0_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR1_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR2_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR3_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR4_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR5_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR6_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL0_INTR7_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR0_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR1_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR2_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR3_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR4_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR5_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR6_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL1_INTR7_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR0_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR1_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR2_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR3_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR4_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR5_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR6_SOCKET_0,
+            T410_SYSTEM_GPIO_CTL2_INTR7_SOCKET_0
+        } // Interrupt
+      }) // Name
+    }
+
+    //---------------------------------------------------------------------
     // SMMU0_CMDQV @ 0xfe1506000000
     //---------------------------------------------------------------------
     Device (SQ00) {
