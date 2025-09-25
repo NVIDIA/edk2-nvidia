@@ -186,4 +186,53 @@ typedef struct {
 #define PCIE_AER_ECRC_CHK_CAP  BIT(7)
 #define PCIE_AER_ECRC_CHK_EN   BIT(8)
 
+#define PCIE_DPC_RPPIO_STATUS          0xC
+#define PCIE_DPC_RPPIO_MASK            0x10
+#define PCIE_DPC_RPPIO_SEVERITY        0x14
+#define PCIE_DPC_RPPIO_SYSERR          0x18
+#define PCIE_DPC_RPPIO_EXCEPTION       0x1C
+#define PCIE_DPC_RPPIO_HEADER_LOG_DW1  0x20
+#define PCIE_DPC_RPPIO_HEADER_LOG_DW2  0x24
+#define PCIE_DPC_RPPIO_HEADER_LOG_DW3  0x28
+#define PCIE_DPC_RPPIO_HEADER_LOG_DW4  0x2C
+
+/* RPPIO Error Type Bit Masks - PCIe Specification */
+#define RPPIO_ERROR_CFG_UR_CPL_BIT  (1U << 0)     /* Config UR Completion (bit 0) */
+#define RPPIO_ERROR_CFG_CA_CPL_BIT  (1U << 1)     /* Config CA Completion (bit 1) */
+#define RPPIO_ERROR_CFG_CTO_BIT     (1U << 2)     /* Config Completion Timeout (bit 2) */
+#define RPPIO_ERROR_IO_UR_CPL_BIT   (1U << 8)     /* I/O UR Completion (bit 8) */
+#define RPPIO_ERROR_IO_CA_CPL_BIT   (1U << 9)     /* I/O CA Completion (bit 9) */
+#define RPPIO_ERROR_IO_CTO_BIT      (1U << 10)    /* I/O Completion Timeout (bit 10) */
+#define RPPIO_ERROR_MEM_UR_CPL_BIT  (1U << 16)    /* Memory UR Completion (bit 16) */
+#define RPPIO_ERROR_MEM_CA_CPL_BIT  (1U << 17)    /* Memory CA Completion (bit 17) */
+#define RPPIO_ERROR_MEM_CTO_BIT     (1U << 18)    /* Memory Completion Timeout (bit 18) */
+
+/* RPPIO Error Type Masks - Explicit bit operations */
+/* Mask register: bit=1 masks (disables), bit=0 enables */
+#define RPPIO_MASK_CFG_IO_ERRORS  (RPPIO_ERROR_CFG_UR_CPL_BIT | RPPIO_ERROR_CFG_CA_CPL_BIT |    \
+                                       RPPIO_ERROR_CFG_CTO_BIT | RPPIO_ERROR_IO_UR_CPL_BIT | \
+                                       RPPIO_ERROR_IO_CA_CPL_BIT | RPPIO_ERROR_IO_CTO_BIT)  /* Set bits to mask config and I/O errors */
+#define RPPIO_MASK_CLEAR_MEM      (RPPIO_ERROR_MEM_UR_CPL_BIT | RPPIO_ERROR_MEM_CA_CPL_BIT |     \
+                                       RPPIO_ERROR_MEM_CTO_BIT)  /* Clear bits to enable Memory errors only */
+
+/* System error register: bit=1 enables system interrupt, bit=0 disables */
+#define RPPIO_SYSERR_ENABLE_MEM      (RPPIO_ERROR_MEM_UR_CPL_BIT | RPPIO_ERROR_MEM_CA_CPL_BIT |  \
+                                       RPPIO_ERROR_MEM_CTO_BIT)  /* Set bits to enable Memory error system interrupts */
+#define RPPIO_SYSERR_DISABLE_CFG_IO  (RPPIO_ERROR_CFG_UR_CPL_BIT | RPPIO_ERROR_CFG_CA_CPL_BIT |  \
+                                       RPPIO_ERROR_CFG_CTO_BIT | RPPIO_ERROR_IO_UR_CPL_BIT | \
+                                       RPPIO_ERROR_IO_CA_CPL_BIT | RPPIO_ERROR_IO_CTO_BIT)  /* Clear bits to disable config and I/O error system interrupts */
+
+/* Severity register: bit=1 marks as uncorrectable (i.e. triggers DPC), bit=0 marks as advisory (i.e. no DPC) */
+#define RPPIO_SEVERITY_UNCORRECTABLE_MEM  (RPPIO_ERROR_MEM_UR_CPL_BIT | RPPIO_ERROR_MEM_CA_CPL_BIT |      \
+                                       RPPIO_ERROR_MEM_CTO_BIT)  /* Set bits to mark Memory errors as uncorrectable */
+#define RPPIO_SEVERITY_ADVISORY_CFG_IO    (RPPIO_ERROR_CFG_UR_CPL_BIT | RPPIO_ERROR_CFG_CA_CPL_BIT |\
+                                       RPPIO_ERROR_CFG_CTO_BIT | RPPIO_ERROR_IO_UR_CPL_BIT | \
+                                       RPPIO_ERROR_IO_CA_CPL_BIT | RPPIO_ERROR_IO_CTO_BIT)  /* Set bits to mark config and I/O errors as advisory */
+
+/* Exception register: bit=1 enables exception, bit=0 disables */
+#define RPPIO_EXCEPTION_DISABLE_ALL  (RPPIO_ERROR_CFG_UR_CPL_BIT | RPPIO_ERROR_CFG_CA_CPL_BIT |  \
+                                       RPPIO_ERROR_CFG_CTO_BIT | RPPIO_ERROR_IO_UR_CPL_BIT | \
+                                       RPPIO_ERROR_IO_CA_CPL_BIT | RPPIO_ERROR_IO_CTO_BIT | \
+                                       RPPIO_ERROR_MEM_UR_CPL_BIT | RPPIO_ERROR_MEM_CA_CPL_BIT | \
+                                       RPPIO_ERROR_MEM_CTO_BIT)  /* Clear bits to disable all exceptions */
 #endif

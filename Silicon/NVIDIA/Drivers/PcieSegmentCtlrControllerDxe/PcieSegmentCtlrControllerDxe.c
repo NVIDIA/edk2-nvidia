@@ -515,392 +515,245 @@ PcieEnableErrorReporting (
   EFI_PCI_IO_PROTOCOL  *PciIo
   )
 {
-  EFI_STATUS                   Status;
-  UINTN                        Segment, Bus, Device, Function;
-  PCI_REG_PCIE_CAPABILITY      Capability;
-  UINT32                       PciExpCapOffset, AerCapOffset, Offset, DevCapOffset;
-  PCI_REG_PCIE_ROOT_CONTROL    RootControl;
-  PCI_REG_PCIE_DEVICE_CONTROL  DeviceControl;
-  PCI_REG_PCIE_DEVICE_STATUS   DeviceStatus;
-  UINT32                       Val_32;
-  UINT16                       Val_16;
-  BOOLEAN                      SkipDPCEnable = FALSE;
+  EFI_STATUS                      Status;
+  UINTN                           Segment, Bus, Device, Function;
+  PCI_REG_PCIE_CAPABILITY         Capability;
+  UINT32                          PciExpCapOffset = 0;
+  UINT32                          AerCapOffset    = 0;
+  UINT32                          DpcCapOffset    = 0;
+  PCI_REG_PCIE_ROOT_CONTROL       RootControl;
+  PCI_REG_PCIE_DEVICE_CAPABILITY  DeviceCapability;
+  PCI_REG_PCIE_DEVICE_CONTROL     DeviceControl;
+  PCI_REG_PCIE_DEVICE_STATUS      DeviceStatus;
+  UINT32                          Val32;
+  UINT16                          Val16;
+  BOOLEAN                         SkipDPCEnable = FALSE;
 
   Status = PciIo->GetLocation (PciIo, &Segment, &Bus, &Device, &Function);
   ASSERT_EFI_ERROR (Status);
 
-  PciExpCapOffset = 0;
-  Status          = PcieLibLocatePciCapability (
-                      PciIo,
-                      EFI_PCI_CAPABILITY_ID_PCIEXP,
-                      (UINT8 *)&PciExpCapOffset,
-                      NULL
-                      );
-
-  if (EFI_ERROR (Status) || !PciExpCapOffset) {
-    DEBUG ((
-      DEBUG_WARN,
-      "Device [%04x:%02x:%02x.%x] Doesn't have PCIe Express capability...!\n",
-      Segment,
-      Bus,
-      Device,
-      Function
-      ));
-    return EFI_UNSUPPORTED;
+  PcieLibLocatePciCapability (PciIo, EFI_PCI_CAPABILITY_ID_PCIEXP, (UINT8 *)&PciExpCapOffset, NULL);
+  if (PciExpCapOffset) {
+    PcieLibLocatePciExpressCapability (PciIo, PCI_EXPRESS_EXTENDED_CAPABILITY_ADVANCED_ERROR_REPORTING_ID, &AerCapOffset, NULL, NULL);
+    PcieLibLocatePciExpressCapability (PciIo, PCI_EXPRESS_EXTENDED_CAPABILITY_DPC_ID, &DpcCapOffset, NULL, NULL);
   }
 
-  AerCapOffset = 0;
-  Status       = PcieLibLocatePciExpressCapability (
-                   PciIo,
-                   PCI_EXPRESS_EXTENDED_CAPABILITY_ADVANCED_ERROR_REPORTING_ID,
-                   &AerCapOffset,
-                   NULL,
-                   NULL
-                   );
+  DEBUG ((DEBUG_INFO, "Enabling error reporting in AER capability registers\n"));
 
-  if (!EFI_ERROR (Status) && AerCapOffset) {
-    // Clear AER Correctable Errror Status
-    Offset = AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, CorrectableErrorStatus);
-    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
+  if (!AerCapOffset) {
+    goto config_express;
+  }
+
+  // Clear AER Correctable Errror Status
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, CorrectableErrorStatus), 1, &Val32);
+  if (Status == EFI_SUCCESS) {
+    // Write the same values back as they are RW1C bits
+    PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, CorrectableErrorStatus), 1, &Val32);
+  }
+
+  // Clear AER Uncorrectable Errror Status
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorStatus), 1, &Val32);
+  if (Status == EFI_SUCCESS) {
+    // Write the same values back as they are RW1C bits
+    PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorStatus), 1, &Val32);
+  }
+
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, Capability), 1, &Capability);
+  if ((Status == EFI_SUCCESS) && ((Capability.Bits.DevicePortType == PCIE_DEVICE_PORT_TYPE_ROOT_PORT) || (Capability.Bits.DevicePortType == PCIE_DEVICE_PORT_TYPE_ROOT_COMPLEX_EVENT_COLLECTOR))) {
+    // Clear AER root Errror Status
+    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, RootErrorStatus), 1, &Val32);
     if (Status == EFI_SUCCESS) {
       // Write the same values back as they are RW1C bits
-      PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-    }
-
-    // Clear AER Uncorrectable Errror Status
-    Offset = AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorStatus);
-    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-    if (Status == EFI_SUCCESS) {
-      // Write the same values back as they are RW1C bits
-      PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-    }
-
-    Offset = PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, Capability);
-    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, Offset, 1, &Capability);
-    if ((Status == EFI_SUCCESS) && ((Capability.Bits.DevicePortType == PCIE_DEVICE_PORT_TYPE_ROOT_PORT) || (Capability.Bits.DevicePortType == PCIE_DEVICE_PORT_TYPE_ROOT_COMPLEX_EVENT_COLLECTOR))) {
-      // Clear AER root Errror Status
-      Offset = AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, RootErrorStatus);
-      Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-      if (Status == EFI_SUCCESS) {
-        // Write the same values back as they are RW1C bits
-        PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-      }
-    }
-
-    // Enable ANF error
-    Offset = AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, CorrectableErrorMask);
-    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-    if (Status == EFI_SUCCESS) {
-      Val_32 &= ~PCIE_AER_CORR_ERR_ADV_NONFATAL;
-      PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-    }
-
-    // Make sure set SEV with platform POR value such as PCIe spec default
-    Offset = AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorSeverity);
-    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
-    if (Status == EFI_SUCCESS) {
-      // bit 4 - data link protocol error
-      // bit 5 - surprise down
-      // bit 13 - flow control protocol
-      // bit 17 - receiver overflow
-      // bit 18 - malformed tlp
-      // bit 22 - internal error
-      // bit 28 - IDE check fail
-      // Set PCIe spec default sev as the platform POR setting
-      Val_32 = ((1<<4) | (1<<5) | (1<<13) | (1<<17) | (1<<18) | (1<<22) | (1<<28));
-      PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, Offset, 1, &Val_32);
+      PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, RootErrorStatus), 1, &Val32);
     }
   }
 
-  Offset = PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, Capability);
-  Status = PciIo->Pci.Read (
-                        PciIo,
-                        EfiPciIoWidthUint16,
-                        Offset,
-                        1,
-                        &Capability
-                        );
-  if (EFI_ERROR (Status)) {
-    return EFI_UNSUPPORTED;
+  // Unmask ANF error
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, CorrectableErrorMask), 1, &Val32);
+  if (Status == EFI_SUCCESS) {
+    Val32 &= ~PCIE_AER_CORR_ERR_ADV_NONFATAL;
+    PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, CorrectableErrorMask), 1, &Val32);
   }
 
-  switch (Capability.Bits.DevicePortType) {
-    case PCIE_DEVICE_PORT_TYPE_ROOT_PORT:
-      /* Enable root port specific error reporting/forwarding */
-      Offset = PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, RootControl);
-      Status = PciIo->Pci.Read (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            Offset,
-                            1,
-                            &RootControl.Uint16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
+  // Configure severity of uncorrected errors (Default: As recommended by the PCIe spec)
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorSeverity), 1, &Val32);
+  if (Status == EFI_SUCCESS) {
+    // bit 4 - data link protocol error, bit 5 - surprise down, bit 13 - flow control protocol, bit 17 - receiver overflow, bit 18 - malformed tlp, bit 22 - internal error, bit 28 - IDE check fail
+    Val32 = ((1<<4) | (1<<5) | (1<<13) | (1<<17) | (1<<18) | (1<<22) | (1<<28));
+    PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorSeverity), 1, &Val32);
+  }
 
-      RootControl.Bits.SystemErrorOnCorrectableError = 1;
-      RootControl.Bits.SystemErrorOnNonFatalError    = 1;
-      RootControl.Bits.SystemErrorOnFatalError       = 1;
+  // Mask UR (Unsupported Request) in AER
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorMask), 1, &Val32);
+  if (Status == EFI_SUCCESS) {
+    // bit 20 - UR masking (1=masked/disabled, 0=unmasked/enabled)
+    // Mask UR to disable unsupported request error reporting
+    DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] : Mask unsupported request AER\n", Segment, Bus, Device, Function));
+    Val32 |= (1<<20);
+    PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, AerCapOffset + OFFSET_OF (PCI_EXPRESS_EXTENDED_CAPABILITIES_ADVANCED_ERROR_REPORTING, UncorrectableErrorMask), 1, &Val32);
+  }
 
-      Status = PciIo->Pci.Write (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            Offset,
-                            1,
-                            &RootControl.Uint16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
+config_express:
+  DEBUG ((DEBUG_INFO, "Enabling error reporting in PCI Express capability registers\n"));
 
-      DEBUG ((
-        DEBUG_INFO,
-        "Device [%04x:%02x:%02x.%x] : Enabled error reporting in RootControl register\n",
-        Segment,
-        Bus,
-        Device,
-        Function
-        ));
+  if (!PciExpCapOffset) {
+    goto config_legacy;
+  }
 
-    /* fall through */
-
-    case PCIE_DEVICE_PORT_TYPE_DOWNSTREAM_PORT:
-      /* Enable DPC which is applicable only for Root Ports and Switch Downstream ports */
-
-      Offset = 0;
-      Status = PcieLibLocatePciExpressCapability (
-                 PciIo,
-                 PCI_EXPRESS_EXTENDED_CAPABILITY_DPC_ID,
-                 &Offset,
-                 NULL,
-                 NULL
-                 );
-
-      if (!EFI_ERROR (Status) && Offset) {
-        /* First clear the stale status */
-        Val_16 = (PCIE_DPC_STS_TRIGGER_STATUS | PCIE_DPC_STS_SIG_SFW_STATUS);
-        Status = PciIo->Pci.Write (
-                              PciIo,
-                              EfiPciIoWidthUint16,
-                              Offset + PCIE_DPC_STS,
-                              1,
-                              &Val_16
-                              );
-        if (EFI_ERROR (Status)) {
-          return EFI_DEVICE_ERROR;
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, Capability), 1, &Capability);
+  if (!EFI_ERROR (Status)) {
+    switch (Capability.Bits.DevicePortType) {
+      case PCIE_DEVICE_PORT_TYPE_ROOT_PORT:
+        /* Enable root port specific error reporting/forwarding */
+        Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, RootControl), 1, &RootControl.Uint16);
+        if (!EFI_ERROR (Status)) {
+          RootControl.Bits.SystemErrorOnCorrectableError = 1;
+          RootControl.Bits.SystemErrorOnNonFatalError    = 1;
+          RootControl.Bits.SystemErrorOnFatalError       = 1;
+          PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, RootControl), 1, &RootControl.Uint16);
+          DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] : Enabled error reporting in RootControl register\n", Segment, Bus, Device, Function));
         }
 
-        /* Enable DPC */
-        Status = PciIo->Pci.Read (
-                              PciIo,
-                              EfiPciIoWidthUint16,
-                              Offset + PCIE_DPC_CTL,
-                              1,
-                              &Val_16
-                              );
-        if (EFI_ERROR (Status)) {
-          return EFI_DEVICE_ERROR;
+        if (DpcCapOffset) {
+          UINT16  DpcCap = 0;
+          // Read current DPC capability
+          Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, DpcCapOffset + PCIE_DPC_CAP, 1, &DpcCap);
+          // Check if RPPIO is supported
+          if (!EFI_ERROR (Status) && (DpcCap & PCIE_DPC_CAP_RP_EXT)) {
+            UINT32  RppioStatus    = 0;
+            UINT32  RppioMask      = 0;
+            UINT32  RppioSyserr    = 0;
+            UINT32  RppioException = 0;
+            UINT32  RppioSeverity  = 0;
+
+            DEBUG ((DEBUG_INFO, "Init: RPPIO error reporting supported\n"));
+            // Configure RPPIO mask register - reverse logic: bit=1 masks (disables), bit=0 enables
+            Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_MASK, 1, &RppioMask);
+            if (!EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_INFO, "Init: RppioMask=0x%08X\n", RppioMask));
+              RppioMask |= RPPIO_MASK_CFG_IO_ERRORS;                                       // Set bits to mask config and I/O errors
+              RppioMask &= ~RPPIO_MASK_CLEAR_MEM;                                          // Clear bits to enable Memory errors only
+              PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, DpcCapOffset +  +PCIE_DPC_RPPIO_MASK, 1, &RppioMask);
+            } else {
+              DEBUG ((DEBUG_INFO, "Init: failed to read RppioMask Status=%r\n", Status));
+            }
+
+            // Configure RPPIO severity register - bit set marks as fatal, bit clear marks as non-fatal
+            Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_SEVERITY, 1, &RppioSeverity);
+            if (!EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_INFO, "Init: RppioSeverity=0x%08X\n", RppioSeverity));
+              RppioSeverity |= RPPIO_SEVERITY_UNCORRECTABLE_MEM;   // Set bits to mark Memory errors as uncorrectable
+              RppioSeverity &= ~RPPIO_SEVERITY_ADVISORY_CFG_IO;    // Clear bits to mark config and I/O errors as advisory
+              PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_SEVERITY, 1, &RppioSeverity);
+            } else {
+              DEBUG ((DEBUG_INFO, "Init: failed to read RppioSeverity Status=%r\n", Status));
+            }
+
+            // Configure RPPIO system error register - bit set enables system interrupt
+            Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_SYSERR, 1, &RppioSyserr);
+            if (!EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_INFO, "Init: RppioSyserr=0x%08X\n", RppioSyserr));
+              RppioSyserr |= RPPIO_SYSERR_ENABLE_MEM;                                       // Set bits to mask config and I/O errors
+              RppioSyserr &= ~RPPIO_SYSERR_DISABLE_CFG_IO;                                  // Clear bits to enable Memory errors only
+              PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, DpcCapOffset +  +PCIE_DPC_RPPIO_SYSERR, 1, &RppioSyserr);
+            } else {
+              DEBUG ((DEBUG_INFO, "Init: failed to read RppioSyserr Status=%r\n", Status));
+            }
+
+            // Configure RPPIO exception register - disable all 9 error type exceptions (no support yet)
+            Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_EXCEPTION, 1, &RppioException);
+            if (!EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_INFO, "Init: RppioException=0x%08X\n", RppioException));
+              RppioException &= ~RPPIO_EXCEPTION_DISABLE_ALL;                                          // Clear bits to disable all exceptions
+              PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, DpcCapOffset +  +PCIE_DPC_RPPIO_EXCEPTION, 1, &RppioException);
+            } else {
+              DEBUG ((DEBUG_INFO, "Init: failed to read RppioSyserr Status=%r\n", Status));
+            }
+
+            // Clear RPPIO Status registers
+            Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_STATUS, 1, &RppioStatus);
+            if (!EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_INFO, "Init: RppioStatus=0x%08X\n", RppioStatus));
+              // Write the same values back as they are RW1C bits
+              PciIo->Pci.Write (PciIo, EfiPciIoWidthUint32, DpcCapOffset + PCIE_DPC_RPPIO_STATUS, 1, &RppioStatus);
+            } else {
+              DEBUG ((DEBUG_INFO, "Init: failed to read RppioStatus Status=%r\n", Status));
+            }
+
+            DEBUG ((DEBUG_INFO, "Init: RPPIO error reporting enabled\n"));
+          } // Rppio Ext
+        } // DpcCapOffset
+
+      /* FALLTHROUGH - RP shares DPC-enable path with DSP */
+      case PCIE_DEVICE_PORT_TYPE_DOWNSTREAM_PORT:
+        // Enable DPC which is applicable only for Root Ports and Switch Downstream ports
+        if (DpcCapOffset) {
+          // First clear the stale status
+          Val16 = (PCIE_DPC_STS_TRIGGER_STATUS | PCIE_DPC_STS_SIG_SFW_STATUS);
+          PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, DpcCapOffset + PCIE_DPC_STS, 1, &Val16);
+          // Enable DPC
+          Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, DpcCapOffset + PCIE_DPC_CTL, 1, &Val16);
+          if (!EFI_ERROR (Status)) {
+            if (!SkipDPCEnable) {
+              Val16 |= (PCIE_DPC_CTL_DPC_TRIGGER_EN_NF_F | PCIE_DPC_CTL_DPC_ERR_COR_EN);
+            }
+
+            Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint32, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceCapability), 1, &DeviceCapability.Uint32);
+            if (!EFI_ERROR (Status) && DeviceCapability.Bits.ErrCorSubclassCapable) {
+              Val16 |= PCIE_DPC_CTL_DPC_SIG_SFW_EN;
+            }
+
+            PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, DpcCapOffset + PCIE_DPC_CTL, 1, &Val16);
+            DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] : Enabled DPC\n", Segment, Bus, Device, Function));
+          } else {
+            DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] Doesn't have DPC capability...!\n", Segment, Bus, Device, Function));
+          }
         }
 
-        if (!SkipDPCEnable) {
-          Val_16 |= (PCIE_DPC_CTL_DPC_TRIGGER_EN_NF_F | PCIE_DPC_CTL_DPC_ERR_COR_EN);
+      /* FALLTHROUGH - DSP/RP share error-reporting path with USP and EP */
+      case PCIE_DEVICE_PORT_TYPE_UPSTREAM_PORT:
+      case PCIE_DEVICE_PORT_TYPE_PCIE_ENDPOINT:
+        // Enable error reporting in Device Control register in PCI Express
+        // Clear stale error status in Device Status register
+        Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceStatus), 1, &DeviceStatus.Uint16);
+        if (!EFI_ERROR (Status)) {
+          // Write the same values back as they are RW1C bits
+          PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceStatus), 1, &DeviceStatus.Uint16);
+          // Enable error reporting
+          Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceControl), 1, &DeviceControl.Uint16);
+          if (!EFI_ERROR (Status)) {
+            DeviceControl.Bits.CorrectableError   = 1;
+            DeviceControl.Bits.NonFatalError      = 1;
+            DeviceControl.Bits.FatalError         = 1;
+            DeviceControl.Bits.UnsupportedRequest = 1;
+            PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceControl), 1, &DeviceControl.Uint16);
+            DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] : Enabled error reporting in DeviceControl register\n", Segment, Bus, Device, Function));
+          }
         }
+    }
+  }
 
-        DevCapOffset = PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceCapability);
-        Status       = PciIo->Pci.Read (
-                                    PciIo,
-                                    EfiPciIoWidthUint32,
-                                    DevCapOffset,
-                                    1,
-                                    &Val_32
-                                    );
-        if (EFI_ERROR (Status)) {
-          return EFI_UNSUPPORTED;
-        }
+config_legacy:
 
-        if (Val_32 & PCIE_DEV_CAP_ERR_COR_SUB_CLASS) {
-          Val_16 |= PCIE_DPC_CTL_DPC_SIG_SFW_EN;
-        }
+  DEBUG ((DEBUG_INFO, "Enabling error reporting in legacy PCI registers\n"));
 
-        Status = PciIo->Pci.Write (
-                              PciIo,
-                              EfiPciIoWidthUint16,
-                              Offset + PCIE_DPC_CTL,
-                              1,
-                              &Val_16
-                              );
-        if (EFI_ERROR (Status)) {
-          return EFI_DEVICE_ERROR;
-        }
+  // Enable SERR in Bridge Control register
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PCI_HEADER_TYPE_OFFSET, 1, &Val16);
+  if (!EFI_ERROR (Status) && ((Val16 & 0x7F) == 1)) {
+    Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PCI_BRIDGE_CONTROL_REGISTER_OFFSET, 1, &Val16);
+    if (!EFI_ERROR (Status)) {
+      Val16 |= EFI_PCI_BRIDGE_CONTROL_SERR;
+      PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, PCI_BRIDGE_CONTROL_REGISTER_OFFSET, 1, &Val16);
+      DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] : Enabled SERR in BridgeControl register\n", Segment, Bus, Device, Function));
+    }
+  }
 
-        DEBUG ((
-          DEBUG_INFO,
-          "Device [%04x:%02x:%02x.%x] : Enabled DPC\n",
-          Segment,
-          Bus,
-          Device,
-          Function
-          ));
-      } else {
-        DEBUG ((
-          DEBUG_INFO,
-          "Device [%04x:%02x:%02x.%x] Doesn't have DPC capability...!\n",
-          Segment,
-          Bus,
-          Device,
-          Function
-          ));
-      }
-
-    /* fall through */
-
-    case PCIE_DEVICE_PORT_TYPE_UPSTREAM_PORT:
-      /*
-       * Enable SERR in Bridge Control register.
-       * Applicalbe for all Type-1 config space devices
-       * i.e.RPs, SWitch DPs and UPs
-       */
-      Status = PciIo->Pci.Read (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            PCI_BRIDGE_CONTROL_REGISTER_OFFSET,
-                            1,
-                            &Val_16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      Val_16 |= EFI_PCI_BRIDGE_CONTROL_SERR;
-
-      Status = PciIo->Pci.Write (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            PCI_BRIDGE_CONTROL_REGISTER_OFFSET,
-                            1,
-                            &Val_16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      DEBUG ((
-        DEBUG_INFO,
-        "Device [%04x:%02x:%02x.%x] : Enabled SERR in BridgeControl register\n",
-        Segment,
-        Bus,
-        Device,
-        Function
-        ));
-
-    /* fall through */
-
-    case PCIE_DEVICE_PORT_TYPE_PCIE_ENDPOINT:
-      /*
-       * Enable error reporting in Device Control register in PCI Express
-       * capability register which is applicable for all PCIe devices
-       */
-
-      /* Clear stale error status in Device Status register */
-      Offset = PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceStatus);
-      Status = PciIo->Pci.Read (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            Offset,
-                            1,
-                            &DeviceStatus.Uint16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      /* Write the same values back as they are RW1C bits */
-      Status = PciIo->Pci.Write (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            Offset,
-                            1,
-                            &DeviceStatus.Uint16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      /* Enable error reporting */
-      Offset = PciExpCapOffset + OFFSET_OF (PCI_CAPABILITY_PCIEXP, DeviceControl);
-      Status = PciIo->Pci.Read (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            Offset,
-                            1,
-                            &DeviceControl.Uint16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      DeviceControl.Bits.CorrectableError   = 1;
-      DeviceControl.Bits.NonFatalError      = 1;
-      DeviceControl.Bits.FatalError         = 1;
-      DeviceControl.Bits.UnsupportedRequest = 1;
-
-      Status = PciIo->Pci.Write (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            Offset,
-                            1,
-                            &DeviceControl.Uint16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      DEBUG ((
-        DEBUG_INFO,
-        "Device [%04x:%02x:%02x.%x] : Enabled error reporting in DeviceControl register\n",
-        Segment,
-        Bus,
-        Device,
-        Function
-        ));
-
-    /* fall through */
-
-    default:
-      /* Enable SERR in COMMAND register */
-      Status = PciIo->Pci.Read (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            PCI_COMMAND_OFFSET,
-                            1,
-                            &Val_16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      Val_16 |= EFI_PCI_COMMAND_SERR;
-
-      Status = PciIo->Pci.Write (
-                            PciIo,
-                            EfiPciIoWidthUint16,
-                            PCI_COMMAND_OFFSET,
-                            1,
-                            &Val_16
-                            );
-      if (EFI_ERROR (Status)) {
-        return EFI_DEVICE_ERROR;
-      }
-
-      DEBUG ((
-        DEBUG_INFO,
-        "Device [%04x:%02x:%02x.%x] : Enabled SERR in Command register\n",
-        Segment,
-        Bus,
-        Device,
-        Function
-        ));
+  // Enable SERR in COMMAND register
+  Status = PciIo->Pci.Read (PciIo, EfiPciIoWidthUint16, PCI_COMMAND_OFFSET, 1, &Val16);
+  if (!EFI_ERROR (Status)) {
+    Val16 |= EFI_PCI_COMMAND_SERR;
+    PciIo->Pci.Write (PciIo, EfiPciIoWidthUint16, PCI_COMMAND_OFFSET, 1, &Val16);
+    DEBUG ((DEBUG_INFO, "Device [%04x:%02x:%02x.%x] : Enabled SERR in Command register\n", Segment, Bus, Device, Function));
   }
 
   return EFI_SUCCESS;
