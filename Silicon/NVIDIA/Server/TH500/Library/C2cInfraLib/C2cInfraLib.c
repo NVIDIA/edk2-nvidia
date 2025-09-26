@@ -9,8 +9,13 @@
 
 **/
 
-#include <Library/C2cInfraLib.h>
+#include <Uefi.h>
+#include <Pi/PiPeiCis.h>
 #include <Library/IoLib.h>
+#include <Library/HobLib.h>
+#include <Library/DebugLib.h>
+#include <Library/C2cInfraLib.h>
+#include <Library/PlatformResourceLib.h>
 
 #include <T410/T410Definitions.h>
 
@@ -25,6 +30,33 @@ STATIC UINT64  T410SocketGpuMemoryBaseAddr[T410_MAX_SOCKETS] = {
   T410_GPU_MEMORY_REGION_BASE_SOCKET_0,
   T410_GPU_MEMORY_REGION_BASE_SOCKET_1,
 };
+
+STATIC TEGRA_BOOT_TYPE  BootType = TegrablBootInvalid;
+
+EFI_STATUS
+EFIAPI
+InitC2cInfraLib (
+  VOID
+  )
+{
+  VOID                          *Hob;
+  TEGRA_PLATFORM_RESOURCE_INFO  *PlatformResourceInfo = NULL;
+
+  Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
+  if ((Hob != NULL) &&
+      (GET_GUID_HOB_DATA_SIZE (Hob) == sizeof (TEGRA_PLATFORM_RESOURCE_INFO)))
+  {
+    PlatformResourceInfo = (TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob);
+  }
+
+  if (PlatformResourceInfo == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get PlatformResourceInfo\n", __FUNCTION__));
+    return EFI_NOT_FOUND;
+  }
+
+  BootType = PlatformResourceInfo->BootType;
+  return EFI_SUCCESS;
+}
 
 /**
   Determine whether C2C initialization must be performed for the current boot.
@@ -45,6 +77,11 @@ C2cInitRequired (
   )
 {
   UINTN  ConnectivityMode;
+
+  if (BootType == TegrablBootInvalid) {
+    DEBUG ((DEBUG_ERROR, "%a: BootType is invalid\n", __FUNCTION__));
+    return FALSE;
+  }
 
   // C2C Connectivity is supposed to be same on both sockets.
   // Check if C2C is enabled on any of the partitions.
@@ -121,6 +158,11 @@ C2cGetGpuMemoryRegion (
 
   if ((GpuMemoryRegion == NULL) || (SegmentCtlrId >= T410_MAX_SEGMENT_CTLR_PER_SOCKET) || (RpId >= T410_MAX_RP_PER_SEGMENT_CTLR)) {
     return EFI_INVALID_PARAMETER;
+  }
+
+  if (BootType == TegrablBootInvalid) {
+    DEBUG ((DEBUG_ERROR, "%a: BootType is invalid\n", __FUNCTION__));
+    return EFI_NOT_FOUND;
   }
 
   IsGpu0Present = FALSE;
@@ -264,6 +306,11 @@ C2cGetPartition (
 
   if ((Partition == NULL) || (SegmentCtlrId >= T410_MAX_SEGMENT_CTLR_PER_SOCKET) || (RpId >= T410_MAX_RP_PER_SEGMENT_CTLR)) {
     return EFI_INVALID_PARAMETER;
+  }
+
+  if (BootType == TegrablBootInvalid) {
+    DEBUG ((DEBUG_ERROR, "%a: BootType is invalid\n", __FUNCTION__));
+    return EFI_NOT_FOUND;
   }
 
   IsGpu0Present = FALSE;

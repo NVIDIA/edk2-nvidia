@@ -16,6 +16,7 @@
   MODULE_TYPE                    = BASE
   VERSION_STRING                 = 1.0
   LIBRARY_CLASS                  = C2cInfraLib
+  CONSTRUCTOR                    = InitC2cInfraLib
 
 [Sources]
   C2cInfraLib.c
@@ -26,7 +27,12 @@
 
 [LibraryClasses]
   IoLib
+  HobLib
+  PlatformResourceLib
   CommonC2cLib
+
+[Guids]
+  gNVIDIAPlatformResourceDataGuid
 
 [Depex]
   TRUE
