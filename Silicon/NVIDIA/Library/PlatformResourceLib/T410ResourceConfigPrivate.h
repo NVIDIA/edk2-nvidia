@@ -19,19 +19,6 @@
 
 #define MAX_RETIRED_DRAM_PAGES  4096
 
-#define TEGRA_UART_ADDRESS_0  0x0c280000
-#define TEGRA_UART_ADDRESS_1  0x03100000
-
-#define T410_BOOT_CHAIN_SCRATCH_OFFSET  0xA004 // SCRATCH_SECURE_RAM_L0_1_0
-
-#define BOOT_CHAIN_MAX           2
-#define BOOT_CHAIN_BIT_FIELD_LO  4
-#define BOOT_CHAIN_BIT_FIELD_HI  5
-#define BOOT_CHAIN_STATUS_LO     0
-#define BOOT_CHAIN_STATUS_HI     3
-#define BOOT_CHAIN_GOOD          0
-#define BOOT_CHAIN_BAD           1
-
 /* Permanent carveouts */
 #define CARVEOUT_ROOT_RMM  1
 #define CARVEOUT_CSWP      2

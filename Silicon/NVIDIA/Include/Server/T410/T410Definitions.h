@@ -105,6 +105,17 @@
 #define T410_CPU_FLOORSWEEPING_DISABLE_SHFT_2  0
 #define T410_CPU_FLOORSWEEPING_DISABLE_SHFT_3  0
 
+// Boot Chain
+#define T410_BOOT_CHAIN_SCRATCH_OFFSET  0xA004 // SCRATCH_SECURE_RAM_L0_1_0
+
+#define BOOT_CHAIN_MAX           2
+#define BOOT_CHAIN_BIT_FIELD_LO  4
+#define BOOT_CHAIN_BIT_FIELD_HI  5
+#define BOOT_CHAIN_STATUS_LO     0
+#define BOOT_CHAIN_STATUS_HI     3
+#define BOOT_CHAIN_GOOD          0
+#define BOOT_CHAIN_BAD           1
+
 // WDT
 #define T410_WDT_CTRL_BASE   FixedPcdGet64 (PcdGenericWatchdogControlBase)
 #define T410_WDT_RFRSH_BASE  FixedPcdGet64 (PcdGenericWatchdogRefreshBase)
