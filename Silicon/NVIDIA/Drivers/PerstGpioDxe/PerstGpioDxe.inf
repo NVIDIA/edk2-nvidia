@@ -1,0 +1,45 @@
+## @file
+#  Perst Gpio Dxe
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = PerstGpioDxe
+  FILE_GUID                      = a3b5c7d9-2f4e-4c1a-9b8d-7e6f5a4b3c2d
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PerstGpioDxeInitialize
+
+#
+# The following information is for reference only and not required by the build tools.
+#
+#  VALID_ARCHITECTURES           = ARM AARCH64
+#
+
+[Sources]
+  PerstGpioDxe.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  DebugLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  DeviceTreeHelperLib
+  FdtLib
+  MemoryAllocationLib
+
+[Protocols]
+  gEmbeddedGpioProtocolGuid
+  gNVIDIAPerstGpioProtocolGuid
+
+[Depex]
+  gEmbeddedGpioProtocolGuid

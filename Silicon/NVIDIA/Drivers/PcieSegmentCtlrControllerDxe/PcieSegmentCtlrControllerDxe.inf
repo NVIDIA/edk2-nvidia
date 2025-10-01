@@ -96,3 +96,5 @@
   gEmbeddedGpioProtocolGuid
   AND
   gNVIDIAConfigurationManagerTokenProtocolGuid
+  AND
+  gNVIDIAPerstGpioProtocolGuid

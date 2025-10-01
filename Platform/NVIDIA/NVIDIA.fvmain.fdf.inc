@@ -361,6 +361,7 @@ FvNameGuid         = $(PLATFORM_GUID)
 !endif
 !ifdef CONFIG_NVIDIA_PCIE
 !ifdef CONFIG_SOC_T41X
+  INF Silicon/NVIDIA/Drivers/PerstGpioDxe/PerstGpioDxe.inf
   INF Silicon/NVIDIA/Drivers/PcieSegmentCtlrControllerDxe/PcieSegmentCtlrControllerDxe.inf
 !else
   INF Silicon/NVIDIA/Drivers/PcieControllerDxe/PcieControllerDxe.inf

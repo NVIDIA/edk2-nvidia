@@ -1966,6 +1966,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !endif
 !ifdef CONFIG_NVIDIA_PCIE
 !ifdef CONFIG_SOC_T41X
+  Silicon/NVIDIA/Drivers/PerstGpioDxe/PerstGpioDxe.inf
   Silicon/NVIDIA/Drivers/PcieSegmentCtlrControllerDxe/PcieSegmentCtlrControllerDxe.inf {
     <LibraryClasses>
       C2cInfraLib|Silicon/NVIDIA/Server/TH500/Library/C2cInfraLib/C2cInfraLib.inf
