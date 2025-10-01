@@ -413,6 +413,7 @@ T410AddBootloaderCarveouts (
     switch (Index) {
       case CARVEOUT_UEFI:
       case CARVEOUT_OS:
+      case CARVEOUT_GR:
         // Leave in memory map but marked as used on socket 0
         if (Socket == T410_PRIMARY_SOCKET) {
           Pages = EFI_SIZE_TO_PAGES (Size);
@@ -997,6 +998,11 @@ SocGetPlatformResourceInformation (
   Status = DeviceTreeGetSocketCarveoutRegionByIndex (CpuBootloaderAddress, CARVEOUT_OS, T410_PRIMARY_SOCKET, &PlatformResourceInfo->RamdiskOSInfo.Base, &PlatformResourceInfo->RamdiskOSInfo.Size);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a:Failed to get OS carveout %r\n", __FUNCTION__, Status));
+  }
+
+  Status = DeviceTreeGetSocketCarveoutRegionByIndex (CpuBootloaderAddress, CARVEOUT_GR, T410_PRIMARY_SOCKET, &PlatformResourceInfo->GrOutputInfo.Base, &PlatformResourceInfo->GrOutputInfo.Size);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a:Failed to get GR carveout %r\n", __FUNCTION__, Status));
   }
 
   Status = DeviceTreeGetSocketCarveoutRegionByIndex (CpuBootloaderAddress, CARVEOUT_UEFI, T410_PRIMARY_SOCKET, &PlatformResourceInfo->CpublCoInfo.Base, &PlatformResourceInfo->CpublCoInfo.Size);

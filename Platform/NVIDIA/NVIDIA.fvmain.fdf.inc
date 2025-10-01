@@ -457,11 +457,6 @@ FvNameGuid         = $(PLATFORM_GUID)
   INF Silicon/NVIDIA/Drivers/TegraPwmDxe/TegraPwmDxe.inf
 
   #
-  # Golden Register Support
-  #
-  INF Silicon/NVIDIA/Drivers/GoldenRegisterDxe/GoldenRegisterDxe.inf
-
-  #
   # BasicProfiler Support
   #
   INF Silicon/NVIDIA/Drivers/BasicProfilerDxe/BasicProfilerDxe.inf
@@ -1055,6 +1050,10 @@ FvNameGuid         = $(PLATFORM_GUID)
   INF Silicon/NVIDIA/Drivers/SmmuV3Dxe/SmmuV3Dxe.inf
   INF Silicon/NVIDIA/Drivers/SmmuDriverDxe/SmmuDriverDxe.inf
 !endif
+!endif
+
+!ifdef CONFIG_GOLDEN_REGISTER
+  INF Silicon/NVIDIA/Drivers/GoldenRegisterDxe/GoldenRegisterDxe.inf
 !endif
 
 !ifdef CONFIG_RAS_SMBIOS_MODULE

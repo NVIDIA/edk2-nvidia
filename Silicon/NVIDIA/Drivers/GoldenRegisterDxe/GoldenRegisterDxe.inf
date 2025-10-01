@@ -1,7 +1,7 @@
 ## @file
 #  Golden Register Dxe
 #
-#  Copyright (c) 2021-2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-FileCopyrightText: Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -25,6 +25,7 @@
 [LibraryClasses]
   DebugLib
   UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
   UefiDriverEntryPoint
   UefiLib
   PlatformResourceLib
@@ -36,6 +37,7 @@
   gEfiEventExitBootServicesGuid
   gNVIDIAKernelCmdLineUpdateGuid
   gNVIDIAPlatformResourceDataGuid
+  gNVIDIAPublicVariableGuid
 
 [Depex]
-  TRUE
+  gEfiVariableWriteArchProtocolGuid

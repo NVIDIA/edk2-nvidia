@@ -1,7 +1,7 @@
 /** @file
  *  Golden Register Dxe
  *
- *  Copyright (c) 2021-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ *  SPDX-FileCopyrightText: Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *
@@ -12,6 +12,7 @@
 #include <Library/DebugLib.h>
 #include <Library/HobLib.h>
 #include <Library/UefiBootServicesTableLib.h>
+#include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/PlatformResourceLib.h>
 #include <Library/DxeServicesTableLib.h>
@@ -41,11 +42,12 @@ OnExitBootServices (
   gBS->CloseEvent (Event);
 
   Private = (GOLDEN_REGISTER_PRIVATE_DATA *)Context;
+  DEBUG ((DEBUG_INFO, "%a: GrOutBase=0x%lx GrOutSize=0x%lx NumberOfAddresses=%u\r\n", __FUNCTION__, Private->GrOutBase, Private->GrOutSize, Private->NumberOfAddresses));
 
   DataHeader = (GR_DATA_HEADER *)Private->GrOutBase;
 
   if (Private->GrOutSize < (sizeof (GR_DATA_HEADER) + DataHeader->Mb1Size + DataHeader->Mb2Size)) {
-    DEBUG ((DEBUG_ERROR, "%a: GR output buffer is likely corrupted!\r\n", __FUNCTION__));
+    DEBUG ((DEBUG_ERROR, "%a: GR output buffer is likely corrupted! GrOutSize=0x%lx required=0x%x\r\n", __FUNCTION__, Private->GrOutSize, (UINT32)(sizeof (GR_DATA_HEADER) + DataHeader->Mb1Size + DataHeader->Mb2Size)));
     return;
   }
 
@@ -88,51 +90,82 @@ GoldenRegisterDxeInitialize (
   EFI_HANDLE                    Handle;
   VOID                          *Hob;
   TEGRA_PLATFORM_RESOURCE_INFO  *PlatformResourceInfo;
+  BOOLEAN                       HaveGrBlob;
 
-  GrBlobBase = GetGRBlobBaseAddress ();
-  if (GrBlobBase == 0) {
+  //
+  // Get the GR carveout base and size from the HOB
+  //
+  Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
+  if ((Hob == NULL) ||
+      (GET_GUID_HOB_DATA_SIZE (Hob) != sizeof (TEGRA_PLATFORM_RESOURCE_INFO)))
+  {
+    DEBUG ((DEBUG_ERROR, "%a: No platform resource HOB for GR output (Hob=%p size=%x)\r\n", __FUNCTION__, Hob, Hob != NULL ? GET_GUID_HOB_DATA_SIZE (Hob) : 0));
     return EFI_SUCCESS;
   }
 
-  Status = ValidateGrBlobHeader (GrBlobBase);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_INFO, "Failed to validate GR blob header\n"));
+  PlatformResourceInfo = (TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob);
+  GrOutBase            = PlatformResourceInfo->GrOutputInfo.Base;
+  GrOutSize            = PlatformResourceInfo->GrOutputInfo.Size;
+  DEBUG ((DEBUG_ERROR, "%a: HOB GrOutBase=0x%lx GrOutSize=0x%lx\r\n", __FUNCTION__, GrOutBase, GrOutSize));
+
+  if ((GrOutBase == 0) || (GrOutSize == 0)) {
+    DEBUG ((DEBUG_ERROR, "%a: Invalid GR carveout base/size\r\n", __FUNCTION__));
     return EFI_SUCCESS;
   }
 
-  Offset = 0;
-  Size   = 0;
-  Status = LocateGrBlobBinary (GrBlobBase, &Offset, &Size);
+  Status = gRT->SetVariable (
+                  L"GrOutBase",
+                  &gNVIDIAPublicVariableGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS|EFI_VARIABLE_RUNTIME_ACCESS,
+                  sizeof (GrOutBase),
+                  &GrOutBase
+                  );
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "Failed to locate UEFI GR blob\n"));
+    DEBUG ((DEBUG_ERROR, "%a: Failed to set GrOutBase variable: %r\r\n", __FUNCTION__, Status));
     return Status;
   }
 
-  if (Size == 0) {
-    DEBUG ((DEBUG_ERROR, "Invalid size of UEFI GR blob\n"));
-    return EFI_NOT_FOUND;
+  Status = gRT->SetVariable (
+                  L"GrOutSize",
+                  &gNVIDIAPublicVariableGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS|EFI_VARIABLE_RUNTIME_ACCESS,
+                  sizeof (GrOutSize),
+                  &GrOutSize
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to set GrOutSize variable: %r\r\n", __FUNCTION__, Status));
+    return Status;
   }
 
-  Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
-  if ((Hob != NULL) &&
-      (GET_GUID_HOB_DATA_SIZE (Hob) == sizeof (TEGRA_PLATFORM_RESOURCE_INFO)))
-  {
-    PlatformResourceInfo = (TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob);
-  } else {
-    DEBUG ((DEBUG_ERROR, "Failed to get parameters of UEFI GR output\n"));
-    return EFI_NOT_FOUND;
+  DEBUG ((DEBUG_ERROR, "%a: GrOutBase/GrOutSize variables set successfully\r\n", __FUNCTION__));
+
+  //
+  // Dump data only if we have a GR blob with UEFI addresses to dump
+  //
+  GrBlobBase = GetGRBlobBaseAddress ();
+  HaveGrBlob = (GrBlobBase != 0);
+
+  if (HaveGrBlob) {
+    Status = ValidateGrBlobHeader (GrBlobBase);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: GR blob header validation failed\r\n", __FUNCTION__));
+      HaveGrBlob = FALSE;
+    }
   }
 
-  GrOutBase = PlatformResourceInfo->GrOutputInfo.Base;
-  GrOutSize = PlatformResourceInfo->GrOutputInfo.Size;
-
-  if ((GrOutBase == 0) ||
-      (GrOutSize == 0))
-  {
-    DEBUG ((DEBUG_ERROR, "Invalid parameters of UEFI GR output\n"));
-    return EFI_NOT_FOUND;
+  if (HaveGrBlob) {
+    Offset = 0;
+    Size   = 0;
+    Status = LocateGrBlobBinary (GrBlobBase, &Offset, &Size);
+    if (EFI_ERROR (Status) || (Size == 0)) {
+      DEBUG ((DEBUG_ERROR, "%a: No UEFI GR blob binary or invalid size\r\n", __FUNCTION__));
+      HaveGrBlob = FALSE;
+    }
   }
 
+  //
+  // Allocate private data for carveout; used by Exit Boot Services
+  //
   Private = NULL;
   Status  = gBS->AllocatePool (
                    EfiBootServicesData,
@@ -140,49 +173,61 @@ GoldenRegisterDxeInitialize (
                    (VOID **)&Private
                    );
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: AllocatePool private data failed: %r\r\n", __FUNCTION__, Status));
     return Status;
   }
 
-  Private->GrBlobBase        = GrBlobBase;
-  Private->Offset            = Offset;
-  Private->Size              = Size;
   Private->GrOutBase         = GrOutBase;
   Private->GrOutSize         = GrOutSize;
   Private->Address           = NULL;
-  Private->NumberOfAddresses = Size / sizeof (UINT32);
+  Private->NumberOfAddresses = 0;
+  Private->GrBlobBase        = 0;
+  Private->Offset            = 0;
+  Private->Size              = 0;
 
-  Status = gBS->AllocatePool (
-                  EfiBootServicesData,
-                  2 * Size,
-                  (VOID **)&Private->Address
-                  );
-  if (EFI_ERROR (Status)) {
-    goto ErrorExit;
-  }
+  if (HaveGrBlob) {
+    //
+    // UEFI GR blob present: load UEFI addresses
+    //
+    Private->GrBlobBase        = GrBlobBase;
+    Private->Offset            = Offset;
+    Private->Size              = Size;
+    Private->NumberOfAddresses = Size / sizeof (UINT32);
 
-  for (Count = 0; Count < Private->NumberOfAddresses; Count++) {
-    Private->Address[Count] = *(UINT32 *)(Private->GrBlobBase + Private->Offset + (Count * sizeof (UINT32)));
-    Status                  = gDS->AddMemorySpace (
-                                     EfiGcdMemoryTypeMemoryMappedIo,
-                                     (EFI_PHYSICAL_ADDRESS)Private->Address[Count] & ~EFI_PAGE_MASK,
-                                     SIZE_4KB,
-                                     EFI_MEMORY_UC | EFI_MEMORY_RO
-                                     );
-    if ((Status != EFI_ACCESS_DENIED) &&
-        EFI_ERROR (Status))
-    {
-      DEBUG ((DEBUG_ERROR, "Failed to add address to memory space\n"));
+    Status = gBS->AllocatePool (
+                    EfiBootServicesData,
+                    2 * Size,
+                    (VOID **)&Private->Address
+                    );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: AllocatePool address array failed: %r\r\n", __FUNCTION__, Status));
       goto ErrorExit;
     }
 
-    Status = gDS->SetMemorySpaceAttributes (
-                    (EFI_PHYSICAL_ADDRESS)Private->Address[Count] & ~EFI_PAGE_MASK,
-                    SIZE_4KB,
-                    EFI_MEMORY_UC | EFI_MEMORY_RO
-                    );
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to set address memory attributes\n"));
-      goto ErrorExit;
+    for (Count = 0; Count < Private->NumberOfAddresses; Count++) {
+      Private->Address[Count] = *(UINT32 *)(Private->GrBlobBase + Private->Offset + (Count * sizeof (UINT32)));
+      Status                  = gDS->AddMemorySpace (
+                                       EfiGcdMemoryTypeMemoryMappedIo,
+                                       (EFI_PHYSICAL_ADDRESS)Private->Address[Count] & ~EFI_PAGE_MASK,
+                                       SIZE_4KB,
+                                       EFI_MEMORY_UC | EFI_MEMORY_RO
+                                       );
+      if ((Status != EFI_ACCESS_DENIED) &&
+          EFI_ERROR (Status))
+      {
+        DEBUG ((DEBUG_ERROR, "%a: [%u] Failed to add address 0x%x to memory space: %r\r\n", __FUNCTION__, Count, Private->Address[Count], Status));
+        goto ErrorExit;
+      }
+
+      Status = gDS->SetMemorySpaceAttributes (
+                      (EFI_PHYSICAL_ADDRESS)Private->Address[Count] & ~EFI_PAGE_MASK,
+                      SIZE_4KB,
+                      EFI_MEMORY_UC | EFI_MEMORY_RO
+                      );
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: [%u] Failed to set memory attributes for 0x%x: %r\r\n", __FUNCTION__, Count, Private->Address[Count], Status));
+        goto ErrorExit;
+      }
     }
   }
 
@@ -195,6 +240,7 @@ GoldenRegisterDxeInitialize (
                   &ExitBootServicesEvent
                   );
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: CreateEventEx ExitBootServices failed: %r\r\n", __FUNCTION__, Status));
     goto ErrorExit;
   }
 
@@ -214,6 +260,10 @@ GoldenRegisterDxeInitialize (
                                              &mGrCmdLine,
                                              NULL
                                              );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: InstallMultipleProtocolInterfaces failed: %r\r\n", __FUNCTION__, Status));
+    goto ErrorExit;
+  }
 
 ErrorExit:
   if (EFI_ERROR (Status)) {

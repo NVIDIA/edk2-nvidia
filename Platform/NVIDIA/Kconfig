@@ -1160,6 +1160,12 @@ menu "Debug Options"
   help
     Enable debug prints on release builds.
 
+  config GOLDEN_REGISTER
+  bool "Golden Register Support"
+  help
+    Enable Golden Register Support.
+  default y
+
   config HALT_ON_ASSERT
   bool "Halt on assert"
   help

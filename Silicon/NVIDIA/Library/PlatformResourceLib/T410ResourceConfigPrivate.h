@@ -66,10 +66,10 @@
 #define CARVEOUT_L1L2_PT                  42
 #define CARVEOUT_VPR                      43
 /* Unprotected carveouts */
-#define CARVEOUT_UEFI           44
-#define CARVEOUT_PROFILING      45
-#define CARVEOUT_OS             46
-#define CARVEOUT_PRE_UEFI_DIAG  47
+#define CARVEOUT_UEFI       44
+#define CARVEOUT_PROFILING  45
+#define CARVEOUT_OS         46
+#define CARVEOUT_GR         47
 /* Other carveouts */
 #define CARVEOUT_CCPLEX_LA_BUFFERS  48
 #define CARVEOUT_GPT                49

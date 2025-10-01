@@ -2539,11 +2539,6 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   Silicon/NVIDIA/Drivers/TegraPwmDxe/TegraPwmDxe.inf
 
   #
-  # Golden Register Support
-  #
-  Silicon/NVIDIA/Drivers/GoldenRegisterDxe/GoldenRegisterDxe.inf
-
-  #
   # BasicProfiler Support
   #
   Silicon/NVIDIA/Drivers/BasicProfilerDxe/BasicProfilerDxe.inf
@@ -3121,4 +3116,11 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   #
 !ifdef CONFIG_INFINEON_TPM_FW_UPDATE
   IFXTPMUpdate_Driver/Src/TPMToolsUEFIPkg/IFXTPMUpdate.inf
+!endif
+
+  #
+  # Golden Register Support
+  #
+!ifdef CONFIG_GOLDEN_REGISTER
+  Silicon/NVIDIA/Drivers/GoldenRegisterDxe/GoldenRegisterDxe.inf
 !endif
