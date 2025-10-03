@@ -19,8 +19,6 @@
 
 #include <T410/T410Definitions.h>
 
-#include "C2cInfraLibPrivate.h"
-
 STATIC UINT64  T410SocketScratchBaseAddr[T410_MAX_SOCKETS] = {
   T410_SCRATCH_BASE_SOCKET_0,
   T410_SCRATCH_BASE_SOCKET_1,
