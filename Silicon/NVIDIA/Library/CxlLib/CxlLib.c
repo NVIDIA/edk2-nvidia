@@ -1626,6 +1626,8 @@ CxlLibProgramHdmDecoders (
             DEBUG ((DEBUG_ERROR, "%a: Invalid target index %u for decoder index %u\n", __FUNCTION__, TargetIndex, HdmDecoderIndex));
             return EFI_UNSUPPORTED;
         }
+
+        DEBUG ((DEBUG_VERBOSE, "%a: Decoder[%u] TargetList[%u] = 0x%x\n", __FUNCTION__, HdmDecoderIndex, TargetIndex, HdmDecoderInfo[HdmDecoderIndex].TargetList[TargetIndex]));
       }
     }
 

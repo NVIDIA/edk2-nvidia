@@ -267,6 +267,7 @@ RemoveRegionsFromGroup (
   Combine multiple memory regions into a single region, possibly interleaving them.
 
   @param[in]  AssociatedCxlEntityHandle     The CXL entity protocol handle, if any
+  @param[in]  ParentTargetPortNumber        The parent's TargetPortNumber for the region being created
   @param[in]  SourceRegions                 Array of source regions to combine
   @param[in]  SourceRegionCount             Number of source regions to combine
   @param[in]  InterleaveWays                Interleave ways for the combined region (1 for combining, >1 for interleaving)
@@ -283,6 +284,7 @@ EFI_STATUS
 EFIAPI
 CombineRegions (
   IN EFI_HANDLE          AssociatedCxlEntityHandle OPTIONAL,
+  IN UINT8               ParentTargetPortNumber,
   IN CXL_MEMORY_REGION   **SourceRegions,
   IN UINT32              SourceRegionCount,
   IN UINT32              InterleaveWays,
@@ -293,6 +295,7 @@ CombineRegions (
   Create an interleave region from a group of regions
 
   @param[in]  AssociatedCxlEntityHandle     The CXL entity protocol handle, if any
+  @param[in]  ParentTargetPortNumber        The parent's TargetPortNumber for the region being created
   @param[in]  InterleaveGroup               The group of regions to create the interleave region from
   @param[out] InterleaveRegion              The created interleave region which was allocated by this function
   @param[in]  Ways                          The number of ways to interleave, must be equal to the number of children with regions in the interleave group
@@ -306,6 +309,7 @@ EFI_STATUS
 EFIAPI
 CreateInterleaveRegionFromGroup (
   IN EFI_HANDLE          AssociatedCxlEntityHandle OPTIONAL,
+  IN UINT8               ParentTargetPortNumber,
   IN REGION_GROUP        *InterleaveGroup,
   OUT CXL_MEMORY_REGION  **InterleaveRegion,
   IN UINT32              Ways
@@ -332,6 +336,7 @@ FindHighestChildRegionCount (
   Create as many N-way interleave groups as possible.
 
   @param[in]     AssociatedCxlEntityHandle    The CXL entity protocol handle, if any
+  @param[in]     ParentTargetPortNumber       The parent's TargetPortNumber for the regions being created
   @param[in,out] UnassignedChildRegionsGroup  The group to create the N-way interleave groups from, with the used ones removed when done
   @param[in]     Ways                         The number of ways to interleave
   @param[out]    InterleaveRegions            The array of interleave regions that were created, which were allocated by this function
@@ -348,6 +353,7 @@ EFI_STATUS
 EFIAPI
 CreateNwayInterleaves (
   IN EFI_HANDLE          AssociatedCxlEntityHandle OPTIONAL,
+  IN UINT8               ParentTargetPortNumber,
   IN REGION_GROUP        *UnassignedChildRegionsGroup,
   IN UINT32              Ways,
   OUT CXL_MEMORY_REGION  **InterleaveRegions,
@@ -358,6 +364,7 @@ CreateNwayInterleaves (
   Create as many 8-way, 4-way, and 2-way interleave regions as possible (in that order)
 
   @param[in]     AssociatedCxlEntityHandle    The CXL entity protocol handle, if any
+  @param[in]     ParentTargetPortNumber       The parent's TargetPortNumber for the regions being created
   @param[in,out] UnassignedChildRegionsGroup  The group to create the interleave regions from, with the used ones removed when done
   @param[out]    InterleaveRegions            The array of interleave regions that were created, which were allocated by this function
   @param[in,out] RemainingRegionSlots         The number of remaining region slots in the InterleaveRegions array.
@@ -371,6 +378,7 @@ EFI_STATUS
 EFIAPI
 CreateInterleaveRegions (
   IN EFI_HANDLE          AssociatedCxlEntityHandle OPTIONAL,
+  IN UINT8               ParentTargetPortNumber,
   IN REGION_GROUP        *UnassignedChildRegionsGroup,
   OUT CXL_MEMORY_REGION  **InterleaveRegions,
   IN OUT UINT32          *RemainingRegionSlots
@@ -380,6 +388,7 @@ CreateInterleaveRegions (
   Create combined regions for a given child.
 
   @param[in]     AssociatedCxlEntityHandle    The CXL entity protocol handle, if any
+  @param[in]     ParentTargetPortNumber       The parent's TargetPortNumber for the regions being created
   @param[in,out] UnassignedChildRegionsGroup  The group to create the combined regions from, with the used ones removed when done
   @param[in]     ChildIndex                   The index of the child to create the combined regions for
   @param[out]    CombinedRegions              The array of combined regions that were created, which were allocated by this function
@@ -395,6 +404,7 @@ EFI_STATUS
 EFIAPI
 CreateCombinedRegionsForChild (
   IN EFI_HANDLE          AssociatedCxlEntityHandle OPTIONAL,
+  IN UINT8               ParentTargetPortNumber,
   IN REGION_GROUP        *UnassignedChildRegionsGroup,
   IN UINT32              ChildIndex,
   OUT CXL_MEMORY_REGION  **CombinedRegions,
@@ -405,6 +415,7 @@ CreateCombinedRegionsForChild (
   Create as few combined regions as possible that cover the entire remaining region space
 
   @param[in]     AssociatedCxlEntityHandle    The CXL entity protocol handle, if any
+  @param[in]     ParentTargetPortNumber       The parent's TargetPortNumber for the regions being created
   @param[in,out] UnassignedChildRegionsGroup  The group to create the combined regions from, with the used ones removed when done
   @param[out]    CombinedRegions              The array of combined regions that were created, which were allocated by this function
   @param[in,out] RemainingRegionSlots         The number of remaining region slots in the CombinedRegions array.
@@ -418,6 +429,7 @@ EFI_STATUS
 EFIAPI
 CreateCombinedRegions (
   IN EFI_HANDLE          AssociatedCxlEntityHandle OPTIONAL,
+  IN UINT8               ParentTargetPortNumber,
   IN REGION_GROUP        *UnassignedChildRegionsGroup,
   OUT CXL_MEMORY_REGION  **CombinedRegions,
   IN OUT UINT32          *RemainingRegionSlots

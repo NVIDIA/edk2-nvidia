@@ -2011,7 +2011,27 @@ CxlProtocolLibGenerateHdmDecoderProgrammingInfo (
     HdmDecoderInfoArray[HdmDecoderIndex].InterleaveGranularity = CxlMemoryRegion->InterleaveGranule;
     HdmDecoderInfoArray[HdmDecoderIndex].InterleaveWays        = CxlMemoryRegion->InterleaveWays;
     HdmDecoderInfoArray[HdmDecoderIndex].LockOnCommit          = LockEverything || CxlMemoryRegion->Attributes.Bits.FixedDeviceConfiguration;
-    HdmDecoderInfoArray[HdmDecoderIndex].DpaSkip               = CxlMemoryRegion->DpaOffset;
+    if ((CxlEntityProtocol->Type == CXL_TYPE3_DEVICE) || (CxlEntityProtocol->Type == CXL_TYPE2_DEVICE)) {
+      HdmDecoderInfoArray[HdmDecoderIndex].DpaSkip = CxlMemoryRegion->DpaOffset;
+    } else {
+      // Determine the targets for the HDM decoder
+      UINT8   TargetIndex;
+      UINT32  ChildRegionIndex = 0;
+      for (TargetIndex = 0; TargetIndex < CxlMemoryRegion->InterleaveWays; TargetIndex++) {
+        while ((ChildRegionIndex < CxlMemoryRegion->ChildRegionCount) && (CxlMemoryRegion->ChildRegions[ChildRegionIndex] == NULL)) {
+          ChildRegionIndex++;
+        }
+
+        if (ChildRegionIndex < CxlMemoryRegion->ChildRegionCount) {
+          HdmDecoderInfoArray[HdmDecoderIndex].TargetList[TargetIndex] = CxlMemoryRegion->ChildRegions[ChildRegionIndex]->ParentTargetPortNumber;
+          ChildRegionIndex++;
+        } else {
+          DEBUG ((DEBUG_ERROR, "%a: No child region found for target %u\n", __FUNCTION__, TargetIndex));
+          Status = EFI_DEVICE_ERROR;
+          goto CleanupAndReturn;
+        }
+      }
+    }
 
     // Field renamed in version 2
     HdmDecoderInfoArray[HdmDecoderIndex].HostOnlyCoherent = TRUE; // Default to HDM-H
@@ -2661,7 +2681,7 @@ CreateTopLevelRegionsForHostBridge (
 
   // Generate Type2 top-level region
   if (Type2RegionCount > 0) {
-    Status = CombineRegions (NULL, Type2Regions, Type2RegionCount, 1, &Type2CombinedRegion);
+    Status = CombineRegions (NULL, 0, Type2Regions, Type2RegionCount, 1, &Type2CombinedRegion);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to create Type2 top-level region: %r\n", __FUNCTION__, Status));
       goto CleanupAndReturn;
@@ -2681,7 +2701,7 @@ CreateTopLevelRegionsForHostBridge (
 
   // Generate other top-level region
   if (OtherRegionCount > 0) {
-    Status = CombineRegions (NULL, OtherRegions, OtherRegionCount, 1, &OtherCombinedRegion);
+    Status = CombineRegions (NULL, 0, OtherRegions, OtherRegionCount, 1, &OtherCombinedRegion);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to create other top-level region: %r\n", __FUNCTION__, Status));
       goto CleanupAndReturn;
@@ -2731,6 +2751,7 @@ CxlProtocolLibGenerateMemoryRegions (
   UINT32                                  MemoryRegionCount;
   UINT32                                  MaxMemoryRegions;
   UINT64                                  HdmCapabilityBase;
+  UINT8                                   ParentTargetPortNumber;
 
   if (CxlEntityProtocol == NULL) {
     return EFI_INVALID_PARAMETER;
@@ -2944,6 +2965,9 @@ CxlProtocolLibGenerateMemoryRegions (
             }
           }
 
+          // The device is attached to a RP/DSP which acts as a passthrough, so the Region's ParentTargetPortNumber is the RP/DSP's ParentPortNumber
+          CxlMemoryRegion->ParentTargetPortNumber = CxlEntityProtocol->Parent->ParentPortNumber;
+
           MemoryRegions[MemoryRegionCount++] = CxlMemoryRegion;
           CxlMemoryRegion                    = NULL; // MemoryRegions owns the allocated memory now
         }
@@ -2978,7 +3002,13 @@ CxlProtocolLibGenerateMemoryRegions (
     MemoryRegionCount    = 0;
     RemainingRegionSlots = MaxMemoryRegions;
 
-    Status = CreateInterleaveRegions (CxlEntityProtocol->Handle, &UnassignedChildRegionsGroup, &MemoryRegions[MemoryRegionCount], &RemainingRegionSlots);
+    if (CxlEntityProtocol->Parent != NULL) {
+      ParentTargetPortNumber = CxlEntityProtocol->Parent->ParentPortNumber;
+    } else {
+      ParentTargetPortNumber = 0;
+    }
+
+    Status = CreateInterleaveRegions (CxlEntityProtocol->Handle, ParentTargetPortNumber, &UnassignedChildRegionsGroup, &MemoryRegions[MemoryRegionCount], &RemainingRegionSlots);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to create interleave regions: %r\n", __FUNCTION__, Status));
       goto CleanupAndReturn;
@@ -2992,7 +3022,7 @@ CxlProtocolLibGenerateMemoryRegions (
     }
 
     // Now implement combining logic for remaining regions
-    Status = CreateCombinedRegions (CxlEntityProtocol->Handle, &UnassignedChildRegionsGroup, &MemoryRegions[MemoryRegionCount], &RemainingRegionSlots);
+    Status = CreateCombinedRegions (CxlEntityProtocol->Handle, ParentTargetPortNumber, &UnassignedChildRegionsGroup, &MemoryRegions[MemoryRegionCount], &RemainingRegionSlots);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to create combined regions: %r\n", __FUNCTION__, Status));
       goto CleanupAndReturn;

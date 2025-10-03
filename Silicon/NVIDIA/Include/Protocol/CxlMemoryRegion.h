@@ -32,7 +32,8 @@ struct _CXL_MEMORY_REGION {
   BOOLEAN              A14To12Capable;              // True if alldevices below support 4KB to 16KB interleave granularity
 
   // Hierarchy Info
-  CXL_MEMORY_REGION    *ParentRegion;     // NULL if top level region
+  CXL_MEMORY_REGION    *ParentRegion;          // NULL if top level region
+  UINT8                ParentTargetPortNumber; // The parent's TargetPortNumber for this region
   // If this is a leaf region (ie. a device entity), then ChildRegions should be NULL and ChildRegionCount should be 0
   // Otherwise, if InterleaveWays is 1, then the child regions can be separate concatenated regions in the same child entity in the hierarchy
   // Otherwise, if InterleaveWays is > 1, then the child regions are in order of interleave targets and must all be in different child entities in the hierarchy
