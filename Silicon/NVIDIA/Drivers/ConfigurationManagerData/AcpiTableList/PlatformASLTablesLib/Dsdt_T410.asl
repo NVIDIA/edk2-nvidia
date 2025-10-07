@@ -17,6 +17,7 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
 {
   Scope(_SB)
   {
+    Name(PLAT, 0xFF)
     Device (PSC0)
     {
       Name (_HID, "NVDA2026")
@@ -213,6 +214,27 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
             T410_SYSTEM_GPIO_CTL2_INTR7_SOCKET_0
         } // Interrupt
       }) // Name
+      Name (_AEI, ResourceTemplate () {
+        GpioInt (
+          Edge,
+          ActiveLow,
+          ExclusiveAndWake,
+          PullDefault,
+          ,
+          "\\\_SB.IOS0"
+          ) {
+            70
+        }
+      })
+      Method (_EVT, 1) {
+        Switch (Arg0) {
+          Case (70) {
+            If (LEqual (\_SB.PLAT, 0x0)) {
+              Notify (\_SB, 0x81)
+            }
+          }
+        }
+      }
     }
 
     //---------------------------------------------------------------------
