@@ -355,6 +355,7 @@ T410BuildDramRegions (
     Status = DeviceTreeGetSocketDramRegion (FdtBase, Socket, &Base, &Size);
     ASSERT_EFI_ERROR (Status);
 
+    DEBUG ((DEBUG_ERROR, "Socket: %u Dram Region: Base: 0x%016lx, Size: 0x%016lx\n", Socket, Base, Size));
     PlatformResourceAddMemoryRegion (Regions, &RegionCount, Base, Size);
   }
 
