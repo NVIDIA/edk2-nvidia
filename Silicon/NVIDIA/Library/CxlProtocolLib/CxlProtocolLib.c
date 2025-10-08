@@ -13,6 +13,7 @@
 
 #include <Base.h>
 #include <PiDxe.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/CdatLib.h>
 #include <Library/CxlLib.h>
 #include <Library/CxlMemoryRegionLib.h>
@@ -3301,13 +3302,14 @@ CxlProtocolLibSetEventInterruptPolicy (
   IN CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
   )
 {
-  EFI_STATUS                 Status;
-  UINT64                     DeviceRegistersBase;
-  UINT64                     PrimaryMailboxHeaderAddress;
-  INT8                       PrimaryMailboxVersion;
-  PCIE_MCAP_HEADER_REGISTER  PrimaryMailboxHeader;
-  UINT64                     PrimaryMailboxRegistersBase;
-  INT8                       DeviceStatusRegistersVersion;
+  EFI_STATUS                                Status;
+  UINT64                                    DeviceRegistersBase;
+  UINT64                                    PrimaryMailboxHeaderAddress;
+  INT8                                      PrimaryMailboxVersion;
+  PCIE_MCAP_HEADER_REGISTER                 PrimaryMailboxHeader;
+  UINT64                                    PrimaryMailboxRegistersBase;
+  INT8                                      DeviceStatusRegistersVersion;
+  CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  EventInterruptPolicyOut;
 
   if ((CxlEntityProtocol == NULL) && (PciIo == NULL)) {
     DEBUG ((DEBUG_ERROR, "%a: CxlEntityProtocol and PciIo are NULL\n", __FUNCTION__));
@@ -3411,6 +3413,59 @@ CxlProtocolLibSetEventInterruptPolicy (
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to write Event Log Interrupt Policy: %r\n", __FUNCTION__, Status));
   }
+
+  DEBUG_CODE_BEGIN ();
+  EFI_STATUS  CheckStatus;
+
+  CheckStatus = CxlLibGetEventLogInterruptPolicy (PrimaryMailboxRegistersBase, DeviceStatusRegistersVersion, &EventInterruptPolicyOut);
+  if (EFI_ERROR (CheckStatus)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get Event Log Interrupt Policy: %r\n", __FUNCTION__, CheckStatus));
+  } else {
+    //
+    // Compare low 2 bits (CXL_EVENT_LOG_INTERRUPT_MODE) only; the device may assign
+    // FwInterruptMessageNumber independently of what firmware wrote.
+    // For Device Status v1, GET payload omits Dynamic Capacity (see
+    // CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD_SIZE_VERSION_1); do not compare that field.
+    // Dynamic Capacity exists starting Device Status Registers version 2 (CXL spec).
+    //
+    if (((EventInterruptPolicy->InformationalEventLogInterruptSettings.Uint8 & 0x3U) !=
+         (EventInterruptPolicyOut.InformationalEventLogInterruptSettings.Uint8 & 0x3U)) ||
+        ((EventInterruptPolicy->WarningEventLogInterruptSettings.Uint8 & 0x3U) !=
+         (EventInterruptPolicyOut.WarningEventLogInterruptSettings.Uint8 & 0x3U)) ||
+        ((EventInterruptPolicy->FailureEventLogInterruptSettings.Uint8 & 0x3U) !=
+         (EventInterruptPolicyOut.FailureEventLogInterruptSettings.Uint8 & 0x3U)) ||
+        ((EventInterruptPolicy->FatalEventLogInterruptSettings.Uint8 & 0x3U) !=
+         (EventInterruptPolicyOut.FatalEventLogInterruptSettings.Uint8 & 0x3U)) ||
+        ((DeviceStatusRegistersVersion >= 2) &&
+         ((EventInterruptPolicy->DynamicCapacityEventLogInterruptSettings.Uint8 & 0x3U) !=
+          (EventInterruptPolicyOut.DynamicCapacityEventLogInterruptSettings.Uint8 & 0x3U))))
+    {
+      DEBUG ((DEBUG_ERROR, "%a: Event Log Interrupt Policy mismatch (InterruptMode)\n", __FUNCTION__));
+      DEBUG ((DEBUG_ERROR, "%a: IN  Event Interrupt Policy.InformationalEventLogInterruptSettings.InterruptMode:   %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicy->InformationalEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: IN  Event Interrupt Policy.WarningEventLogInterruptSettings.InterruptMode:         %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicy->WarningEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: IN  Event Interrupt Policy.FailureEventLogInterruptSettings.InterruptMode:         %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicy->FailureEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: IN  Event Interrupt Policy.FatalEventLogInterruptSettings.InterruptMode:           %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicy->FatalEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: OUT Event Interrupt Policy.InformationalEventLogInterruptSettings.InterruptMode:   %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.InformationalEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: OUT Event Interrupt Policy.WarningEventLogInterruptSettings.InterruptMode:         %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.WarningEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: OUT Event Interrupt Policy.FailureEventLogInterruptSettings.InterruptMode:         %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.FailureEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_ERROR, "%a: OUT Event Interrupt Policy.FatalEventLogInterruptSettings.InterruptMode:           %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.FatalEventLogInterruptSettings.Uint8 & 0x3U)));
+      if (DeviceStatusRegistersVersion >= 2) {
+        DEBUG ((DEBUG_ERROR, "%a: IN  Event Interrupt Policy.DynamicCapacityEventLogInterruptSettings.InterruptMode: %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicy->DynamicCapacityEventLogInterruptSettings.Uint8 & 0x3U)));
+        DEBUG ((DEBUG_ERROR, "%a: OUT Event Interrupt Policy.DynamicCapacityEventLogInterruptSettings.InterruptMode: %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.DynamicCapacityEventLogInterruptSettings.Uint8 & 0x3U)));
+      }
+    } else {
+      DEBUG ((DEBUG_VERBOSE, "%a: Event Log Interrupt Policy match (InterruptMode)\n", __FUNCTION__));
+      DEBUG ((DEBUG_VERBOSE, "%a: OUT Event Interrupt Policy.InformationalEventLogInterruptSettings.InterruptMode:   %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.InformationalEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_VERBOSE, "%a: OUT Event Interrupt Policy.WarningEventLogInterruptSettings.InterruptMode:         %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.WarningEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_VERBOSE, "%a: OUT Event Interrupt Policy.FailureEventLogInterruptSettings.InterruptMode:         %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.FailureEventLogInterruptSettings.Uint8 & 0x3U)));
+      DEBUG ((DEBUG_VERBOSE, "%a: OUT Event Interrupt Policy.FatalEventLogInterruptSettings.InterruptMode:           %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.FatalEventLogInterruptSettings.Uint8 & 0x3U)));
+      if (DeviceStatusRegistersVersion >= 2) {
+        DEBUG ((DEBUG_VERBOSE, "%a: OUT Event Interrupt Policy.DynamicCapacityEventLogInterruptSettings.InterruptMode: %u\n", __FUNCTION__, (UINT32)(EventInterruptPolicyOut.DynamicCapacityEventLogInterruptSettings.Uint8 & 0x3U)));
+      }
+    }
+  }
+
+  DEBUG_CODE_END ();
 
   return Status;
 }

@@ -1000,4 +1000,27 @@ CxlLibSetEventLogInterruptPolicy (
   IN CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
   );
 
+/**
+  Get the Event Log Interrupt Policy.
+
+  Note: Payload size is calculated based on the DeviceStatusRegistersVersion parameter.
+
+  @param[in] MailboxRegistersBase             Base address of the Mailbox registers to use.
+  @param[in] DeviceStatusRegistersVersion     Version of the Device Status Registers.
+                                              This is used to calculate the payload size of the Event Interrupt Policy.
+  @param[out] EventInterruptPolicy            The Event Interrupt Policy to populate.
+
+  @retval EFI_SUCCESS            Successfully got the Event Log Interrupt Policy.
+  @retval EFI_UNSUPPORTED        DeviceStatusRegistersVersion is greater than what this code supports.
+  @retval EFI_INVALID_PARAMETER  MailboxRegistersBase is 0 or EventInterruptPolicy is NULL.
+  @retval Others                 Other error.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibGetEventLogInterruptPolicy (
+  IN UINT64                                     MailboxRegistersBase,
+  IN INT8                                       DeviceStatusRegistersVersion,
+  OUT CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
+  );
+
 #endif // __CXL_LIB_H__

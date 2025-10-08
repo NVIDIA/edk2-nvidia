@@ -12,6 +12,7 @@
 #include <IndustryStandard/Pci.h>
 #include <IndustryStandard/Cxl.h>
 
+#include <Library/BaseMemoryLib.h>
 #include <Library/CxlLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
@@ -21,6 +22,12 @@
 
 // Convert milliseconds to microseconds
 #define MS_TO_US(x)  ((x) * 1000)
+
+#define FREE_NON_NULL(a) \
+  if ((a) != NULL) { \
+    FreePool ((a));  \
+    (a) = NULL;      \
+  }
 
 // Create a constant for parsers to compare against
 // CXL Type 3 has Base Class Code (Memory controller 0x05), Sub Class Code (CXL memory device 0x02) and Programming Interface (0x10)
@@ -1890,4 +1897,141 @@ CxlLibSetEventLogInterruptPolicy (
       DEBUG ((DEBUG_ERROR, "%a: Failed to set Event Log Interrupt Policy, got unexpected return code: %u\n", __FUNCTION__, ReturnCode));
       return EFI_DEVICE_ERROR;
   }
+}
+
+/**
+  Get the Event Log Interrupt Policy.
+
+  Note: Payload size is calculated based on the DeviceStatusRegistersVersion parameter.
+
+  @param[in] MailboxRegistersBase             Base address of the Mailbox registers to use.
+  @param[in] DeviceStatusRegistersVersion     Version of the Device Status Registers.
+                                              This is used to calculate the payload size of the Event Interrupt Policy.
+  @param[out] EventInterruptPolicy            The Event Interrupt Policy to populate.
+
+  @retval EFI_SUCCESS            Successfully got the Event Log Interrupt Policy.
+  @retval EFI_UNSUPPORTED        DeviceStatusRegistersVersion is greater than what this code supports.
+  @retval EFI_INVALID_PARAMETER  MailboxRegistersBase is 0 or EventInterruptPolicy is NULL.
+  @retval Others                 Other error.
+**/
+EFI_STATUS
+EFIAPI
+CxlLibGetEventLogInterruptPolicy (
+  IN UINT64                                     MailboxRegistersBase,
+  IN INT8                                       DeviceStatusRegistersVersion,
+  OUT CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
+  )
+{
+  EFI_STATUS      Status;
+  UINTN           PayloadLength = 0;
+  UINTN           ExpectedPayloadLength;
+  UINT16          ReturnCode;
+  BOOLEAN         SupportsReadyBit;
+  BOOLEAN         WaitForResponse = TRUE;
+  STATIC BOOLEAN  AllowRetry      = TRUE;
+  UINT8           *PayloadOut     = NULL;
+
+  if (MailboxRegistersBase == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: MailboxRegistersBase is 0\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (EventInterruptPolicy == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: EventInterruptPolicy is NULL\n", __FUNCTION__));
+    return EFI_INVALID_PARAMETER;
+  }
+
+  switch (DeviceStatusRegistersVersion) {
+    case 1:
+      ExpectedPayloadLength = CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD_SIZE_VERSION_1;
+      SupportsReadyBit      = FALSE;
+      break;
+    case 2:
+      ExpectedPayloadLength = CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD_SIZE_VERSION_2;
+      SupportsReadyBit      = TRUE;
+      break;
+    default:
+      DEBUG ((DEBUG_ERROR, "%a: DeviceStatusRegistersVersion %u is greater than what this code supports (%u)\n", __FUNCTION__, DeviceStatusRegistersVersion, CXL_LIB_DEVICE_STATUS_REGISTERS_SUPPORTED_VERSION));
+      return EFI_UNSUPPORTED;
+  }
+
+RetryOperation:
+  Status = PcieLibDoMmbOperation (MailboxRegistersBase, MMB_CXL_COMMAND_OPCODE_GET_EVENT_INTERRUPT_POLICY, PCIE_CXL_VENDOR_ID, NULL, 0, SupportsReadyBit, WaitForResponse, &ReturnCode, NULL, &PayloadOut, &PayloadLength);
+  if ((Status == EFI_TIMEOUT) && (DeviceStatusRegistersVersion == 2)) {
+    // Some versions of DeviceStatusRegistersVersion 2 don't support the Ready bit, so try again without support
+    DEBUG ((DEBUG_WARN, "%a: Timed out accessing the mailbox.\n", __FUNCTION__));
+    DEBUG ((DEBUG_WARN, "%a: Some versions of DeviceStatusRegistersVersion 2 don't support the Ready bit, so trying again without ReadyBit support\n", __FUNCTION__));
+    SupportsReadyBit = FALSE;
+    goto RetryOperation;
+  }
+
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: PcieLibDoMmbOperation failed: %r\n", __FUNCTION__, Status));
+    goto CleanupAndReturn;
+  }
+
+  switch (ReturnCode) {
+    case MMB_CXL_RETURN_CODE_SUCCESS:
+      DEBUG ((DEBUG_VERBOSE, "%a: Successfully got Event Log Interrupt Policy\n", __FUNCTION__));
+      Status = EFI_SUCCESS;
+      goto CleanupAndReturn;
+
+    case MMB_CXL_RETURN_CODE_INVALID_INPUT:
+      DEBUG ((DEBUG_ERROR, "%a: Invalid input for Event Log Interrupt Policy\n", __FUNCTION__));
+      Status = EFI_INVALID_PARAMETER;
+      goto CleanupAndReturn;
+
+    case MMB_CXL_RETURN_CODE_INTERNAL_ERROR:
+      DEBUG ((DEBUG_ERROR, "%a: Internal error for Event Log Interrupt Policy\n", __FUNCTION__));
+      Status = EFI_DEVICE_ERROR;
+      goto CleanupAndReturn;
+
+    case MMB_CXL_RETURN_CODE_RETRY_REQUIRED:
+      DEBUG ((DEBUG_ERROR, "%a: Retry requested for Event Log Interrupt Policy. Retrying...\n", __FUNCTION__));
+      if (AllowRetry) {
+        AllowRetry = FALSE;
+        Status     = CxlLibGetEventLogInterruptPolicy (MailboxRegistersBase, DeviceStatusRegistersVersion, EventInterruptPolicy);
+        AllowRetry = TRUE;
+        goto CleanupAndReturn;
+      } else {
+        DEBUG ((DEBUG_ERROR, "%a: Retry failed for Event Log Interrupt Policy. Giving up and returning error\n", __FUNCTION__));
+        Status = EFI_DEVICE_ERROR;
+        goto CleanupAndReturn;
+      }
+
+    case MMB_CXL_RETURN_CODE_INVALID_PAYLOAD_LENGTH:
+      DEBUG ((DEBUG_ERROR, "%a: Invalid payload length for Event Log Interrupt Policy. Payload length used was %u\n", __FUNCTION__, PayloadLength));
+      Status = EFI_INVALID_PARAMETER;
+      goto CleanupAndReturn;
+
+    case MMB_CXL_RETURN_CODE_UNSUPPORTED:
+      DEBUG ((DEBUG_ERROR, "%a: Getting Event Log Interrupt Policy is not supported by the device\n", __FUNCTION__));
+      Status = EFI_UNSUPPORTED;
+      goto CleanupAndReturn;
+
+    case MMB_CXL_RETURN_CODE_UNSUPPORTED_MAILBOX_OR_CCI:
+      DEBUG ((DEBUG_ERROR, "%a: Getting Event Log Interrupt Policy is not supported by the mailbox\n", __FUNCTION__));
+      Status = EFI_UNSUPPORTED;
+      goto CleanupAndReturn;
+
+    default:
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get Event Log Interrupt Policy, got unexpected return code: %u\n", __FUNCTION__, ReturnCode));
+      Status = EFI_DEVICE_ERROR;
+      goto CleanupAndReturn;
+  }
+
+CleanupAndReturn:
+  if (Status == EFI_SUCCESS) {
+    ASSERT (ExpectedPayloadLength <= sizeof (*EventInterruptPolicy));
+    if (ExpectedPayloadLength <= PayloadLength) {
+      CopyMem (EventInterruptPolicy, PayloadOut, ExpectedPayloadLength);
+    } else {
+      DEBUG ((DEBUG_WARN, "%a: Expected payload length %u is greater than the actual payload length %u\n", __FUNCTION__, ExpectedPayloadLength, PayloadLength));
+      CopyMem (EventInterruptPolicy, PayloadOut, PayloadLength);
+    }
+  }
+
+  FREE_NON_NULL (PayloadOut);
+
+  return Status;
 }
