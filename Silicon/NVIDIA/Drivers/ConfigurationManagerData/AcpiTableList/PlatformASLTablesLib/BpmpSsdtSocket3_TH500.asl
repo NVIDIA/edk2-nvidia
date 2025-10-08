@@ -1,7 +1,7 @@
 /** @file
   SSDT for TH500 Socket 3 devices
 
-  SPDX-FileCopyrightText: Copyright (c) 2022 - 2024, NVIDIA Corporation. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022 - 2026, NVIDIA Corporation. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -32,7 +32,7 @@ DefinitionBlock ("BpmpSsdtSocket3_th500.aml", "SSDT", 2, "NVIDIA", "BPMP_S3", 0x
       Name (CPWV, 0x00000000)
       Name (SPWV, 0x00000000)
 
-      OperationRegion (BPTX, SystemMemory, BPMP_TX_MAILBOX_SOCKET_3, BPMP_CHANNEL_SIZE)
+      OperationRegion (BPTX, SystemMemory, TH500_BPMP_TX_MAILBOX_SOCKET_3, TH500_BPMP_CHANNEL_SIZE)
       Field (BPTX, AnyAcc, NoLock, Preserve) {
         TWCT, 32,
         TSTA, 32,
@@ -44,7 +44,7 @@ DefinitionBlock ("BpmpSsdtSocket3_th500.aml", "SSDT", 2, "NVIDIA", "BPMP_S3", 0x
         TDAT, 960
       }
 
-      OperationRegion (BPRX, SystemMemory, BPMP_RX_MAILBOX_SOCKET_3, BPMP_CHANNEL_SIZE)
+      OperationRegion (BPRX, SystemMemory, TH500_BPMP_RX_MAILBOX_SOCKET_3, TH500_BPMP_CHANNEL_SIZE)
       Field (BPRX, AnyAcc, NoLock, Preserve) {
         RWCT, 32,
         RSTA, 32,
@@ -56,12 +56,12 @@ DefinitionBlock ("BpmpSsdtSocket3_th500.aml", "SSDT", 2, "NVIDIA", "BPMP_S3", 0x
         RDAT, 960
       }
 
-      OperationRegion (DRBL, SystemMemory, BPMP_DOORBELL_SOCKET_3, BPMP_DOORBELL_SIZE)
+      OperationRegion (DRBL, SystemMemory, TH500_BPMP_DOORBELL_SOCKET_3, TH500_BPMP_DOORBELL_SIZE)
       Field (DRBL, AnyAcc, NoLock, Preserve) {
-        TRIG, 4,
-        ENA,  4,
-        RAW,  4,
-        PEND, 4
+        TRIG, 32,
+        ENA,  32,
+        RAW,  32,
+        PEND, 32
       }
 
       Method (BIPC, 2, Serialized, 0, PkgObj, {IntObj, BuffObj}) {

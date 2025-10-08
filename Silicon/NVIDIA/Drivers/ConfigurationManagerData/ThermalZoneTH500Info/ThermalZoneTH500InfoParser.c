@@ -41,8 +41,9 @@ extern unsigned char  bpmpssdtsocket1_th500_aml_code[];
 // #include "BpmpSsdtSocket2_TH500.hex"
 extern unsigned char  bpmpssdtsocket2_th500_aml_code[];
 // #include "BpmpSsdtSocket3_TH500.hex"
-extern unsigned char                bpmpssdtsocket3_th500_aml_code[];
-STATIC EFI_ACPI_DESCRIPTION_HEADER  *AcpiBpmpTableArray[] = {
+extern unsigned char  bpmpssdtsocket3_th500_aml_code[];
+
+STATIC EFI_ACPI_DESCRIPTION_HEADER  *AcpiBpmpTableArray_TH500[] = {
   (EFI_ACPI_DESCRIPTION_HEADER *)bpmpssdtsocket0_th500_aml_code,
   (EFI_ACPI_DESCRIPTION_HEADER *)bpmpssdtsocket1_th500_aml_code,
   (EFI_ACPI_DESCRIPTION_HEADER *)bpmpssdtsocket2_th500_aml_code,
@@ -120,10 +121,12 @@ ThermalZoneTH500InfoParser (
   AML_OBJECT_NODE_HANDLE       LimitNode;
   AML_OBJECT_NODE_HANDLE       TZNode;
   AML_OBJECT_NODE_HANDLE       Node;
+  EFI_ACPI_DESCRIPTION_HEADER  **AcpiBpmpTableArray;
   EFI_ACPI_DESCRIPTION_HEADER  *BpmpTable;
   CHAR8                        ThermalZoneString[ACPI_PATCH_MAX_PATH];
   CHAR8                        LimitString[ACPI_PATCH_MAX_PATH];
   CHAR16                       UnicodeString[MAX_UNICODE_STRING_LEN];
+  UINTN                        ChipID;
   UINTN                        ThermalZoneIndex;
   UINTN                        ThermalZoneUid = 0;
   UINTN                        DevicesPerZone;
@@ -143,50 +146,60 @@ ThermalZoneTH500InfoParser (
     return EFI_INVALID_PARAMETER;
   }
 
-  if (TegraGetPlatform () != TEGRA_PLATFORM_SILICON) {
-    DEBUG ((DEBUG_ERROR, "%a: Skipping parser because platform isn't Silicon\n", __FUNCTION__));
-    return EFI_SUCCESS;
+  ChipID = TegraGetChipID ();
+  if (ChipID == TH500_CHIP_ID) {
+    AcpiBpmpTableArray = AcpiBpmpTableArray_TH500;
+  } else {
+    DEBUG ((DEBUG_ERROR, "Unsupported chip ID: %d\r\n", ChipID));
+    return EFI_UNSUPPORTED;
   }
 
-  Status = DeviceTreeGetNodeByPath ("/firmware/acpi", &NodeOffset);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get /firmware/acpi node from DTB\n", __FUNCTION__, Status));
-    return EFI_SUCCESS;
-  }
+  if (ChipID == TH500_CHIP_ID) {
+    if (TegraGetPlatform () != TEGRA_PLATFORM_SILICON) {
+      DEBUG ((DEBUG_ERROR, "%a: Skipping parser because platform isn't Silicon\n", __FUNCTION__));
+      return EFI_SUCCESS;
+    }
 
-  PsvTemp        = MAX_UINT16;
-  CrtTemp        = MAX_UINT16;
-  ThermCoeff1    = MAX_UINT8;
-  ThermCoeff2    = MAX_UINT8;
-  FastSampPeriod = MAX_UINT32;
+    Status = DeviceTreeGetNodeByPath ("/firmware/acpi", &NodeOffset);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get /firmware/acpi node from DTB\n", __FUNCTION__, Status));
+      return EFI_SUCCESS;
+    }
 
-  Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-zone-passive-cooling-trip-point-temp", &PsvTemp);
-  if (EFI_ERROR (Status) || (PsvTemp == MAX_UINT16)) {
-    PsvTemp = TH500_THERMAL_ZONE_PSV;
-  }
+    PsvTemp        = MAX_UINT16;
+    CrtTemp        = MAX_UINT16;
+    ThermCoeff1    = MAX_UINT8;
+    ThermCoeff2    = MAX_UINT8;
+    FastSampPeriod = MAX_UINT32;
 
-  PsvTemp = CELSIUS_TO_KELVIN (PsvTemp);
+    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-zone-passive-cooling-trip-point-temp", &PsvTemp);
+    if (EFI_ERROR (Status) || (PsvTemp == MAX_UINT16)) {
+      PsvTemp = TH500_THERMAL_ZONE_PSV;
+    }
 
-  Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-zone-critical-point-temp", &CrtTemp);
-  if (EFI_ERROR (Status) || (CrtTemp == MAX_UINT16)) {
-    CrtTemp = TH500_THERMAL_ZONE_CRT;
-  }
+    PsvTemp = CELSIUS_TO_KELVIN (PsvTemp);
 
-  CrtTemp = CELSIUS_TO_KELVIN (CrtTemp);
+    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-zone-critical-point-temp", &CrtTemp);
+    if (EFI_ERROR (Status) || (CrtTemp == MAX_UINT16)) {
+      CrtTemp = TH500_THERMAL_ZONE_CRT;
+    }
 
-  Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-coefficient-tc1", &ThermCoeff1);
-  if (EFI_ERROR (Status) || (ThermCoeff1 == MAX_UINT8)) {
-    ThermCoeff1 = TH500_THERMAL_ZONE_TC1;
-  }
+    CrtTemp = CELSIUS_TO_KELVIN (CrtTemp);
 
-  Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-coefficient-tc2", &ThermCoeff2);
-  if (EFI_ERROR (Status) || (ThermCoeff2 == MAX_UINT8)) {
-    ThermCoeff2 = TH500_THERMAL_ZONE_TC2;
-  }
+    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-coefficient-tc1", &ThermCoeff1);
+    if (EFI_ERROR (Status) || (ThermCoeff1 == MAX_UINT8)) {
+      ThermCoeff1 = TH500_THERMAL_ZONE_TC1;
+    }
 
-  Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-fast-sampling-period", &FastSampPeriod);
-  if (EFI_ERROR (Status) || (FastSampPeriod == MAX_UINT32)) {
-    FastSampPeriod = TH500_THERMAL_ZONE_TFP;
+    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-coefficient-tc2", &ThermCoeff2);
+    if (EFI_ERROR (Status) || (ThermCoeff2 == MAX_UINT8)) {
+      ThermCoeff2 = TH500_THERMAL_ZONE_TC2;
+    }
+
+    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "override-thermal-fast-sampling-period", &FastSampPeriod);
+    if (EFI_ERROR (Status) || (FastSampPeriod == MAX_UINT32)) {
+      FastSampPeriod = TH500_THERMAL_ZONE_TFP;
+    }
   }
 
   Status = MpCoreInfoGetPlatformInfo (NULL, &MaxSocket, NULL, NULL, NULL);
@@ -198,226 +211,228 @@ ThermalZoneTH500InfoParser (
   IsMultiSocketSystem = (MaxSocket >= 1);
 
   MPCORE_FOR_EACH_ENABLED_SOCKET (SocketId) {
-    Status = AmlParseDefinitionBlock (AcpiBpmpTableArray[SocketId], &RootNode);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to open BPMP socket ACPI table - %r\r\n", Status));
-      return Status;
-    }
+    if (ChipID == TH500_CHIP_ID) {
+      Status = AmlParseDefinitionBlock (AcpiBpmpTableArray[SocketId], &RootNode);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "Failed to open BPMP socket ACPI table - %r\r\n", Status));
+        return Status;
+      }
 
-    Status = AmlFindNode (RootNode, "_SB", &ScopeNode);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to find scope node\r\n"));
-      ASSERT_EFI_ERROR (Status);
-      return Status;
-    }
+      Status = AmlFindNode (RootNode, "_SB", &ScopeNode);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "Failed to find scope node\r\n"));
+        ASSERT_EFI_ERROR (Status);
+        return Status;
+      }
 
-    AsciiSPrint (LimitString, sizeof (LimitString), "_SB_.TZL%01x", SocketId);
-    Status = AmlFindNode (RootNode, LimitString, &LimitNode);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to find node %a\r\n", LimitString));
-      ASSERT_EFI_ERROR (Status);
-      return Status;
-    }
+      AsciiSPrint (LimitString, sizeof (LimitString), "_SB_.TZL%01x", SocketId);
+      Status = AmlFindNode (RootNode, LimitString, &LimitNode);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "Failed to find node %a\r\n", LimitString));
+        ASSERT_EFI_ERROR (Status);
+        return Status;
+      }
 
-    Status = AmlDetachNode (LimitNode);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to detach node %a\r\n", LimitString));
-      ASSERT_EFI_ERROR (Status);
-      return Status;
-    }
+      Status = AmlDetachNode (LimitNode);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "Failed to detach node %a\r\n", LimitString));
+        ASSERT_EFI_ERROR (Status);
+        return Status;
+      }
 
-    for (ThermalZoneIndex = 0; ThermalZoneIndex < ARRAY_SIZE (ThermalZoneData); ThermalZoneIndex++) {
-      DevicesPerZone = 0;
-      if (ThermalZoneData[ThermalZoneIndex].PassiveSupported &&
-          (ThermalZoneData[ThermalZoneIndex].PassiveCpus != NULL))
-      {
+      for (ThermalZoneIndex = 0; ThermalZoneIndex < ARRAY_SIZE (ThermalZoneData); ThermalZoneIndex++) {
         DevicesPerZone = 0;
-        while (ThermalZoneData[ThermalZoneIndex].PassiveCpus[DevicesPerZone] != MAX_UINT32) {
-          DevicesPerZone++;
-        }
-      }
-
-      TotalZones = (DevicesPerZone + (MAX_DEVICES_PER_THERMAL_ZONE - 1)) / MAX_DEVICES_PER_THERMAL_ZONE;
-      if (TotalZones == 0) {
-        TotalZones = 1;
-      }
-
-      CurrentDevice     = 0;
-      DevicesPerSubZone = DevicesPerZone / TotalZones;
-      if ((DevicesPerZone % TotalZones) != 0) {
-        DevicesPerSubZone++;
-      }
-
-      if (ThermalZoneData[ThermalZoneIndex].SocketFormatString != NULL) {
-        UnicodeSPrint (
-          UnicodeString,
-          sizeof (UnicodeString),
-          ThermalZoneData[ThermalZoneIndex].SocketFormatString,
-          SocketId
-          );
-      }
-
-      for (DeviceIndex = 0; DeviceIndex < TotalZones; DeviceIndex++) {
-        AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "TZ%02x", ThermalZoneUid);
-        ThermalZoneUid++;
-        Status = AmlCodeGenThermalZone (ThermalZoneString, ScopeNode, &TZNode);
-        if (EFI_ERROR (Status)) {
-          DEBUG ((DEBUG_ERROR, "Failed to create thermal zone - %r\r\n", Status));
-          ASSERT_EFI_ERROR (Status);
-          return Status;
+        if (ThermalZoneData[ThermalZoneIndex].PassiveSupported &&
+            (ThermalZoneData[ThermalZoneIndex].PassiveCpus != NULL))
+        {
+          DevicesPerZone = 0;
+          while (ThermalZoneData[ThermalZoneIndex].PassiveCpus[DevicesPerZone] != MAX_UINT32) {
+            DevicesPerZone++;
+          }
         }
 
-        AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "\\_SB.BPM%0u.TEMP", SocketId);
-        Status = AmlCodeGenMethodRetNameStringIntegerArgument (
-                   "_TMP",
-                   ThermalZoneString,
-                   0,
-                   FALSE,
-                   0,
-                   ThermalZoneData[ThermalZoneIndex].ZoneId,
-                   TZNode,
-                   NULL
-                   );
-        if (EFI_ERROR (Status)) {
-          DEBUG ((DEBUG_ERROR, "Failed to create TMP method - %r\r\n", Status));
-          ASSERT_EFI_ERROR (Status);
-          return Status;
+        TotalZones = (DevicesPerZone + (MAX_DEVICES_PER_THERMAL_ZONE - 1)) / MAX_DEVICES_PER_THERMAL_ZONE;
+        if (TotalZones == 0) {
+          TotalZones = 1;
         }
 
-        Status = AmlCodeGenNameInteger ("_TZP", TEMP_POLL_TIME_100MS, TZNode, NULL);
-        if (EFI_ERROR (Status)) {
-          DEBUG ((DEBUG_ERROR, "Failed to create _TZP node - %r\r\n", Status));
-          ASSERT_EFI_ERROR (Status);
-          return Status;
+        CurrentDevice     = 0;
+        DevicesPerSubZone = DevicesPerZone / TotalZones;
+        if ((DevicesPerZone % TotalZones) != 0) {
+          DevicesPerSubZone++;
         }
 
         if (ThermalZoneData[ThermalZoneIndex].SocketFormatString != NULL) {
-          Status = AmlCodeGenNameUnicodeString ("_STR", UnicodeString, TZNode, NULL);
-          if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _STR node - %r\r\n", Status));
-            ASSERT_EFI_ERROR (Status);
-            return Status;
-          }
+          UnicodeSPrint (
+            UnicodeString,
+            sizeof (UnicodeString),
+            ThermalZoneData[ThermalZoneIndex].SocketFormatString,
+            SocketId
+            );
         }
 
-        if (ThermalZoneData[ThermalZoneIndex].CriticalSupported) {
-          Status = AmlCodeGenNameInteger ("_CRT", CrtTemp, TZNode, NULL);
+        for (DeviceIndex = 0; DeviceIndex < TotalZones; DeviceIndex++) {
+          AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "TZ%02x", ThermalZoneUid);
+          ThermalZoneUid++;
+          Status = AmlCodeGenThermalZone (ThermalZoneString, ScopeNode, &TZNode);
           if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _CRT node - %r\r\n", Status));
-            ASSERT_EFI_ERROR (Status);
-            return Status;
-          }
-        }
-
-        if (ThermalZoneData[ThermalZoneIndex].PassiveSupported && (DevicesPerZone != 0)) {
-          Status = AmlCodeGenNameInteger ("_PSV", PsvTemp, TZNode, NULL);
-          if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _PSV node - %r\r\n", Status));
+            DEBUG ((DEBUG_ERROR, "Failed to create thermal zone - %r\r\n", Status));
             ASSERT_EFI_ERROR (Status);
             return Status;
           }
 
-          Status = AmlCodeGenNameInteger ("_TC1", ThermCoeff1, TZNode, NULL);
+          AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "\\_SB.BPM%0u.TEMP", SocketId);
+          Status = AmlCodeGenMethodRetNameStringIntegerArgument (
+                     "_TMP",
+                     ThermalZoneString,
+                     0,
+                     FALSE,
+                     0,
+                     ThermalZoneData[ThermalZoneIndex].ZoneId,
+                     TZNode,
+                     NULL
+                     );
           if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _TC1 node - %r\r\n", Status));
+            DEBUG ((DEBUG_ERROR, "Failed to create TMP method - %r\r\n", Status));
             ASSERT_EFI_ERROR (Status);
             return Status;
           }
 
-          Status = AmlCodeGenNameInteger ("_TC2", ThermCoeff2, TZNode, NULL);
+          Status = AmlCodeGenNameInteger ("_TZP", TEMP_POLL_TIME_100MS, TZNode, NULL);
           if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _TC2 node - %r\r\n", Status));
+            DEBUG ((DEBUG_ERROR, "Failed to create _TZP node - %r\r\n", Status));
             ASSERT_EFI_ERROR (Status);
             return Status;
           }
 
-          Status = AmlCodeGenNameInteger ("_TSP", TH500_THERMAL_ZONE_TSP, TZNode, NULL);
-          if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _TSP node - %r\r\n", Status));
-            ASSERT_EFI_ERROR (Status);
-            return Status;
-          }
-
-          Status = AmlCodeGenNameInteger ("_TFP", FastSampPeriod, TZNode, NULL);
-          if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "-->Failed to create _TFP node - %r\r\n", Status));
-            ASSERT_EFI_ERROR (Status);
-            return Status;
-          }
-
-          Status = AmlCodeGenNamePackage ("_PSL", TZNode, &Node);
-          if (EFI_ERROR (Status)) {
-            DEBUG ((DEBUG_ERROR, "Failed to create _PSL node - %r\r\n", Status));
-            ASSERT_EFI_ERROR (Status);
-            return Status;
-          }
-
-          for (SubZoneIndex = 0; SubZoneIndex < DevicesPerSubZone; SubZoneIndex++) {
-            if (ThermalZoneData[ThermalZoneIndex].ZoneId == TH500_THERMAL_ZONE_TJ_MAX ) {
-              Status = MpCoreInfoGetSocketInfo (SocketId, NULL, NULL, NULL, NULL, &CoreId);
-              if (EFI_ERROR (Status)) {
-                DEBUG ((DEBUG_ERROR, "Failed to get socket info - %r\r\n", Status));
-                ASSERT_EFI_ERROR (Status);
-                return Status;
-              }
-
-              Status = MpCoreInfoGetProcessorLocation (CoreId, NULL, &CurrentCluster, NULL, NULL);
-              if (EFI_ERROR (Status)) {
-                DEBUG ((DEBUG_ERROR, "Failed to get processor location - %r\r\n", Status));
-                ASSERT_EFI_ERROR (Status);
-                return Status;
-              }
-            } else {
-              CurrentCluster = ThermalZoneData[ThermalZoneIndex].PassiveCpus[CurrentDevice];
-              if (CurrentCluster == MAX_UINT32) {
-                break;
-              }
-
-              Status = MpCoreInfoGetProcessorIdFromLocation (SocketId, CurrentCluster, 0, 0, &CoreId);
-              if (EFI_ERROR (Status)) {
-                CurrentDevice++;
-                continue;
-              }
-
-              Status = MpCoreInfoIsProcessorEnabled (CoreId);
-              if (EFI_ERROR (Status)) {
-                CurrentDevice++;
-                continue;
-              }
-            }
-
-            if (IsMultiSocketSystem) {
-              AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "\\_SB_.C000.C%03x.C%03x", SocketId, CurrentCluster);
-            } else {
-              AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "\\_SB_.C%03x.C%03x", SocketId, CurrentCluster);
-            }
-
-            Status = AmlAddNameStringToNamedPackage (ThermalZoneString, Node);
+          if (ThermalZoneData[ThermalZoneIndex].SocketFormatString != NULL) {
+            Status = AmlCodeGenNameUnicodeString ("_STR", UnicodeString, TZNode, NULL);
             if (EFI_ERROR (Status)) {
-              DEBUG ((DEBUG_ERROR, "Failed to add %a to _PSL node - %r\r\n", ThermalZoneString, Status));
+              DEBUG ((DEBUG_ERROR, "Failed to create _STR node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+          }
+
+          if (ThermalZoneData[ThermalZoneIndex].CriticalSupported) {
+            Status = AmlCodeGenNameInteger ("_CRT", CrtTemp, TZNode, NULL);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "Failed to create _CRT node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+          }
+
+          if (ThermalZoneData[ThermalZoneIndex].PassiveSupported && (DevicesPerZone != 0)) {
+            Status = AmlCodeGenNameInteger ("_PSV", PsvTemp, TZNode, NULL);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "Failed to create _PSV node - %r\r\n", Status));
               ASSERT_EFI_ERROR (Status);
               return Status;
             }
 
-            CurrentDevice++;
+            Status = AmlCodeGenNameInteger ("_TC1", ThermCoeff1, TZNode, NULL);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "Failed to create _TC1 node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+
+            Status = AmlCodeGenNameInteger ("_TC2", ThermCoeff2, TZNode, NULL);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "Failed to create _TC2 node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+
+            Status = AmlCodeGenNameInteger ("_TSP", TH500_THERMAL_ZONE_TSP, TZNode, NULL);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "Failed to create _TSP node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+
+            Status = AmlCodeGenNameInteger ("_TFP", FastSampPeriod, TZNode, NULL);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "-->Failed to create _TFP node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+
+            Status = AmlCodeGenNamePackage ("_PSL", TZNode, &Node);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "Failed to create _PSL node - %r\r\n", Status));
+              ASSERT_EFI_ERROR (Status);
+              return Status;
+            }
+
+            for (SubZoneIndex = 0; SubZoneIndex < DevicesPerSubZone; SubZoneIndex++) {
+              if (ThermalZoneData[ThermalZoneIndex].ZoneId == TH500_THERMAL_ZONE_TJ_MAX ) {
+                Status = MpCoreInfoGetSocketInfo (SocketId, NULL, NULL, NULL, NULL, &CoreId);
+                if (EFI_ERROR (Status)) {
+                  DEBUG ((DEBUG_ERROR, "Failed to get socket info - %r\r\n", Status));
+                  ASSERT_EFI_ERROR (Status);
+                  return Status;
+                }
+
+                Status = MpCoreInfoGetProcessorLocation (CoreId, NULL, &CurrentCluster, NULL, NULL);
+                if (EFI_ERROR (Status)) {
+                  DEBUG ((DEBUG_ERROR, "Failed to get processor location - %r\r\n", Status));
+                  ASSERT_EFI_ERROR (Status);
+                  return Status;
+                }
+              } else {
+                CurrentCluster = ThermalZoneData[ThermalZoneIndex].PassiveCpus[CurrentDevice];
+                if (CurrentCluster == MAX_UINT32) {
+                  break;
+                }
+
+                Status = MpCoreInfoGetProcessorIdFromLocation (SocketId, CurrentCluster, 0, 0, &CoreId);
+                if (EFI_ERROR (Status)) {
+                  CurrentDevice++;
+                  continue;
+                }
+
+                Status = MpCoreInfoIsProcessorEnabled (CoreId);
+                if (EFI_ERROR (Status)) {
+                  CurrentDevice++;
+                  continue;
+                }
+              }
+
+              if (IsMultiSocketSystem) {
+                AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "\\_SB_.C000.C%03x.C%03x", SocketId, CurrentCluster);
+              } else {
+                AsciiSPrint (ThermalZoneString, sizeof (ThermalZoneString), "\\_SB_.C%03x.C%03x", SocketId, CurrentCluster);
+              }
+
+              Status = AmlAddNameStringToNamedPackage (ThermalZoneString, Node);
+              if (EFI_ERROR (Status)) {
+                DEBUG ((DEBUG_ERROR, "Failed to add %a to _PSL node - %r\r\n", ThermalZoneString, Status));
+                ASSERT_EFI_ERROR (Status);
+                return Status;
+              }
+
+              CurrentDevice++;
+            }
           }
         }
       }
-    }
 
-    Status = AmlAttachNode (RootNode, LimitNode);
-    if (EFI_ERROR (Status)) {
-      // Free the detached node.
-      AmlDeleteTree (LimitNode);
-      DEBUG ((DEBUG_ERROR, "Failed to reattach node %a\r\n", LimitString));
-      ASSERT_EFI_ERROR (Status);
-      return Status;
-    }
+      Status = AmlAttachNode (RootNode, LimitNode);
+      if (EFI_ERROR (Status)) {
+        // Free the detached node.
+        AmlDeleteTree (LimitNode);
+        DEBUG ((DEBUG_ERROR, "Failed to reattach node %a\r\n", LimitString));
+        ASSERT_EFI_ERROR (Status);
+        return Status;
+      }
 
-    Status = AmlSerializeDefinitionBlock (RootNode, &BpmpTable);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to Serialize BPMP socket ACPI table - %r\r\n", Status));
-      return Status;
+      Status = AmlSerializeDefinitionBlock (RootNode, &BpmpTable);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "Failed to Serialize BPMP socket ACPI table - %r\r\n", Status));
+        return Status;
+      }
     }
 
     NewAcpiTable.AcpiTableSignature = EFI_ACPI_6_6_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE;

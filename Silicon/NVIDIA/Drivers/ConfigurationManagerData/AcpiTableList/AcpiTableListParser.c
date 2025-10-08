@@ -65,11 +65,11 @@ extern AML_OFFSET_TABLE_ENTRY  SSDT_BPMP_S3_OffsetTable[];
 // #include "Dsdt_T410.hex"
 extern unsigned char  dsdt_t410_aml_code[];
 // #include "Dsdt_T410.offset.h"
-extern AML_OFFSET_TABLE_ENTRY  DSDT_T410_OffsetTable[];
+extern AML_OFFSET_TABLE_ENTRY  DSDT_T41_OffsetTable[];
 // #include "SsdtSocket1_T410.hex"
 extern unsigned char  ssdtsocket1_t410_aml_code[];
 // #include "SsdtSocket1_T410.offset.h"
-extern AML_OFFSET_TABLE_ENTRY  SSDT_T410_S1_OffsetTable[];
+extern AML_OFFSET_TABLE_ENTRY  SSDT_T41_S1_OffsetTable[];
 
 // #include "SdcTemplate.hex"
 extern unsigned char  sdctemplate_aml_code[];
@@ -203,8 +203,8 @@ STATIC EFI_ACPI_DESCRIPTION_HEADER  *AcpiTableArray_T410[] = {
 };
 
 STATIC AML_OFFSET_TABLE_ENTRY  *OffsetTableArray_T410[] = {
-  DSDT_T410_OffsetTable,
-  SSDT_T410_S1_OffsetTable
+  DSDT_T41_OffsetTable,
+  SSDT_T41_S1_OffsetTable
 };
 
 /** Acpi table list parser function.

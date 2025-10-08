@@ -10,8 +10,11 @@
 
 #include <T410/T410Definitions.h>
 
-DefinitionBlock("SsdtSocket1_t410.aml", "SSDT", 2, "NVIDIA", "T410_S1", 0x00000001) {
+DefinitionBlock("SsdtSocket1_t410.aml", "SSDT", 2, "NVIDIA", "T41_S1", 0x00000001) {
   Scope(_SB) {
+    //---------------------------------------------------------------------
+    // PSC Device
+    //---------------------------------------------------------------------
     Device (PSC1)
     {
       Name (_HID, "NVDA2026")
