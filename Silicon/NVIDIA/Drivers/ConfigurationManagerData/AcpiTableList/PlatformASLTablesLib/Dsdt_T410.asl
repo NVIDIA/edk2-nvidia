@@ -1083,5 +1083,179 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
         Return (0xF)
       }
     }
+
+    //---------------------------------------------------------------------
+    // Compute EFUSE device
+    //---------------------------------------------------------------------
+    Device(FC00) {
+      Name (_HID, "NVDA2030")
+      Name (_UID, 0)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                  // ResourceUsage
+          ,                                  // Decode
+          ,                                  // IsMinFixed
+          ,                                  // IsMaxFixed
+          ,                                  // Cacheable
+          ReadWrite,                         // ReadAndWrite
+          0x0,                               // AddressGranularity
+          T410_COMPUTE_FUSE_BASE_SOCKET_0,   // AddressMinimum
+          T410_COMPUTE_FUSE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                 // AddressTranslation
+          T410_COMPUTE_FUSE_SIZE,            // RangeLength
+          ,                                  // ResourceSourceIndex
+          ,                                  // ResourceSource
+          ,                                  // DescriptorName
+          ,                                  // MemoryRangeType
+                                             // TranslationType
+        ) // QWordMemory
+      })
+    }
+
+    //---------------------------------------------------------------------
+    // System EFUSE device
+    //---------------------------------------------------------------------
+    Device(FS00) {
+      Name (_HID, "NVDA2031")
+      Name (_UID, 0)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                 // ResourceUsage
+          ,                                 // Decode
+          ,                                 // IsMinFixed
+          ,                                 // IsMaxFixed
+          ,                                 // Cacheable
+          ReadWrite,                        // ReadAndWrite
+          0x0,                              // AddressGranularity
+          T410_SYSTEM_FUSE_BASE_SOCKET_0,   // AddressMinimum
+          T410_SYSTEM_FUSE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                // AddressTranslation
+          T410_SYSTEM_FUSE_SIZE,            // RangeLength
+          ,                                 // ResourceSourceIndex
+          ,                                 // ResourceSource
+          ,                                 // DescriptorName
+          ,                                 // MemoryRangeType
+                                            // TranslationType
+        ) // QWordMemory
+      })
+    }
+
+    //---------------------------------------------------------------------
+    // Memory EFUSE0 device
+    //---------------------------------------------------------------------
+    Device(FM00) {
+      Name (_HID, "NVDA2032")
+      Name (_UID, 0)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MEMORY_0_FUSE_BASE_SOCKET_0,   // AddressMinimum
+          T410_MEMORY_0_FUSE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MEMORY_0_FUSE_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        ) // QWordMemory
+      })
+    }
+
+    //---------------------------------------------------------------------
+    // Memory EFUSE1 device
+    //---------------------------------------------------------------------
+    Device(FM01) {
+      Name (_HID, "NVDA2032")
+      Name (_UID, 1)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MEMORY_1_FUSE_BASE_SOCKET_0,   // AddressMinimum
+          T410_MEMORY_1_FUSE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MEMORY_1_FUSE_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        ) // QWordMemory
+      })
+    }
+
+    //---------------------------------------------------------------------
+    // Memory EFUSE2 device
+    //---------------------------------------------------------------------
+    Device(FM02) {
+      Name (_HID, "NVDA2032")
+      Name (_UID, 2)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MEMORY_2_FUSE_BASE_SOCKET_0,   // AddressMinimum
+          T410_MEMORY_2_FUSE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MEMORY_2_FUSE_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        ) // QWordMemory
+      })
+    }
+
+    //---------------------------------------------------------------------
+    // Memory EFUSE3 device
+    //---------------------------------------------------------------------
+    Device(FM03) {
+      Name (_HID, "NVDA2032")
+      Name (_UID, 3)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MEMORY_3_FUSE_BASE_SOCKET_0,   // AddressMinimum
+          T410_MEMORY_3_FUSE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MEMORY_3_FUSE_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        ) // QWordMemory
+      })
+    }
   }
 }
