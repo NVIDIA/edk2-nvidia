@@ -42,14 +42,16 @@ ApmtParser (
   INT32                                                  ParentOffset;
   UINT32                                                 Socket;
   UINT32                                                 ApmtNodeIndex;
-  NVIDIA_DEVICE_TREE_REGISTER_DATA                       Register;
+  NVIDIA_DEVICE_TREE_REGISTER_DATA                       *RegisterArray = NULL;
   UINT32                                                 NumberOfRegisters;
-  NVIDIA_DEVICE_TREE_INTERRUPT_DATA                      Interrupt;
+  NVIDIA_DEVICE_TREE_INTERRUPT_DATA                      *InterruptArray = NULL;
   UINT32                                                 NumberOfInterrupts;
   CM_STD_OBJ_ACPI_TABLE_INFO                             AcpiTableHeader;
   UINT32                                                 pHandle;
   CONST CHAR8                                            *CompatArray[2];
   BOOLEAN                                                IsCacheDevice;
+  UINT32                                                 StatusNodePhandle;
+  INT32                                                  StatusNodeOffset;
 
   CompatArray[0] = TH500_APMU_COMPAT;
   CompatArray[1] = NULL;
@@ -101,7 +103,6 @@ ApmtParser (
 
     // Get socket id
     Status = DeviceTreeGetNodePropertyValue32 (ParentOffset, "reg", &Socket);
-
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: No reg in parent of apmu node\r\n", __FUNCTION__));
       continue;
@@ -114,6 +115,46 @@ ApmtParser (
 
     NumberOfDeviceHandles = PropertyLength/sizeof (UINT32);
     DeviceHandleArray     = (CONST UINT32 *)Property;
+
+    if (NumberOfDeviceHandles == 0) {
+      DEBUG ((DEBUG_ERROR, "%a:  %a no devices\n", __FUNCTION__, DeviceTreeGetNodeName (NodeOffset)));
+      continue;
+    }
+
+    // get register list, one entry per device
+    FREE_NON_NULL (RegisterArray);
+    NumberOfRegisters = NumberOfDeviceHandles;
+    RegisterArray     = (NVIDIA_DEVICE_TREE_REGISTER_DATA *)AllocateZeroPool (NumberOfRegisters * sizeof (*RegisterArray));
+    if (RegisterArray == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: reg alloc failed\n", __FUNCTION__));
+      Status = EFI_OUT_OF_RESOURCES;
+      goto CleanupAndReturn;
+    }
+
+    Status = DeviceTreeGetRegisters (NodeOffset, RegisterArray, &NumberOfRegisters);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a:  %a regcount=%u failed: %r\n", __FUNCTION__, DeviceTreeGetNodeName (NodeOffset), NumberOfRegisters, Status));
+      continue;
+    }
+
+    // get interrupts list, one entry per device
+    FREE_NON_NULL (InterruptArray);
+    NumberOfInterrupts = NumberOfDeviceHandles;
+    InterruptArray     = (NVIDIA_DEVICE_TREE_INTERRUPT_DATA *)AllocateZeroPool (NumberOfInterrupts * sizeof (*InterruptArray));
+    if (InterruptArray == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: interrupts alloc failed\n", __FUNCTION__));
+      Status = EFI_OUT_OF_RESOURCES;
+      goto CleanupAndReturn;
+    }
+
+    Status = DeviceTreeGetInterrupts (NodeOffset, InterruptArray, &NumberOfInterrupts);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a:  %a interrupts failed: %r\n", __FUNCTION__, DeviceTreeGetNodeName (NodeOffset), Status));
+      continue;
+    }
+
+    // process devices list
+    // skip a device if its node and optional apmu-status-dev node are not enabled
     for (DeviceIndex = 0; DeviceIndex < NumberOfDeviceHandles; DeviceIndex++) {
       DeviceHandle = SwapBytes32 (DeviceHandleArray[DeviceIndex]);
       Status       = DeviceTreeGetNodeByPHandle (DeviceHandle, &DeviceOffset);
@@ -121,24 +162,36 @@ ApmtParser (
         continue;
       }
 
-      NumberOfRegisters = 1;
-      Status            = DeviceTreeGetRegisters (NodeOffset, &Register, &NumberOfRegisters);
+      DEBUG ((DEBUG_INFO, "%a: %a device[%u] 0x%x (%a)\n", __FUNCTION__, DeviceTreeGetNodeName (NodeOffset), DeviceIndex, DeviceHandle, DeviceTreeGetNodeName (DeviceOffset)));
+
+      Status = DeviceTreeNodeIsEnabled (DeviceOffset);
       if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: %a not enabled: %r\n", __FUNCTION__, DeviceTreeGetNodeName (DeviceOffset), Status));
         continue;
       }
 
-      NumberOfInterrupts = 1;
-      Status             = DeviceTreeGetInterrupts (NodeOffset, &Interrupt, &NumberOfInterrupts);
-      if (EFI_ERROR (Status)) {
-        continue;
+      // check apmu-status-dev node status, if present
+      Status = DeviceTreeGetNodePropertyValue32 (DeviceOffset, "nvidia,apmu-status-dev", &StatusNodePhandle);
+      if (!EFI_ERROR (Status)) {
+        Status = DeviceTreeGetNodeByPHandle (StatusNodePhandle, &StatusNodeOffset);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: %a status node 0x%x not found\n", __FUNCTION__, DeviceTreeGetNodeName (DeviceOffset), StatusNodePhandle));
+          continue;
+        }
+
+        Status = DeviceTreeNodeIsEnabled (StatusNodeOffset);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_INFO, "%a: %a not enabled: %r\n", __FUNCTION__, DeviceTreeGetNodeName (StatusNodeOffset), Status));
+          continue;
+        }
       }
 
       ApmtNodes[ApmtNodeIndex].Length                 = sizeof (EFI_ACPI_ARM_PERFORMANCE_MONITORING_UNIT_NODE);
       ApmtNodes[ApmtNodeIndex].NodeFlags              = EFI_ACPI_APMT_PROCESSOR_AFFINITY_TYPE_CONTAINER;
       ApmtNodes[ApmtNodeIndex].Identifier             = ApmtNodeIndex;
-      ApmtNodes[ApmtNodeIndex].BaseAddress0           = Register.BaseAddress;
+      ApmtNodes[ApmtNodeIndex].BaseAddress0           = RegisterArray[DeviceIndex].BaseAddress;
       ApmtNodes[ApmtNodeIndex].BaseAddress1           = 0;
-      ApmtNodes[ApmtNodeIndex].OverflowInterrupt      = DEVICETREE_TO_ACPI_INTERRUPT_NUM (Interrupt);
+      ApmtNodes[ApmtNodeIndex].OverflowInterrupt      = DEVICETREE_TO_ACPI_INTERRUPT_NUM (InterruptArray[DeviceIndex]);
       ApmtNodes[ApmtNodeIndex].Reserved1              = 0;
       ApmtNodes[ApmtNodeIndex].OverflowInterruptFlags = EFI_ACPI_APMT_INTERRUPT_MODE_LEVEL_TRIGGERED;
       // ProcessorAffinity should be the UID of the Socket in the ProcHierarchyInfo
@@ -229,6 +282,13 @@ ApmtParser (
   }
 
 CleanupAndReturn:
+  if (EFI_ERROR (Status)) {
+    FREE_NON_NULL (ApmtHeader);
+  }
+
+  FREE_NON_NULL (RegisterArray);
+  FREE_NON_NULL (InterruptArray);
+
   return Status;
 }
 
