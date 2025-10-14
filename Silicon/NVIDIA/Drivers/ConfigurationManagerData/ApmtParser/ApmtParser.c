@@ -52,6 +52,7 @@ ApmtParser (
   BOOLEAN                                                IsCacheDevice;
   UINT32                                                 StatusNodePhandle;
   INT32                                                  StatusNodeOffset;
+  UINT32                                                 ApmuNodeImplementationId;
 
   CompatArray[0] = TH500_APMU_COMPAT;
   CompatArray[1] = NULL;
@@ -108,6 +109,14 @@ ApmtParser (
       continue;
     }
 
+    // Get apmu node implementation id
+    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "implementation_id", &ApmuNodeImplementationId);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Missing implementation_id\r\n", __FUNCTION__));
+      ApmuNodeImplementationId = 0;
+    }
+
+    // Get devices list
     Status = DeviceTreeGetNodeProperty (NodeOffset, "devices", &Property, &PropertyLength);
     if (EFI_ERROR (Status)) {
       continue;
@@ -197,9 +206,9 @@ ApmtParser (
       // ProcessorAffinity should be the UID of the Socket in the ProcHierarchyInfo
       ApmtNodes[ApmtNodeIndex].ProcessorAffinity = GEN_CONTAINER_UID (1, Socket, 0, 0);
 
-      Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "implementation_id", &ApmtNodes[ApmtNodeIndex].ImplementationId);
+      Status = DeviceTreeGetNodePropertyValue32 (DeviceOffset, "implementation_id", &ApmtNodes[ApmtNodeIndex].ImplementationId);
       if (EFI_ERROR (Status)) {
-        ApmtNodes[ApmtNodeIndex].ImplementationId = 0;
+        ApmtNodes[ApmtNodeIndex].ImplementationId = ApmuNodeImplementationId;
       }
 
       IsCacheDevice = FALSE;
