@@ -10,6 +10,7 @@
  */
 
 #include <T410/T410Definitions.h>
+#include <T410/T410SocHwpmDefinitions.h>
 #include <DsdtDefinitions.h>
 
 DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
@@ -141,6 +142,60 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T410", 0x00000001)
             }
           }
         }
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // SoC HWPM - HW Performance Monitoring
+    //---------------------------------------------------------------------
+    Device(HWP0)
+    {
+      Name (_HID, "NVDA3006")
+      Name (_UID, 0)
+      Name (_CCA, 1)
+
+      Name(_CRS, ResourceTemplate() {
+        QWordMemory (
+          ,                                              // ResourceUsage
+          ,                                              // Decode
+          ,                                              // IsMinFixed
+          ,                                              // IsMaxFixed
+          ,                                              // Cacheable
+          ReadWrite,                                     // ReadAndWrite
+          0x0,                                           // AddressGranularity
+          T410_COMPUTE_0_RPG_PM_NVTHERM_BASE_SOCKET_0,   // AddressMinimum
+          T410_COMPUTE_0_RPG_PM_NVTHERM_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                             // AddressTranslation
+          T410_COMPUTE_0_RPG_PM_NVTHERM_SIZE,            // RangeLength
+          ,                                              // ResourceSourceIndex
+          ,                                              // ResourceSource
+          ,                                              // DescriptorName
+          ,                                              // MemoryRangeType
+                                                         // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_COMPUTE_0_RTR_BASE_SOCKET_0,   // AddressMinimum
+          T410_COMPUTE_0_RTR_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_COMPUTE_0_RTR_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+      })
+
+      // _STA(): Report device status (0xF: Present, 0x0: Absent)
+      Method (_STA) {
+        Return (0xF)
       }
     }
   }
