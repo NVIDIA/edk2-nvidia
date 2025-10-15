@@ -241,6 +241,104 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
     }
 
     //---------------------------------------------------------------------
+    // I2C2 Device
+    //---------------------------------------------------------------------
+    Device (I202) {
+      Name (_HID, "NVDA2017")
+      Name (_UID, 2)
+      Name (_CCA, 1)
+
+      Name (_CRS, ResourceTemplate () {
+        QWordMemory (
+          ResourceConsumer,   // ResourceUsage
+          ,                   // Decode
+          MinFixed,           // IsMinFixed
+          MaxFixed,           // IsMaxFixed
+          NonCacheable,       // Cacheable
+          ReadWrite,          // ReadAndWrite
+          0x0,                        // AddressGranularity
+          T410_I2C2_BASE_SOCKET_0,    // AddressMinimum
+          T410_I2C2_LIMIT_SOCKET_0,   // AddressMaximum
+          0x0,                        // AddressTranslation
+          T410_I2C2_SIZE              // RangeLength
+        ) // QWordMemory
+        Interrupt (
+          ResourceConsumer,   // ResourceUsage
+          Level,              // EdgeLevel
+          ActiveHigh,         // ActiveLevel
+          Exclusive           // Shared
+        ) {
+          T410_I2C2_INTR_SOCKET_0
+        } // Interrupt
+      }) // Name
+
+      Name (_DSD, Package () {
+        ToUUID("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+        Package () {
+          Package (2) {"interrupt-names", Package () { "default" } },
+          Package (2) {"clock-frequency", 400000 },
+        }
+      })
+
+      Method (_STA) {
+        If (LEqual (\_SB.PLAT, 0x0)) {
+          Return (0xF)
+        } Else {
+          Return (0x0)
+        }
+      }
+    }
+
+    //---------------------------------------------------------------------
+    // I2C3 Device
+    //---------------------------------------------------------------------
+    Device (I203) {
+      Name (_HID, "NVDA2017")
+      Name (_UID, 3)
+      Name (_CCA, 1)
+
+      Name (_CRS, ResourceTemplate () {
+        QWordMemory (
+          ResourceConsumer,   // ResourceUsage
+          ,                   // Decode
+          MinFixed,           // IsMinFixed
+          MaxFixed,           // IsMaxFixed
+          NonCacheable,       // Cacheable
+          ReadWrite,          // ReadAndWrite
+          0x0,                        // AddressGranularity
+          T410_I2C3_BASE_SOCKET_0,    // AddressMinimum
+          T410_I2C3_LIMIT_SOCKET_0,   // AddressMaximum
+          0x0,                        // AddressTranslation
+          T410_I2C3_SIZE              // RangeLength
+        ) // QWordMemory
+        Interrupt (
+          ResourceConsumer,   // ResourceUsage
+          Level,              // EdgeLevel
+          ActiveHigh,         // ActiveLevel
+          Exclusive           // Shared
+        ) {
+          T410_I2C3_INTR_SOCKET_0
+        } // Interrupt
+      }) // Name
+
+      Name (_DSD, Package () {
+        ToUUID("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+        Package () {
+          Package (2) {"interrupt-names", Package () { "default" } },
+          Package (2) {"clock-frequency", 400000 },
+        }
+      })
+
+      Method (_STA) {
+        If (LEqual (\_SB.PLAT, 0x0)) {
+          Return (0xF)
+        } Else {
+          Return (0x0)
+        }
+      }
+    }
+
+    //---------------------------------------------------------------------
     // System SMMU CMDQV Device
     //---------------------------------------------------------------------
     Device (SQ00) {
