@@ -2149,6 +2149,7 @@ ParseRpNode (
 
   Status = C2cGetGpuMemoryRegion (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &GpuMemoryRegion);
   if (!EFI_ERROR (Status)) {
+    RpInfo->PcieRootBridgeConfigurationIo.GpuMemoryId   = GpuMemoryRegion.GpuMemoryId;
     RpInfo->PcieRootBridgeConfigurationIo.HbmRangeStart = GpuMemoryRegion.GpuMemoryBaseAddress;
     RpInfo->PcieRootBridgeConfigurationIo.HbmRangeSize  = GpuMemoryRegion.GpuMemoryLength;
   } else {

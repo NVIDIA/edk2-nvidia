@@ -234,18 +234,23 @@ C2cGetGpuMemoryRegion (
   }
 
   if (IsGpu0Present) {
+    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu0;
     GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket];
     GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else if (IsGpu1Present) {
+    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu1;
     GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + T410_GPU_MEMORY_REGION_SIZE;
     GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else if (IsGpu2Present) {
+    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu2;
     GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + (T410_GPU_MEMORY_REGION_SIZE * 2);
     GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else if (IsGpu3Present) {
+    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu3;
     GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + (T410_GPU_MEMORY_REGION_SIZE * 3);
     GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else {
+    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdNone;
     GpuMemoryRegion->GpuMemoryBaseAddress = 0;
     GpuMemoryRegion->GpuMemoryLength      = 0;
     return EFI_NOT_FOUND;

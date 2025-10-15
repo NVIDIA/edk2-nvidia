@@ -15,8 +15,10 @@
 #include <Uefi.h>
 #include <Library/CommonC2cLib.h>
 #include <Protocol/C2CNodeProtocol.h>
+#include <Protocol/PciRootBridgeConfigurationIo.h>
 
 typedef struct {
+  NVIDIA_GPU_MEMORY_ID    GpuMemoryId;
   EFI_PHYSICAL_ADDRESS    GpuMemoryBaseAddress;
   UINT64                  GpuMemoryLength;
 } NVDA_GPU_MEMORY_REGION;

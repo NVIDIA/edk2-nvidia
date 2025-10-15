@@ -30,6 +30,20 @@ typedef enum {
 
 ///
 /// *******************************************************
+/// GPU_MEMORY_ID
+/// *******************************************************
+///
+typedef enum {
+  NvidiaGpuMemoryIdNone,
+  NvidiaGpuMemoryIdGpu0,
+  NvidiaGpuMemoryIdGpu1,
+  NvidiaGpuMemoryIdGpu2,
+  NvidiaGpuMemoryIdGpu3,
+  NvidiaGpuMemoryIdMaximum
+} NVIDIA_GPU_MEMORY_ID;
+
+///
+/// *******************************************************
 /// NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL_OPERATION
 /// *******************************************************
 ///
@@ -98,6 +112,7 @@ struct _NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL {
   /// HBM memory range for connected GPU over C2C
   ///
   BOOLEAN                                                    C2cInitDone;
+  NVIDIA_GPU_MEMORY_ID                                       GpuMemoryId;
   EFI_PHYSICAL_ADDRESS                                       HbmRangeStart;
   UINTN                                                      HbmRangeSize;
   UINT8                                                      ProximityDomainStart;
