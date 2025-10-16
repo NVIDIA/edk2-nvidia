@@ -19,9 +19,11 @@
 
 typedef struct {
   NVIDIA_GPU_MEMORY_ID    GpuMemoryId;
+  UINT32                  GpuMemoryProximityDomainStart;
+  UINT32                  GpuMemoryNumProximityDomains;
   EFI_PHYSICAL_ADDRESS    GpuMemoryBaseAddress;
   UINT64                  GpuMemoryLength;
-} NVDA_GPU_MEMORY_REGION;
+} NVDA_GPU_MEMORY_INFO;
 
 /**
   Determine if C2C initialization is required for the current boot.
@@ -39,11 +41,12 @@ C2cInitRequired (
   );
 
 /**
-  Get the GPU memory region for a given (Socket, SEGMENT_CTLR, Root Port).
+  Get the GPU memory information for a given (Socket, SEGMENT_CTLR, Root Port).
 
-  Returns the base address and size of the GPU memory window wired to the
-  specified tuple. The mapping source and valid index ranges are
-  platform-specific; callers must pass indices valid for the platform.
+  Returns the base address, size, proximity domain start and number of
+  proximity domains of the GPU memory window wired to the specified tuple.
+  The mapping source and valid index ranges are platform-specific; callers
+  must pass indices valid for the platform.
 
   @param[in]  Socket           Socket index.
   @param[in]  SegmentCtlrId          SEGMENT_CTLR index.
@@ -56,11 +59,11 @@ C2cInitRequired (
 **/
 EFI_STATUS
 EFIAPI
-C2cGetGpuMemoryRegion (
-  IN  UINT32                  Socket,
-  IN  UINT32                  SegmentCtlrId,
-  IN  UINT32                  RpId,
-  OUT NVDA_GPU_MEMORY_REGION  *GpuMemoryRegion
+C2cGetGpuMemoryInfo (
+  IN  UINT32                Socket,
+  IN  UINT32                SegmentCtlrId,
+  IN  UINT32                RpId,
+  OUT NVDA_GPU_MEMORY_INFO  *GpuMemoryInfo
   );
 
 /**

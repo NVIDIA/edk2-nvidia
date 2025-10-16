@@ -105,6 +105,9 @@ typedef struct {
   UINT64             CxlBrgSize;
   UINT64             PxirBase;
   UINT64             PxirSize;
+  UINT32             BpmpPhandle;
+  UINT32             SmmuV3pHandle;
+  UINT32             StreamIdBase;
   PCIE_RP_PRIVATE    RpInfo[T410_MAX_RP_PER_SEGMENT_CTLR];
 } PCIE_CONTROLLER_PRIVATE;
 

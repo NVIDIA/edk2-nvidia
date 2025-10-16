@@ -33,6 +33,51 @@ STATIC UINT64  T410SocketGpuMemoryBaseAddr[T410_MAX_SOCKETS] = {
 
 STATIC TEGRA_BOOT_TYPE  BootType = TegrablBootInvalid;
 
+STATIC
+EFI_STATUS
+EFIAPI
+C2cGetProximityDomain (
+  IN  UINT32                Socket,
+  IN  NVIDIA_GPU_MEMORY_ID  GpuMemoryId,
+  OUT UINT32                *ProximityDomainStart,
+  OUT UINT32                *NumProximityDomains
+  )
+{
+  if ((Socket >= T410_MAX_SOCKETS)   ||
+      (GpuMemoryId == NvidiaGpuMemoryIdNone) ||
+      (GpuMemoryId >= NvidiaGpuMemoryIdMaximum) ||
+      (ProximityDomainStart == NULL) ||
+      (NumProximityDomains == NULL))
+  {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (Socket == 0) {
+    if (GpuMemoryId == NvidiaGpuMemoryIdGpu0) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_0_GPU0_START;
+    } else if (GpuMemoryId == NvidiaGpuMemoryIdGpu1) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_0_GPU1_START;
+    } else if (GpuMemoryId == NvidiaGpuMemoryIdGpu2) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_0_GPU2_START;
+    } else if (GpuMemoryId == NvidiaGpuMemoryIdGpu3) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_0_GPU3_START;
+    }
+  } else if (Socket == 1) {
+    if (GpuMemoryId == NvidiaGpuMemoryIdGpu0) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_1_GPU0_START;
+    } else if (GpuMemoryId == NvidiaGpuMemoryIdGpu1) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_1_GPU1_START;
+    } else if (GpuMemoryId == NvidiaGpuMemoryIdGpu2) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_1_GPU2_START;
+    } else if (GpuMemoryId == NvidiaGpuMemoryIdGpu3) {
+      *ProximityDomainStart = PXM_DOMAIN_SOCKET_1_GPU3_START;
+    }
+  }
+
+  *NumProximityDomains = PXM_DOMAINS_PER_GPU_MEMORY_REGION;
+  return EFI_SUCCESS;
+}
+
 EFI_STATUS
 EFIAPI
 InitC2cInfraLib (
@@ -115,9 +160,9 @@ C2cInitRequired (
 
   Determines which GPU instance (GPU0..GPU3) is wired to the specified
   `SegmentCtlrId` and `RpId` on `Socket`, and returns its memory window
-  (base, length). The memory base is computed from the per-socket GPU
-  memory region base with an offset of `N * T410_GPU_MEMORY_REGION_SIZE`,
-  where N is the GPU index (0..3).
+  (base, length) and proximity domain (start, number). The memory base
+  is computed from the per-socket GPU memory region base with an offset
+  of `N * T410_GPU_MEMORY_REGION_SIZE`, where N is the GPU index (0..3).
 
   Source of truth for wiring:
   - If C2C initialization is required (see C2cInitRequired), the mapping is
@@ -129,19 +174,19 @@ C2cInitRequired (
   @param[in]  Socket           Socket index (0..T410_MAX_SOCKETS-1).
   @param[in]  SegmentCtlrId          SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
   @param[in]  RpId             Root Port index (0..T410_MAX_RP_PER_SEGMENT_CTLR-1).
-  @param[out] GpuMemoryRegion  On success, receives GPU memory base and length.
+  @param[out] GpuMemoryInfo  On success, receives GPU memory base and length.
 
-  @retval EFI_SUCCESS           Mapping found and `GpuMemoryRegion` populated.
+  @retval EFI_SUCCESS           Mapping found and `GpuMemoryInfo` populated.
   @retval EFI_INVALID_PARAMETER Any input is out of range or NULL where required.
   @retval EFI_NOT_FOUND         No GPU is mapped to the given (Socket,SEGMENT_CTLR,RP).
 **/
 EFI_STATUS
 EFIAPI
-C2cGetGpuMemoryRegion (
-  IN  UINT32                  Socket,
-  IN  UINT32                  SegmentCtlrId,
-  IN  UINT32                  RpId,
-  OUT NVDA_GPU_MEMORY_REGION  *GpuMemoryRegion
+C2cGetGpuMemoryInfo (
+  IN  UINT32                Socket,
+  IN  UINT32                SegmentCtlrId,
+  IN  UINT32                RpId,
+  OUT NVDA_GPU_MEMORY_INFO  *GpuMemoryInfo
   )
 {
   BOOLEAN  IsGpu0Present;
@@ -156,7 +201,7 @@ C2cGetGpuMemoryRegion (
     return EFI_INVALID_PARAMETER;
   }
 
-  if ((GpuMemoryRegion == NULL) || (SegmentCtlrId >= T410_MAX_SEGMENT_CTLR_PER_SOCKET) || (RpId >= T410_MAX_RP_PER_SEGMENT_CTLR)) {
+  if ((GpuMemoryInfo == NULL) || (SegmentCtlrId >= T410_MAX_SEGMENT_CTLR_PER_SOCKET) || (RpId >= T410_MAX_RP_PER_SEGMENT_CTLR)) {
     return EFI_INVALID_PARAMETER;
   }
 
@@ -234,29 +279,34 @@ C2cGetGpuMemoryRegion (
   }
 
   if (IsGpu0Present) {
-    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu0;
-    GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket];
-    GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
+    GpuMemoryInfo->GpuMemoryId          = NvidiaGpuMemoryIdGpu0;
+    GpuMemoryInfo->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket];
+    GpuMemoryInfo->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else if (IsGpu1Present) {
-    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu1;
-    GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + T410_GPU_MEMORY_REGION_SIZE;
-    GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
+    GpuMemoryInfo->GpuMemoryId          = NvidiaGpuMemoryIdGpu1;
+    GpuMemoryInfo->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + T410_GPU_MEMORY_REGION_SIZE;
+    GpuMemoryInfo->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else if (IsGpu2Present) {
-    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu2;
-    GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + (T410_GPU_MEMORY_REGION_SIZE * 2);
-    GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
+    GpuMemoryInfo->GpuMemoryId          = NvidiaGpuMemoryIdGpu2;
+    GpuMemoryInfo->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + (T410_GPU_MEMORY_REGION_SIZE * 2);
+    GpuMemoryInfo->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else if (IsGpu3Present) {
-    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdGpu3;
-    GpuMemoryRegion->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + (T410_GPU_MEMORY_REGION_SIZE * 3);
-    GpuMemoryRegion->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
+    GpuMemoryInfo->GpuMemoryId          = NvidiaGpuMemoryIdGpu3;
+    GpuMemoryInfo->GpuMemoryBaseAddress = T410SocketGpuMemoryBaseAddr[Socket] + (T410_GPU_MEMORY_REGION_SIZE * 3);
+    GpuMemoryInfo->GpuMemoryLength      = T410_GPU_MEMORY_REGION_SIZE;
   } else {
-    GpuMemoryRegion->GpuMemoryId          = NvidiaGpuMemoryIdNone;
-    GpuMemoryRegion->GpuMemoryBaseAddress = 0;
-    GpuMemoryRegion->GpuMemoryLength      = 0;
+    GpuMemoryInfo->GpuMemoryId          = NvidiaGpuMemoryIdNone;
+    GpuMemoryInfo->GpuMemoryBaseAddress = 0;
+    GpuMemoryInfo->GpuMemoryLength      = 0;
     return EFI_NOT_FOUND;
   }
 
-  return EFI_SUCCESS;
+  return C2cGetProximityDomain (
+           Socket,
+           GpuMemoryInfo->GpuMemoryId,
+           &GpuMemoryInfo->GpuMemoryProximityDomainStart,
+           &GpuMemoryInfo->GpuMemoryNumProximityDomains
+           );
 }
 
 /**

@@ -1572,6 +1572,9 @@ UpdatePcieNode (
   INT32                             NodeOffset;
   INT32                             Length;
   UINT32                            Segment;
+  UINT32                            GpuIommu;
+  UINT32                            RpId;
+  NVDA_GPU_MEMORY_INFO              GpuMemoryInfo;
 
   RegisterCount = ARRAY_SIZE (RegisterData);
   Status        = DeviceTreeGetRegisters (SegmentCtlrNodeOffset, RegisterData, &RegisterCount);
@@ -1619,6 +1622,19 @@ UpdatePcieNode (
 
   DEBUG ((DEBUG_INFO, "Patching \"iommu-map\" entry with Segment = %u\n", Segment));
   ((UINT32 *)Property)[2] = CpuToFdt32 (Segment << 16);
+
+  for (RpId = 0; RpId < T410_MAX_RP_PER_SEGMENT_CTLR; RpId++) {
+    Status = C2cGetGpuMemoryInfo (Socket, SegmentCtlrId, RpId, &GpuMemoryInfo);
+    if (!EFI_ERROR (Status)) {
+      /* Retrieve gpu iommu */
+      Status = DeviceTreeGetNodePropertyValue32 (SegmentCtlrNodeOffset, "nvidia,iommu-gpu", &GpuIommu);
+      if (!EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_INFO, "Patching \"iommu-map\" entry with gpu iommu = %u\n", CpuToFdt32 (GpuIommu)));
+        ((UINT32 *)Property)[1] = CpuToFdt32 (GpuIommu);
+        break;
+      }
+    }
+  }
 
   /* Patch "msi-map" entry*/
   Status = DeviceTreeGetNodeProperty (SegmentCtlrNodeOffset, "msi-map", (CONST VOID **)&Property, (UINT32 *)&Length);
@@ -1836,7 +1852,7 @@ ParseRpNode (
   UINT32                                       NumberOfRanges;
   UINT32                                       RangeIndex;
   UINT32                                       Index;
-  NVDA_GPU_MEMORY_REGION                       GpuMemoryRegion;
+  NVDA_GPU_MEMORY_INFO                         GpuMemoryInfo;
   UINT32                                       Index2;
   UINT32                                       RegisterCount;
   UINT32                                       RegisterIndex;
@@ -1928,6 +1944,8 @@ ParseRpNode (
   RpInfo->PcieRootBridgeConfigurationIo.ControllerID  = Private->SegmentCtlrId;
   RpInfo->PcieRootBridgeConfigurationIo.RpID          = RpId;
   RpInfo->PcieRootBridgeConfigurationIo.SocketID      = Private->SocketId;
+  RpInfo->PcieRootBridgeConfigurationIo.SmmuV3pHandle = Private->SmmuV3pHandle;
+  RpInfo->PcieRootBridgeConfigurationIo.StreamIdBase  = Private->StreamIdBase;
 
   DEBUG ((DEBUG_INFO, "Socket-ID = 0x%x\n", Private->SocketId));
   DEBUG ((DEBUG_INFO, "SegmentCtlr-ID  = 0x%x\n", Private->SegmentCtlrId));
@@ -2120,23 +2138,19 @@ ParseRpNode (
 
   RpInfo->C2cInitRequired = C2cInitRequired ();
   if (RpInfo->C2cInitRequired) {
-    Status = DeviceTreeGetNodePropertyValue32 (RpNodeOffset, "c2c-agent", &C2cAgentId);
-    if (!EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_INFO, "C2C Init Required for RP:%u\n", RpId));
-      Status = C2cGetPartition (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &RpInfo->C2cProtocol.Partitions, &RpInfo->C2cProtocol.LinkEnableMask);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((DEBUG_ERROR, "%a: Unable to get C2C partition (%r)\r\n", __FUNCTION__, Status));
-        RpInfo->C2cInitRequired = FALSE;
-      }
+    DEBUG ((DEBUG_INFO, "C2C Init Required for RP:%u\n", RpId));
+    C2cAgentId = Private->BpmpPhandle;
 
-      if (RpInfo->C2cInitRequired) {
-        DEBUG ((DEBUG_ERROR, "C2C Partition: %u\n", RpInfo->C2cProtocol.Partitions));
-        RpInfo->C2cProtocol.BpmpPhandle = C2cAgentId;
-        RpInfo->C2cProtocol.Init        = C2cInitializePartitions;
-      }
-    } else {
-      DEBUG ((DEBUG_ERROR, "%a: Unable to get c2c-agent (%r)\r\n", __FUNCTION__, Status));
+    Status = C2cGetPartition (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &RpInfo->C2cProtocol.Partitions, &RpInfo->C2cProtocol.LinkEnableMask);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Unable to get C2C partition (%r)\r\n", __FUNCTION__, Status));
       RpInfo->C2cInitRequired = FALSE;
+    }
+
+    if (RpInfo->C2cInitRequired) {
+      DEBUG ((DEBUG_ERROR, "C2C Partition: %u\n", RpInfo->C2cProtocol.Partitions));
+      RpInfo->C2cProtocol.BpmpPhandle = C2cAgentId;
+      RpInfo->C2cProtocol.Init        = C2cInitializePartitions;
     }
   }
 
@@ -2147,11 +2161,13 @@ ParseRpNode (
     DEBUG ((DEBUG_ERROR, "C2C Init Not Required for RP:%u\n", RpId));
   }
 
-  Status = C2cGetGpuMemoryRegion (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &GpuMemoryRegion);
+  Status = C2cGetGpuMemoryInfo (Private->SocketId, Private->SegmentCtlrId, RpInfo->RpId, &GpuMemoryInfo);
   if (!EFI_ERROR (Status)) {
-    RpInfo->PcieRootBridgeConfigurationIo.GpuMemoryId   = GpuMemoryRegion.GpuMemoryId;
-    RpInfo->PcieRootBridgeConfigurationIo.HbmRangeStart = GpuMemoryRegion.GpuMemoryBaseAddress;
-    RpInfo->PcieRootBridgeConfigurationIo.HbmRangeSize  = GpuMemoryRegion.GpuMemoryLength;
+    RpInfo->PcieRootBridgeConfigurationIo.GpuMemoryId          = GpuMemoryInfo.GpuMemoryId;
+    RpInfo->PcieRootBridgeConfigurationIo.HbmRangeStart        = GpuMemoryInfo.GpuMemoryBaseAddress;
+    RpInfo->PcieRootBridgeConfigurationIo.HbmRangeSize         = GpuMemoryInfo.GpuMemoryLength;
+    RpInfo->PcieRootBridgeConfigurationIo.ProximityDomainStart = GpuMemoryInfo.GpuMemoryProximityDomainStart;
+    RpInfo->PcieRootBridgeConfigurationIo.NumProximityDomains  = GpuMemoryInfo.GpuMemoryNumProximityDomains;
   } else {
     DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get GPU memory region\n", __FUNCTION__, Status));
   }
@@ -2414,6 +2430,8 @@ ParseSegmentCtlrNode (
   UINT32                                            RootPortIndex;
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RpConfig;
   BOOLEAN                                           OsNativeAER;
+  CONST VOID                                        *Property;
+  UINT32                                            Length;
 
   if (DeviceTreeNode == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: bad DeviceTreeNode\n", __FUNCTION__));
@@ -2490,6 +2508,12 @@ ParseSegmentCtlrNode (
     goto CleanupAndReturn;
   }
 
+  Status = DeviceTreeGetNodePropertyValue32 (DeviceTreeNode->NodeOffset, "nvidia,bpmp", &Private->BpmpPhandle);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "Entry \"nvidia,bpmp\" not found\n"));
+    goto CleanupAndReturn;
+  }
+
   if (TegraGetPlatform () != TEGRA_PLATFORM_VDK) {
     if (!IsPcieSegmentCtlrConfigReady (Private->PxirBase)) {
       DEBUG ((DEBUG_ERROR, "PcieSegmentCtlrConfigNotReady\n"));
@@ -2499,6 +2523,16 @@ ParseSegmentCtlrNode (
 
     DEBUG ((DEBUG_INFO, "PcieSegmentCtlrConfigReady\n"));
   }
+
+  Status = DeviceTreeGetNodeProperty (DeviceTreeNode->NodeOffset, "iommu-map", (CONST VOID **)&Property, (UINT32 *)&Length);
+  if (EFI_ERROR (Status) || (Length != sizeof (UINT32) * T410_PCIE_IOMMU_MAP_PROP_LEN)) {
+    DEBUG ((DEBUG_ERROR, "Unexpected \"iommu-map\" property. Length = %d\n", Length));
+    Status = EFI_UNSUPPORTED;
+    goto CleanupAndReturn;
+  }
+
+  Private->SmmuV3pHandle = SwapBytes32 (((UINT32 *)Property)[1]);
+  Private->StreamIdBase  = SwapBytes32 (((UINT32 *)Property)[2]);
 
   Private->OSCCtrl = (PCIE_FW_OSC_CTRL_PCIE_NATIVE_HP |
                       PCIE_FW_OSC_CTRL_PCIE_CAP_STRUCTURE |
