@@ -1879,16 +1879,22 @@ ParseRpNode (
     }
   }
 
-  RootBridge = AllocateZeroPool (sizeof (PCI_ROOT_BRIDGE));
-  if (RootBridge == NULL) {
-    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate device bridge structure\r\n", __FUNCTION__));
-    return EFI_OUT_OF_RESOURCES;
-  }
-
   Status = DeviceTreeGetNodePropertyValue32 (RpNodeOffset, "nvidia,rp-id", &RpId);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "Invalid RP-ID in SegmentCtlr:%u\n", Private->SegmentCtlrId));
     goto CleanupAndReturn;
+  }
+
+  if ((RpId == 0) && C2cIsRemoteCpuConnection (Private->SocketId, Private->SegmentCtlrId)) {
+    DEBUG ((DEBUG_INFO, "Socket-%u:SegmentCtlr-%u:RP-%u: C2C connection is remote CPU\n", Private->SocketId, Private->SegmentCtlrId, RpId));
+    Private->RpInfo[RpId].C2cIsRemoteCpuConnection = TRUE;
+    return EFI_SUCCESS;
+  }
+
+  RootBridge = AllocateZeroPool (sizeof (PCI_ROOT_BRIDGE));
+  if (RootBridge == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate device bridge structure\r\n", __FUNCTION__));
+    return EFI_OUT_OF_RESOURCES;
   }
 
   RpInfo            = &Private->RpInfo[RpId];

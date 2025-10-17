@@ -80,6 +80,8 @@ typedef struct {
   BOOLEAN                                             C2cInitRequired;
   NVIDIA_C2C_NODE_PROTOCOL                            C2cProtocol;
 
+  BOOLEAN                                             C2cIsRemoteCpuConnection;
+
   // Configuration data
   CM_ARCH_COMMON_PCI_CONFIG_SPACE_INFO                ConfigSpaceInfo;
   UINT32                                              AddressMapCount;

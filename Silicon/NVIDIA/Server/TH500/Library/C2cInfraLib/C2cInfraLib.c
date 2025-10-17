@@ -461,3 +461,85 @@ C2cGetPartition (
   *Partition = CmdC2cPartitionNone;
   return EFI_NOT_FOUND;
 }
+
+/**
+  Check if the C2C connection for a given (Socket, SEGMENT_CTLR) is configured
+  as REMOTE_CPU mode.
+
+  Examines the connectivity mode for the specified SEGMENT_CTLR and returns TRUE if it is configured
+  for SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR_CPU or SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR_CPU_PCIE_EP.
+
+  @param[in]  Socket   Socket index (0..T410_MAX_SOCKETS-1).
+  @param[in]  SegmentCtlrId  SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
+
+  @retval TRUE   The SEGMENT_CTLR either fully or partially is configured for REMOTE_CPU mode.
+  @retval FALSE  The SEGMENT_CTLR is not configured for REMOTE_CPU mode, or parameters are invalid.
+**/
+BOOLEAN
+EFIAPI
+C2cIsRemoteCpuConnection (
+  IN  UINT32  Socket,
+  IN  UINT32  SegmentCtlrId
+  )
+{
+  UINTN  BitStart;
+  UINTN  BitEnd;
+  UINTN  SegmentCtlrConnectivity;
+
+  if (Socket >= T410_MAX_SOCKETS) {
+    DEBUG ((DEBUG_ERROR, "%a: Invalid Socket %u\n", __FUNCTION__, Socket));
+    return FALSE;
+  }
+
+  if (SegmentCtlrId >= T410_MAX_SEGMENT_CTLR_PER_SOCKET) {
+    DEBUG ((DEBUG_ERROR, "%a: Invalid SegmentCtlrId %u\n", __FUNCTION__, SegmentCtlrId));
+    return FALSE;
+  }
+
+  if (BootType == TegrablBootInvalid) {
+    DEBUG ((DEBUG_ERROR, "%a: BootType is invalid\n", __FUNCTION__));
+    return FALSE;
+  }
+
+  switch (SegmentCtlrId) {
+    case 0:
+      BitStart = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR0_BIT_START;
+      BitEnd   = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR0_BIT_END;
+      break;
+    case 1:
+      BitStart = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR1_BIT_START;
+      BitEnd   = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR1_BIT_END;
+      break;
+    case 2:
+      BitStart = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR2_BIT_START;
+      BitEnd   = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR2_BIT_END;
+      break;
+    case 3:
+      BitStart = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR3_BIT_START;
+      BitEnd   = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR3_BIT_END;
+      break;
+    case 4:
+      BitStart = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR4_BIT_START;
+      BitEnd   = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR4_BIT_END;
+      break;
+    case 5:
+      BitStart = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR5_BIT_START;
+      BitEnd   = SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR5_BIT_END;
+      break;
+    default:
+      return FALSE;
+  }
+
+  SegmentCtlrConnectivity = MmioBitFieldRead32 (
+                              T410SocketScratchBaseAddr[Socket] + SCRATCH_PEX_CONNECTIVITY_REG_OFFSET,
+                              BitStart,
+                              BitEnd
+                              );
+  if ((SegmentCtlrConnectivity == SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR_CPU) ||
+      (SegmentCtlrConnectivity == SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR_CPU_PCIE_EP))
+  {
+    return TRUE;
+  }
+
+  return FALSE;
+}

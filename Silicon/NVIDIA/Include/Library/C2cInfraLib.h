@@ -96,4 +96,24 @@ C2cGetPartition (
   OUT UINT32              *LinkEnableMask
   );
 
+/**
+  Check if the C2C connection for a given (Socket, SEGMENT_CTLR) is configured
+  as REMOTE_CPU mode.
+
+  Examines the connectivity mode for the specified SEGMENT_CTLR and returns TRUE if it is configured
+  for SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR_CPU or SCRATCH_PEX_CONNECTIVITY_SEGMENT_CTLR_CPU_PCIE_EP.
+
+  @param[in]  Socket   Socket index (0..T410_MAX_SOCKETS-1).
+  @param[in]  SegmentCtlrId  SEGMENT_CTLR index (0..T410_MAX_SEGMENT_CTLR_PER_SOCKET-1).
+
+  @retval TRUE   The SEGMENT_CTLR either fully or partially is configured for REMOTE_CPU mode.
+  @retval FALSE  The SEGMENT_CTLR is not configured for REMOTE_CPU mode, or parameters are invalid.
+**/
+BOOLEAN
+EFIAPI
+C2cIsRemoteCpuConnection (
+  IN  UINT32  Socket,
+  IN  UINT32  SegmentCtlrId
+  );
+
 #endif // __C2C_INFRA_LIB_H__
