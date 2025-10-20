@@ -192,8 +192,8 @@ C2cGetGpuMemoryInfo (
   BOOLEAN  IsGpu2Present;
   BOOLEAN  IsGpu3Present;
   UINT32   SegmentCtlrConnectivity;
-  UINTN    BitStart;
-  UINTN    BitEnd;
+  UINTN    BitStart = 0;
+  UINTN    BitEnd   = 0;
 
   if (Socket >= T410_MAX_SOCKETS) {
     return EFI_INVALID_PARAMETER;
