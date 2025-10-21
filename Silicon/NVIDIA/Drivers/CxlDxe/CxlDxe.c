@@ -89,6 +89,13 @@ CxlEventHandler (
 
     CxlProtocolLibDumpHierarchy (DEBUG_VERBOSE);
 
+    // Update the fabric routing to allow for all the plugged devices to be routed
+    Status = CxlProtocolLibUpdateFabricRouting ();
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to update fabric routing - %r\n", __FUNCTION__, Status));
+      goto CleanupAndReturn;
+    }
+
     // Gather all the CXL entity handles
     CxlEntityHandles = NULL;
 

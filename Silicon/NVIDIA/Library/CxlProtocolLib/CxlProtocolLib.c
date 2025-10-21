@@ -289,6 +289,7 @@ IncrementBufferSize (
   )
 {
   VOID  *NewBuffer;
+  INTN  NewCount;
 
   // Check parameters
   if ((Buffer == NULL) || (EntryCount == NULL)) {
@@ -321,14 +322,26 @@ IncrementBufferSize (
     return EFI_SUCCESS;
   }
 
+  NewCount = (INTN)(*EntryCount) + Increment;
+  if (NewCount < 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if (NewCount == 0) {
+    FreePool (*Buffer);
+    *Buffer     = NULL;
+    *EntryCount = 0;
+    return EFI_SUCCESS;
+  }
+
   // Reallocate the buffer
-  NewBuffer = ReallocatePool (EntrySize * (*EntryCount), EntrySize * (*EntryCount + Increment), *Buffer);
+  NewBuffer = ReallocatePool (EntrySize * (*EntryCount), EntrySize * (UINTN)NewCount, *Buffer);
   if (NewBuffer == NULL) {
     return EFI_OUT_OF_RESOURCES;
   }
 
-  *Buffer      = NewBuffer;
-  *EntryCount += Increment;
+  *Buffer     = NewBuffer;
+  *EntryCount = (UINT32)NewCount;
   return EFI_SUCCESS;
 }
 
@@ -716,6 +729,9 @@ CxlProtocolLibGatherMemoryInfo (
   UINT32                                            MemoryActiveTimeoutSeconds;
   CXL_DVSEC_CXL_DEVICE_RANGE_SIZE_LOW               MemoryActiveMask = { 0 };
   NVIDIA_PCI_ROOT_BRIDGE_CONFIGURATION_IO_PROTOCOL  *RootBridgeConfig;
+  NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL     *HostBridgeConfiguration;
+  DSMAS_STRUCTURE                                   *DsmasStructure;
+  UINT64                                            RemainingWindowSize;
 
   if (CxlEntityProtocol == NULL) {
     return EFI_INVALID_PARAMETER;
@@ -798,6 +814,14 @@ CxlProtocolLibGatherMemoryInfo (
   }
 
   // Gather the Range register info
+  if (CxlEntityProtocol->Type == CXL_TYPE3_DEVICE) {
+    Status = ProtocolHelperGetParentProtocolFromHandle (CxlEntityProtocol->Handle, &gNVIDIAPciHostBridgeConfigurationProtocolGuid, (VOID **)&HostBridgeConfiguration);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get Host Bridge Configuration for Type 3 device: %r\n", __FUNCTION__, Status));
+      goto CleanupAndReturn;
+    }
+  }
+
   for (RangeInfoIndex = 0; RangeInfoIndex < CxlEntityProtocol->RangeCount; RangeInfoIndex++) {
     RangeInfo = &CxlEntityProtocol->RangeInfo[RangeInfoIndex];
 
@@ -915,7 +939,31 @@ CxlProtocolLibGatherMemoryInfo (
       }
     }
 
-    RangeSize              = ((UINT64)RangeHigh << CXL_MEMORY_SIZE_SHIFT_HIGH) | ((UINT64)RangeInfo->Attributes.Bits.MemorySizeLow << CXL_MEMORY_SIZE_SHIFT_LOW);
+    RangeSize = ((UINT64)RangeHigh << CXL_MEMORY_SIZE_SHIFT_HIGH) | ((UINT64)RangeInfo->Attributes.Bits.MemorySizeLow << CXL_MEMORY_SIZE_SHIFT_LOW);
+
+    // Account for the T3 plugged device size in the Host Bridge Configuration
+    if (CxlEntityProtocol->Type == CXL_TYPE3_DEVICE) {
+      if (HostBridgeConfiguration->CxlWindowPluggedSize < HostBridgeConfiguration->CxlWindowSize) {
+        RemainingWindowSize = HostBridgeConfiguration->CxlWindowSize - HostBridgeConfiguration->CxlWindowPluggedSize;
+      } else {
+        RemainingWindowSize = 0;
+      }
+
+      // Always count the full range size that is plugged, even if we can't use it with the current window size
+      // NOTE: This adds to CxlWindowPluggedSize unconditionally. To prevent double-counting when
+      // the device is re-scanned after a failure, CxlProtocolLibFree() automatically rolls back
+      // this value when freeing a device protocol that was not successfully installed.
+      HostBridgeConfiguration->CxlWindowPluggedSize += RangeSize;
+
+      // If the remaining window size is too small, truncate the range size to fit
+      if (RemainingWindowSize < RangeSize) {
+        DEBUG ((DEBUG_ERROR, "%a: Remaining window size 0x%lx is too small for the range size 0x%lx. Truncating the range size to 0x%lx\n", __FUNCTION__, RemainingWindowSize, RangeSize, RemainingWindowSize));
+        RangeSize = RemainingWindowSize;
+      }
+
+      DEBUG ((DEBUG_VERBOSE, "%a: CXL T3 window plugged size = 0x%lx, range size = 0x%lx\n", __FUNCTION__, HostBridgeConfiguration->CxlWindowPluggedSize, RangeSize));
+    }
+
     RangeInfo->DesiredSize = RangeSize;
 
     // Interleave Granularity
@@ -1039,6 +1087,8 @@ CxlProtocolLibGatherMemoryInfo (
         Status = CdatLibLocateCdatType (CxlEntityProtocol->Cdat, CDAT_STRUCTURE_TYPE_DSMAS, &CdatStructure, &NextCdatStructure);
       }
 
+      DsmasStructure = (DSMAS_STRUCTURE *)CdatStructure;
+
       if (Status == EFI_NOT_FOUND) {
         Status = EFI_SUCCESS;
         break;
@@ -1048,6 +1098,14 @@ CxlProtocolLibGatherMemoryInfo (
         break;
       }
 
+      // Ignore zero-length DSMASes
+      if (DsmasStructure->DpaLength == 0) {
+        DEBUG ((DEBUG_WARN, "%a: Zero-length DSMAS. Skipping this DSMAS\n", __FUNCTION__));
+        DEBUG ((DEBUG_WARN, "%a: DpaBase = 0x%lx, DpaLength = 0x%lx\n", __FUNCTION__, DsmasStructure->DpaBase, DsmasStructure->DpaLength));
+        CdatStructure = NextCdatStructure;
+        continue;
+      }
+
       // Add the DSMAS to the range
       Status = IncrementBufferSize ((VOID **)&RangeInfo->DsmasInfo, &RangeInfo->DsmasCount, sizeof (CXL_MEMORY_DSMAS_INFO), 1);
       if (EFI_ERROR (Status)) {
@@ -1055,7 +1113,29 @@ CxlProtocolLibGatherMemoryInfo (
         break;
       }
 
-      RangeInfo->DsmasInfo[RangeInfo->DsmasCount - 1].Dsmas = (DSMAS_STRUCTURE *)CdatStructure;
+      RangeInfo->DsmasInfo[RangeInfo->DsmasCount - 1].Dsmas = DsmasStructure;
+
+      // Work around possibly having a window that is too small to fit the DSMAS
+      if (DsmasStructure->DpaBase + DsmasStructure->DpaLength > RangeInfo->DesiredSize) {
+        DEBUG ((DEBUG_ERROR, "%a: DSMAS DPA range is too large for the range register. Reducing the DSMAS size to fit the window\n", __FUNCTION__));
+        DEBUG ((DEBUG_ERROR, "%a: DpaBase = 0x%lx, DpaLength = 0x%lx\n", __FUNCTION__, DsmasStructure->DpaBase, DsmasStructure->DpaLength));
+        DEBUG ((DEBUG_ERROR, "%a: RangeInfo->DesiredSize = 0x%lx, DpaBase + DpaLength = 0x%lx\n", __FUNCTION__, RangeInfo->DesiredSize, DsmasStructure->DpaBase + DsmasStructure->DpaLength));
+        DsmasStructure->DpaLength -= (DsmasStructure->DpaBase + DsmasStructure->DpaLength) - RangeInfo->DesiredSize;
+        DEBUG ((DEBUG_ERROR, "%a: New DpaLength = 0x%lx\n", __FUNCTION__, DsmasStructure->DpaLength));
+      }
+
+      // Clamp can yield zero length when the DSMAS base abuts the end of the window (DesiredSize == DpaBase).
+      if (DsmasStructure->DpaLength == 0) {
+        DEBUG ((DEBUG_WARN, "%a: DSMAS has zero length after window clamp; dropping entry\n", __FUNCTION__));
+        Status = IncrementBufferSize ((VOID **)&RangeInfo->DsmasInfo, &RangeInfo->DsmasCount, sizeof (CXL_MEMORY_DSMAS_INFO), -1);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Failed to shrink DSMAS buffer: %r - This CXL is in an unrecoverable state\n", __FUNCTION__, Status));
+          goto CleanupAndReturn;
+        }
+
+        CdatStructure = NextCdatStructure;
+        continue;
+      }
 
       CdatStructure = NextCdatStructure;
     }
@@ -1070,9 +1150,10 @@ CxlProtocolLibGatherMemoryInfo (
 
     // Sanity check the Range and DSMAS structures
     while (RangeInfo->DsmasCount > 0) {
+      DsmasStructure = RangeInfo->DsmasInfo[0].Dsmas;
       // Check Range size
-      UINTN  DpaLow  = RangeInfo->DsmasInfo[0].Dsmas->DpaBase;
-      UINTN  DpaHigh = RangeInfo->DsmasInfo[RangeInfo->DsmasCount - 1].Dsmas->DpaBase + RangeInfo->DsmasInfo[RangeInfo->DsmasCount - 1].Dsmas->DpaLength;
+      UINTN  DpaLow  = DsmasStructure->DpaBase;
+      UINTN  DpaHigh = DsmasStructure->DpaBase + DsmasStructure->DpaLength;
       if ((DpaHigh - DpaLow) > RangeInfo->DesiredSize) {
         DEBUG ((DEBUG_ERROR, "%a: DSMAS DPA range is too large for the range register. Skipping the last DSMAS entry and trying again\n", __FUNCTION__));
         DEBUG ((DEBUG_ERROR, "%a: DpaLow = 0x%lx, DpaHigh = 0x%lx\n", __FUNCTION__, DpaLow, DpaHigh));
@@ -1082,75 +1163,114 @@ CxlProtocolLibGatherMemoryInfo (
       }
 
       // Check for DPA overlaps
-      UINTN  DpaPrev = DpaLow + RangeInfo->DsmasInfo[0].Dsmas->DpaLength;
+      UINTN  DpaPrev = DpaLow + DsmasStructure->DpaLength;
       for (DsmasStructuresIndex = 1; DsmasStructuresIndex < RangeInfo->DsmasCount; DsmasStructuresIndex++) {
-        ASSERT (DpaPrev <= RangeInfo->DsmasInfo[DsmasStructuresIndex].Dsmas->DpaBase);
+        if (DpaPrev > RangeInfo->DsmasInfo[DsmasStructuresIndex].Dsmas->DpaBase) {
+          DEBUG ((DEBUG_ERROR, "%a: DPA overlaps with previous DSMAS\n", __FUNCTION__));
+          DEBUG ((DEBUG_ERROR, "%a: Previous Dsmas ends at 0x%lx, new Dsmas starts at 0x%lx\n", __FUNCTION__, DpaPrev, RangeInfo->DsmasInfo[DsmasStructuresIndex].Dsmas->DpaBase));
+          Status = EFI_DEVICE_ERROR;
+          goto CleanupAndReturn;
+        }
+
         DpaPrev = RangeInfo->DsmasInfo[DsmasStructuresIndex].Dsmas->DpaBase + RangeInfo->DsmasInfo[DsmasStructuresIndex].Dsmas->DpaLength;
       }
 
       break;
     }
 
-    // Add the DSEMTS structures for each DSMAS in each Range
-    for (RangeInfoIndex = 0; RangeInfoIndex < RangeInfo->DsmasCount; RangeInfoIndex++) {
-      RangeInfo = &CxlEntityProtocol->RangeInfo[RangeInfoIndex];
-      for (DsmasStructuresIndex = 0; DsmasStructuresIndex < RangeInfo->DsmasCount; DsmasStructuresIndex++) {
-        CdatStructure = NULL;
-        DsmasInfo     = &RangeInfo->DsmasInfo[DsmasStructuresIndex];
-        while (!EFI_ERROR (Status)) {
-          Status = CdatLibLocateDsemtsHandle (CxlEntityProtocol->Cdat, DsmasInfo->Dsmas->DsmadHandle, &CdatStructure, &NextCdatStructure);
-          if (!EFI_ERROR (Status)) {
-            Dsemts = (DSEMTS_STRUCTURE *)CdatStructure;
+    // Add the DSEMTS structures for each DSMAS in this range
+    for (DsmasStructuresIndex = 0; DsmasStructuresIndex < RangeInfo->DsmasCount; DsmasStructuresIndex++) {
+      CdatStructure = NULL;
+      DsmasInfo     = &RangeInfo->DsmasInfo[DsmasStructuresIndex];
+      while (!EFI_ERROR (Status)) {
+        Status = CdatLibLocateDsemtsHandle (CxlEntityProtocol->Cdat, DsmasInfo->Dsmas->DsmadHandle, &CdatStructure, &NextCdatStructure);
+        if (!EFI_ERROR (Status)) {
+          Dsemts = (DSEMTS_STRUCTURE *)CdatStructure;
 
-            Status = IncrementBufferSize ((VOID **)&DsmasInfo->Dsemts, &DsmasInfo->DsemtsCount, sizeof (CXL_DSEMTS_INFO), 1);
-            if (EFI_ERROR (Status)) {
-              DEBUG ((DEBUG_ERROR, "%a: Failed to increment DSEMTS count: %r - Skipping this DSEMTS\n", __FUNCTION__, Status));
-              Status = EFI_SUCCESS;
-              break;
-            }
+          // Ignore zero-length DSEMTSes
+          if (Dsemts->DpaLength == 0) {
+            DEBUG ((DEBUG_WARN, "%a: Zero-length DSEMTS. Skipping this DSEMTS\n", __FUNCTION__));
+            DEBUG ((DEBUG_WARN, "%a: DpaOffset = 0x%lx, DpaLength = 0x%lx\n", __FUNCTION__, Dsemts->DpaOffset, Dsemts->DpaLength));
+            CdatStructure = NextCdatStructure;
+            continue;
+          }
 
-            DsemtsInfo = &DsmasInfo->Dsemts[DsmasInfo->DsemtsCount - 1];
-
-            switch (Dsemts->EfiMemoryType) {
-              case DSEMTS_EFI_CONVENTIONAL_MEMORY:
-              case DSEMTS_EFI_CONVENTIONAL_MEMORY_WITH_SP_ATTRIBUTE:
-                if (DsmasInfo->Dsmas->Flags.Bits.NonVolatile) {
-                  DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypePersistent;
-                } else {
-                  // Use Reserved rather than SystemMemory so Grub won't try to use it
-                  DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypeReserved;
-                }
-
-                break;
-              case DSEMTS_EFI_RESERVED_MEMORY:
-                DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypeReserved;
-                break;
-              case DSEMTS_EFI_UNUSABLE_MEMORY:
-                DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypeNonExistent;
-                break;
-              default:
-                DEBUG ((DEBUG_ERROR, "%a: Unsupported DSEMTS EfiMemoryType: 0x%x - Skipping this DSEMTS\n", __FUNCTION__, Dsemts->EfiMemoryType));
-                Status = IncrementBufferSize ((VOID **)&DsmasInfo->Dsemts, &DsmasInfo->DsemtsCount, sizeof (CXL_DSEMTS_INFO), -1);
-                if (EFI_ERROR (Status)) {
-                  DEBUG ((DEBUG_ERROR, "%a: Failed to decrement DSEMTS count: %r\n", __FUNCTION__, Status));
-                }
-
-                break;
-            }
-
-            DsemtsInfo->EfiMemoryAttributes =
-              (DsmasInfo->Dsmas->Flags.Bits.NonVolatile ? EFI_MEMORY_NV : 0) |
-              (DsmasInfo->Dsmas->Flags.Bits.ReadOnly ? EFI_MEMORY_RO : 0) |
-              EFI_MEMORY_SP; // Always mark as SP to keep Linux from putting critical data in it
-            DsemtsInfo->MemorySize         = Dsemts->DpaLength;
-            DsemtsInfo->DpaOffsetFromDsmas = Dsemts->DpaOffset;
-          } else if (Status == EFI_NOT_FOUND) {
+          Status = IncrementBufferSize ((VOID **)&DsmasInfo->Dsemts, &DsmasInfo->DsemtsCount, sizeof (CXL_DSEMTS_INFO), 1);
+          if (EFI_ERROR (Status)) {
+            DEBUG ((DEBUG_ERROR, "%a: Failed to increment DSEMTS count: %r - Skipping this DSEMTS\n", __FUNCTION__, Status));
             Status = EFI_SUCCESS;
             break;
           }
 
-          CdatStructure = NextCdatStructure;
+          DsemtsInfo = &DsmasInfo->Dsemts[DsmasInfo->DsemtsCount - 1];
+
+          switch (Dsemts->EfiMemoryType) {
+            case DSEMTS_EFI_CONVENTIONAL_MEMORY:
+            case DSEMTS_EFI_CONVENTIONAL_MEMORY_WITH_SP_ATTRIBUTE:
+              if (DsmasInfo->Dsmas->Flags.Bits.NonVolatile) {
+                DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypePersistent;
+              } else {
+                // Use Reserved rather than SystemMemory so Grub won't try to use it
+                DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypeReserved;
+              }
+
+              break;
+            case DSEMTS_EFI_RESERVED_MEMORY:
+              DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypeReserved;
+              break;
+            case DSEMTS_EFI_UNUSABLE_MEMORY:
+              DsemtsInfo->EfiMemoryType = EfiGcdMemoryTypeNonExistent;
+              break;
+            default:
+              DEBUG ((DEBUG_ERROR, "%a: Unsupported DSEMTS EfiMemoryType: 0x%x - Skipping this DSEMTS\n", __FUNCTION__, Dsemts->EfiMemoryType));
+              Status = IncrementBufferSize ((VOID **)&DsmasInfo->Dsemts, &DsmasInfo->DsemtsCount, sizeof (CXL_DSEMTS_INFO), -1);
+              if (EFI_ERROR (Status)) {
+                DEBUG ((DEBUG_ERROR, "%a: Failed to decrement DSEMTS count: %r - This CXL is in an unrecoverable state\n", __FUNCTION__, Status));
+                goto CleanupAndReturn;
+              }
+
+              CdatStructure = NextCdatStructure;
+              continue;
+          }
+
+          DsemtsInfo->EfiMemoryAttributes =
+            (DsmasInfo->Dsmas->Flags.Bits.NonVolatile ? EFI_MEMORY_NV : 0) |
+            (DsmasInfo->Dsmas->Flags.Bits.ReadOnly ? EFI_MEMORY_RO : 0) |
+            EFI_MEMORY_SP;   // Always mark as SP to keep Linux from putting critical data in it
+          DsemtsInfo->MemorySize         = Dsemts->DpaLength;
+          DsemtsInfo->DpaOffsetFromDsmas = Dsemts->DpaOffset;
+
+          // Work around possibly having a DPA offset that is too large for the DSMAS
+          if (DsemtsInfo->DpaOffsetFromDsmas > DsmasInfo->Dsmas->DpaLength) {
+            DEBUG ((DEBUG_WARN, "%a: DSEMTS DPA offset is too large for the DSMAS. Skipping this DSEMTS\n", __FUNCTION__));
+            DEBUG ((DEBUG_WARN, "%a: DpaOffsetFromDsmas = 0x%lx, DpaLength = 0x%lx\n", __FUNCTION__, DsemtsInfo->DpaOffsetFromDsmas, DsmasInfo->Dsmas->DpaLength));
+            Status = IncrementBufferSize ((VOID **)&DsmasInfo->Dsemts, &DsmasInfo->DsemtsCount, sizeof (CXL_DSEMTS_INFO), -1);
+            if (EFI_ERROR (Status)) {
+              DEBUG ((DEBUG_ERROR, "%a: Failed to decrement DSEMTS count: %r - This CXL is in an unrecoverable state\n", __FUNCTION__, Status));
+              goto CleanupAndReturn;
+            }
+          } else if (DsemtsInfo->DpaOffsetFromDsmas + DsemtsInfo->MemorySize > DsmasInfo->Dsmas->DpaLength) {
+            // Work around possibly having a DPA range that is too large for the DSMAS
+            DEBUG ((DEBUG_WARN, "%a: DSEMTS DPA range is too large for the DSMAS. Truncating this DSEMTS\n", __FUNCTION__));
+            DEBUG ((DEBUG_WARN, "%a: DpaOffsetFromDsmas = 0x%lx, DpaLength = 0x%lx\n", __FUNCTION__, DsemtsInfo->DpaOffsetFromDsmas, DsmasInfo->Dsmas->DpaLength));
+            DsemtsInfo->MemorySize -= (DsemtsInfo->DpaOffsetFromDsmas + DsemtsInfo->MemorySize) - DsmasInfo->Dsmas->DpaLength;
+            DEBUG ((DEBUG_WARN, "%a: New MemorySize = 0x%lx\n", __FUNCTION__, DsemtsInfo->MemorySize));
+
+            if (DsemtsInfo->MemorySize == 0) {
+              DEBUG ((DEBUG_WARN, "%a: DSEMTS has zero length after window clamp; dropping entry\n", __FUNCTION__));
+              Status = IncrementBufferSize ((VOID **)&DsmasInfo->Dsemts, &DsmasInfo->DsemtsCount, sizeof (CXL_DSEMTS_INFO), -1);
+              if (EFI_ERROR (Status)) {
+                DEBUG ((DEBUG_ERROR, "%a: Failed to decrement DSEMTS count: %r - This CXL is in an unrecoverable state\n", __FUNCTION__, Status));
+                goto CleanupAndReturn;
+              }
+            }
+          }
+        } else if (Status == EFI_NOT_FOUND) {
+          Status = EFI_SUCCESS;
+          break;
         }
+
+        CdatStructure = NextCdatStructure;
       }
     }
   }
@@ -1176,7 +1296,13 @@ CleanupAndReturn:
   if (EFI_ERROR (Status)) {
     if (CxlEntityProtocol->RangeInfo != NULL) {
       for (RangeInfoIndex = 0; RangeInfoIndex < CxlEntityProtocol->RangeCount; RangeInfoIndex++) {
-        FREE_NON_NULL (CxlEntityProtocol->RangeInfo[RangeInfoIndex].DsmasInfo);
+        if (CxlEntityProtocol->RangeInfo[RangeInfoIndex].DsmasInfo != NULL) {
+          for (UINT32 Di = 0; Di < CxlEntityProtocol->RangeInfo[RangeInfoIndex].DsmasCount; Di++) {
+            FREE_NON_NULL (CxlEntityProtocol->RangeInfo[RangeInfoIndex].DsmasInfo[Di].Dsemts);
+          }
+
+          FREE_NON_NULL (CxlEntityProtocol->RangeInfo[RangeInfoIndex].DsmasInfo);
+        }
       }
 
       FreePool (CxlEntityProtocol->RangeInfo);
@@ -1194,7 +1320,53 @@ CxlProtocolLibFree (
   IN CXL_ENTITY_PROTOCOL  *CxlEntityProtocol
   )
 {
+  EFI_STATUS                                     Status;
+  NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL  *HostBridgeConfiguration;
+  UINT64                                         CountedMemorySize;
+
   if (CxlEntityProtocol != NULL) {
+    // Rollback memory counting for Type 3 devices if we're being freed before protocol installation
+    // This prevents double-counting when the device is re-enumerated after a failure
+    if ((CxlEntityProtocol->Type == CXL_TYPE3_DEVICE) && (CxlEntityProtocol->RangeInfo != NULL)) {
+      // Calculate the total memory size that was counted for this device
+      CountedMemorySize = 0;
+      for (UINT32 RangeInfoIndex = 0; RangeInfoIndex < CxlEntityProtocol->RangeCount; RangeInfoIndex++) {
+        CountedMemorySize += CxlEntityProtocol->RangeInfo[RangeInfoIndex].DesiredSize;
+      }
+
+      // Only do the HostBridge lookup if there's actually memory to roll back
+      if (CountedMemorySize > 0) {
+        Status = ProtocolHelperGetParentProtocolFromHandle (
+                   CxlEntityProtocol->Handle,
+                   &gNVIDIAPciHostBridgeConfigurationProtocolGuid,
+                   (VOID **)&HostBridgeConfiguration
+                   );
+        if (!EFI_ERROR (Status)) {
+          // Roll back the counting with underflow protection
+          if (HostBridgeConfiguration->CxlWindowPluggedSize >= CountedMemorySize) {
+            HostBridgeConfiguration->CxlWindowPluggedSize -= CountedMemorySize;
+            DEBUG ((
+              DEBUG_VERBOSE,
+              "%a: Rolled back memory counting (0x%lx) for device %s. New total: 0x%lx\n",
+              __FUNCTION__,
+              CountedMemorySize,
+              CxlEntityProtocol->Name,
+              HostBridgeConfiguration->CxlWindowPluggedSize
+              ));
+          } else {
+            DEBUG ((
+              DEBUG_ERROR,
+              "%a: Cannot rollback memory counting for %s - would cause underflow (counted: 0x%lx, current: 0x%lx)\n",
+              __FUNCTION__,
+              CxlEntityProtocol->Name,
+              CountedMemorySize,
+              HostBridgeConfiguration->CxlWindowPluggedSize
+              ));
+          }
+        }
+      }
+    }
+
     FREE_NON_NULL (CxlEntityProtocol->Children);
     FREE_NON_NULL (CxlEntityProtocol->RegisterOffsets.CpmuRegisters);
     FREE_NON_NULL (CxlEntityProtocol->RegisterOffsets.ChmuRegisters);
@@ -3231,5 +3403,82 @@ CxlProtocolLibSetEventInterruptPolicy (
     DEBUG ((DEBUG_ERROR, "%a: Failed to write Event Log Interrupt Policy: %r\n", __FUNCTION__, Status));
   }
 
+  return Status;
+}
+
+/**
+  Update the fabric routing to allow for all the plugged devices to be routed
+
+  @retval EFI_SUCCESS            Successfully updated the fabric routing.
+  @retval Others                 Other error.
+**/
+EFI_STATUS
+EFIAPI
+CxlProtocolLibUpdateFabricRouting (
+  VOID
+  )
+{
+  EFI_STATUS                                     Status;
+  UINTN                                          HostBridgeCount;
+  EFI_HANDLE                                     *HostBridgeConfigurationHandles;
+  UINTN                                          HostBridgeIndex;
+  NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL  **HostBridgeConfigurationPointers;
+  NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL  *HostBridgeConfiguration;
+  UINT64                                         CxlWindowPluggedSize = 0;
+  UINT64                                         CxlWindowSize        = 0;
+  BOOLEAN                                        NeedToResizeWindows  = FALSE;
+
+  // Get Host Bridge handles
+  Status = gBS->LocateHandleBuffer (
+                  ByProtocol,
+                  &gNVIDIAPciHostBridgeConfigurationProtocolGuid,
+                  NULL,
+                  &HostBridgeCount,
+                  &HostBridgeConfigurationHandles
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to locate Host Bridge Configuration: %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  // Get Host Bridge protocols & count up sizes
+  HostBridgeConfigurationPointers = AllocateZeroPool (HostBridgeCount * sizeof (NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL *));
+  if (HostBridgeConfigurationPointers == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to allocate memory for Host Bridge Configuration Pointers: %r\n", __FUNCTION__, Status));
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  for (HostBridgeIndex = 0; HostBridgeIndex < HostBridgeCount; HostBridgeIndex++) {
+    Status = gBS->HandleProtocol (
+                    HostBridgeConfigurationHandles[HostBridgeIndex],
+                    &gNVIDIAPciHostBridgeConfigurationProtocolGuid,
+                    (VOID **)&HostBridgeConfiguration
+                    );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get Host Bridge Configuration for Host Bridge %d: %r\n", __FUNCTION__, HostBridgeIndex, Status));
+      goto CleanupAndReturn;
+    }
+
+    HostBridgeConfigurationPointers[HostBridgeIndex] = HostBridgeConfiguration;
+
+    if (HostBridgeConfiguration->CxlWindowPluggedSize > HostBridgeConfiguration->CxlWindowSize) {
+      NeedToResizeWindows = TRUE;
+    }
+
+    CxlWindowPluggedSize += HostBridgeConfiguration->CxlWindowPluggedSize;
+    CxlWindowSize        += HostBridgeConfiguration->CxlWindowSize;
+  }
+
+  // Resize the windows if needed
+  if (NeedToResizeWindows) {
+    // JDS TODO - need to actually resize the windows via BCT here
+    DEBUG ((DEBUG_ERROR, "%a: JDS TODO - Need to resize the windows to accommodate the plugged devices\n", __FUNCTION__));
+  }
+
+  DEBUG ((DEBUG_INFO, "%a: Current total CXL window plugged size = 0x%lx, window size = 0x%lx\n", __FUNCTION__, CxlWindowPluggedSize, CxlWindowSize));
+
+CleanupAndReturn:
+  FREE_NON_NULL (HostBridgeConfigurationPointers);
+  FREE_NON_NULL (HostBridgeConfigurationHandles);
   return Status;
 }

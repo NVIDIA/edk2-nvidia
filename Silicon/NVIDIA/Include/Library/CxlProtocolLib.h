@@ -61,18 +61,27 @@ CxlProtocolLibConnectChildToParent (
   );
 
 /**
-  Reallocate the buffer to increase the entry count by Increment.
-  Note: The EntryCount will be updated on success.
+  Grow, shrink, or allocate a pool buffer by adjusting the entry count by Increment.
 
-  @param[in] Buffer            The pointer to the buffer to reallocate.
-  @param[in] EntryCount        The pointer to the number of entries in the buffer.
-  @param[in] EntrySize         The size of each entry in the buffer.
-  @param[in] Increment         The amount to increment the entry count by.
+  When *Buffer is NULL, allocates a new buffer of EntrySize * Increment bytes
+  (Increment must be at least 1) and sets *EntryCount to Increment.
 
-  @retval EFI_SUCCESS            Successfully reallocated the buffer.
-  @retval EFI_INVALID_PARAMETER  A parameter is NULL or invalid.
-  @retval EFI_OUT_OF_RESOURCES   Failed to allocate memory.
-  @retval Others                 Other error.
+  When *Buffer is non-NULL, the new entry count is *EntryCount + Increment.
+  If that value is negative, returns EFI_INVALID_PARAMETER. If it is zero, frees
+  the buffer, sets *Buffer to NULL and *EntryCount to 0, and returns EFI_SUCCESS.
+  Otherwise reallocates the buffer to the new entry count.
+
+  @param[in,out] Buffer      On input, pointer to the buffer pointer, or NULL if none.
+                             On success, updated to the reallocated buffer or NULL
+                             when the new entry count is zero.
+  @param[in,out] EntryCount  On input, number of entries; on success, updated count.
+  @param[in]     EntrySize   Size in bytes of each entry.
+  @param[in]     Increment   Delta applied to the entry count (may be negative).
+
+  @retval EFI_SUCCESS            Buffer allocated, reallocated, or freed as described.
+  @retval EFI_INVALID_PARAMETER  A parameter is NULL or inconsistent, or Increment
+                                  would make the new entry count negative.
+  @retval EFI_OUT_OF_RESOURCES   Failed to allocate memory on a grow path.
 
 **/
 EFI_STATUS
@@ -436,6 +445,18 @@ CxlProtocolLibSetEventInterruptPolicy (
   IN CXL_ENTITY_PROTOCOL                       *CxlEntityProtocol OPTIONAL,
   IN EFI_PCI_IO_PROTOCOL                       *PciIo OPTIONAL,
   IN CXL_EVENT_LOG_INTERRUPT_SETTINGS_PAYLOAD  *EventInterruptPolicy
+  );
+
+/**
+  Update the fabric routing to allow for all the plugged devices to be routed
+
+  @retval EFI_SUCCESS            Successfully updated the fabric routing.
+  @retval Others                 Other error.
+**/
+EFI_STATUS
+EFIAPI
+CxlProtocolLibUpdateFabricRouting (
+  VOID
   );
 
 /**

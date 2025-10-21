@@ -25,6 +25,7 @@ struct _NVIDIA_PCI_HOST_BRIDGE_CONFIGURATION_PROTOCOL {
   UINT64    vCxlWindowSize;
   UINT64    CxlWindowBase;
   UINT64    CxlWindowSize;
+  UINT64    CxlWindowPluggedSize;
 };
 
 #endif
