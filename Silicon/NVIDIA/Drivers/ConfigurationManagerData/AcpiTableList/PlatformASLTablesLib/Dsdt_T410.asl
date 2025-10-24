@@ -482,6 +482,7 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
       Name (_CCA, 1)
 
       Name(_CRS, ResourceTemplate() {
+
         QWordMemory (
           ,                                              // ResourceUsage
           ,                                              // Decode
@@ -512,6 +513,4362 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
           T410_COMPUTE_0_RTR_LIMIT_SOCKET_0,  // AddressMaximum
           0,                                  // AddressTranslation
           T410_COMPUTE_0_RTR_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE4_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE4_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE4_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE5_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE5_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE5_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE6_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE6_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE6_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE7_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE7_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE7_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE8_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE8_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE8_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE9_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE9_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE9_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE10_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE10_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE10_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE11_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE11_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE11_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE12_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE12_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE12_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE13_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE13_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE13_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE14_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE14_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE14_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE15_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE15_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE15_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE16_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE16_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE16_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE17_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE17_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE17_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE18_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE18_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE18_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE19_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE19_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE19_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE20_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE20_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE20_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE21_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE21_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE21_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE22_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE22_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE22_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE23_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE23_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE23_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE24_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE24_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE24_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE25_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE25_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE25_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE26_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE26_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE26_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE27_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE27_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE27_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE28_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE28_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE28_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE29_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE29_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE29_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE30_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE30_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE30_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE31_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE31_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE31_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE32_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE32_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE32_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE33_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE33_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE33_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE34_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE34_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE34_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE35_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE35_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE35_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE36_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE36_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE36_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE37_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE37_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE37_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE38_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE38_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE38_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE39_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE39_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE39_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE40_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE40_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE40_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE41_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE41_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE41_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE42_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE42_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE42_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE43_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE43_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE43_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE44_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE44_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE44_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE45_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE45_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE45_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE46_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE46_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE46_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE47_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE47_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE47_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE48_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE48_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE48_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE49_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE49_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE49_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE50_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE50_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE50_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE51_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE51_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE51_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE52_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE52_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE52_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE53_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE53_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE53_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE54_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE54_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE54_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE55_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE55_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE55_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE56_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE56_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE56_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE57_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE57_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE57_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE58_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE58_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE58_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE59_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE59_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE59_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE60_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE60_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE60_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE61_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE61_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE61_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE62_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE62_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE62_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE63_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE63_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE63_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE64_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE64_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE64_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE65_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE65_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE65_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE66_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE66_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE66_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE67_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE67_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE67_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE68_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE68_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE68_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE69_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE69_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE69_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE70_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE70_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE70_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE71_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE71_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE71_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE72_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE72_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE72_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE73_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE73_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE73_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE74_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE74_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE74_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE75_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE75_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE75_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE76_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE76_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE76_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE77_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE77_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE77_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE78_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE78_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE78_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE79_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE79_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE79_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE80_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE80_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE80_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE81_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE81_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE81_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE82_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE82_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE82_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE83_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE83_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE83_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE84_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE84_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE84_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE85_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE85_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE85_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE86_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE86_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE86_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE87_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE87_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE87_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE88_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE88_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE88_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE89_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE89_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE89_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE90_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE90_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE90_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE91_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE91_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE91_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE92_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE92_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE92_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE93_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE93_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE93_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE94_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE94_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE94_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE95_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE95_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE95_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE96_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE96_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE96_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CORE97_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CORE97_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CORE97_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN0_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN0_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN0_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN1_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN1_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN1_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN2_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN2_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN2_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN3_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN3_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN3_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN4_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN4_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN4_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN5_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN5_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN5_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN6_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN6_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN6_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN7_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN7_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN7_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN8_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN8_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN8_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN9_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN9_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN9_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN10_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN10_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN10_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN11_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN11_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN11_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN12_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN12_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN12_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN13_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN13_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN13_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN14_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN14_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN14_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN15_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN15_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN15_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN16_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN16_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN16_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN17_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN17_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN17_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN18_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN18_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN18_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN19_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN19_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN19_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN20_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN20_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN20_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN21_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN21_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN21_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN22_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN22_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN22_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN23_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN23_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN23_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN24_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN24_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN24_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN25_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN25_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN25_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN26_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN26_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN26_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN27_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN27_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN27_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN28_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN28_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN28_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN29_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN29_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN29_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN30_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN30_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN30_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN31_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN31_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN31_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN32_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN32_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN32_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN33_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN33_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN33_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN34_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN34_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN34_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN35_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN35_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN35_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN36_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN36_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN36_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN37_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN37_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN37_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN38_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN38_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN38_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN39_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN39_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN39_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN40_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN40_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN40_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN41_0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN41_0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN41_0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+  QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN0_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN0_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN0_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN1_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN1_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN1_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN2_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN2_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN2_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN3_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN3_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN3_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN4_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN4_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN4_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN5_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN5_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN5_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN6_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN6_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN6_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN7_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN7_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN7_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN8_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN8_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN8_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN9_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN9_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN9_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN10_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN10_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN10_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN11_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN11_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN11_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN12_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN12_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN12_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN13_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN13_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN13_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN14_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN14_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN14_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN15_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN15_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN15_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN16_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN16_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN16_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN17_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN17_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN17_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN18_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN18_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN18_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN19_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN19_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN19_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN20_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN20_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN20_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN21_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN21_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN21_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN22_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN22_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN22_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN23_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN23_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN23_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN24_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN24_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN24_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN25_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN25_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN25_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN26_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN26_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN26_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN27_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN27_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN27_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN28_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN28_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN28_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN29_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN29_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN29_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN30_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN30_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN30_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN31_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN31_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN31_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN32_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN32_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN32_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN33_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN33_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN33_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN34_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN34_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN34_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN35_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN35_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN35_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN36_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN36_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN36_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN37_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN37_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN37_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN38_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN38_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN38_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN39_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN39_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN39_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN40_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN40_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN40_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSN41_1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSN41_1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSN41_1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH4_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH4_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH4_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH5_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH5_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH5_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_CSNH6_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_CSNH6_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_CSNH6_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_GRS0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_GRS0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_GRS0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_GRS1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_GRS1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_GRS1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_GRS2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_GRS2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_GRS2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_GRS3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_GRS3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_GRS3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC4_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC4_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC4_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC5_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC5_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC5_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC6_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC6_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC6_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LLIC7_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LLIC7_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LLIC7_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIC0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIC0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIC0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIC1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIC1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIC1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIC2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIC2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIC2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIC3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIC3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIC3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_0_C2C_LLIM0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_0_C2C_LLIM0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_0_C2C_LLIM0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_0_C2C_LLIM1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_0_C2C_LLIM1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_0_C2C_LLIM1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_MEM_0_RTR_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_MEM_0_RTR_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_MEM_0_RTR_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_1_C2C_LLIM0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_1_C2C_LLIM0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_1_C2C_LLIM0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_1_C2C_LLIM1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_1_C2C_LLIM1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_1_C2C_LLIM1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_MEM_1_RTR_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_MEM_1_RTR_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_MEM_1_RTR_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_2_C2C_LLIM0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_2_C2C_LLIM0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_2_C2C_LLIM0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_2_C2C_LLIM1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_2_C2C_LLIM1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_2_C2C_LLIM1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_MEM_2_RTR_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_MEM_2_RTR_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_MEM_2_RTR_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_3_C2C_LLIM0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_3_C2C_LLIM0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_3_C2C_LLIM0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_MEM_3_C2C_LLIM1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_MEM_3_C2C_LLIM1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_MEM_3_C2C_LLIM1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_MEM_3_RTR_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_MEM_3_RTR_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_MEM_3_RTR_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CORE0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CORE0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CORE0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CORE1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CORE1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CORE1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CORE2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CORE2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CORE2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CORE3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CORE3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CORE3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CORE4_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CORE4_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CORE4_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CORE5_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CORE5_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CORE5_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CXLB0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CXLB0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CXLB0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CXLB1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CXLB1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CXLB1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CXLB2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CXLB2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CXLB2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CXLB3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CXLB3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CXLB3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CXLB4_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CXLB4_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CXLB4_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_PCIE_CXLB5_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_PCIE_CXLB5_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_PCIE_CXLB5_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIS0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIS0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIS0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIS1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIS1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIS1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIS2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIS2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIS2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_LPIS3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_LPIS3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_LPIS3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_UPHY0_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_UPHY0_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_UPHY0_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_UPHY1_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_UPHY1_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_UPHY1_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_UPHY2_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_UPHY2_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_UPHY2_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_UPHY3_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_UPHY3_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_UPHY3_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_UPHY4_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_UPHY4_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_UPHY4_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_RPG_PM_C2C_UPHY5_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_RPG_PM_C2C_UPHY5_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_RPG_PM_C2C_UPHY5_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_SYS_RPG_PM_HWPM_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_SYS_RPG_PM_HWPM_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_SYS_RPG_PM_HWPM_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_SYS_PMA_BASE_SOCKET_0,   // AddressMinimum
+          T410_MAP_SYS_PMA_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_SYS_PMA_SIZE,            // RangeLength
+          ,                                   // ResourceSourceIndex
+          ,                                   // ResourceSource
+          ,                                   // DescriptorName
+          ,                                   // MemoryRangeType
+                                              // TranslationType
+        )
+        QWordMemory (
+          ,                                   // ResourceUsage
+          ,                                   // Decode
+          ,                                   // IsMinFixed
+          ,                                   // IsMaxFixed
+          ,                                   // Cacheable
+          ReadWrite,                          // ReadAndWrite
+          0x0,                                // AddressGranularity
+          T410_MAP_SYS_RTR_BASE_SOCKET_0,     // AddressMinimum
+          T410_MAP_SYS_RTR_BASE_LIMIT_SOCKET_0,  // AddressMaximum
+          0,                                  // AddressTranslation
+          T410_MAP_SYS_RTR_SIZE,              // RangeLength
           ,                                   // ResourceSourceIndex
           ,                                   // ResourceSource
           ,                                   // DescriptorName
