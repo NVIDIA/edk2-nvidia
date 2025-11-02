@@ -414,6 +414,12 @@ TegraPlatformInitialize (
 
       PcdSetBoolS (PcdPartitionNamesHaveSuffixes, TRUE);
     }
+
+    if (NULL != FdtGetProperty (DtbBase, NodeOffset, "use-virtual-rtc", NULL)) {
+      DEBUG ((DEBUG_INFO, "Using virtual rtc\n"));
+
+      PcdSetBoolS (PcdVirtualRTC, TRUE);
+    }
   }
 
   Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);

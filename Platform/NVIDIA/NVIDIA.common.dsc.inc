@@ -1676,6 +1676,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareReleaseDateString|L"$(BUILD_DATE_TIME)"
 
 [PcdsDynamicDefault.common.T410Presil]
+  gNVIDIATokenSpaceGuid.PcdVirtualRTC|TRUE
 
 [PcdsDynamicHii.common.T410Presil]
   gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|L"Timeout"|gEfiGlobalVariableGuid|0x0|2
