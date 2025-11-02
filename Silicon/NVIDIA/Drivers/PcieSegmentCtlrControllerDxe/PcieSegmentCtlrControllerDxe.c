@@ -95,7 +95,8 @@ NVIDIA_DEVICE_DISCOVERY_CONFIG  gDeviceDiscoverDriverConfig = {
   .AutoDeassertReset               = FALSE,
   .AutoDeassertPg                  = TRUE,
   .SkipEdkiiNondiscoverableInstall = TRUE,
-  .ThreadedDeviceStart             = TRUE
+  // TODO: Revisit this and use delays correctly around PXIR MBOX flow.
+  .ThreadedDeviceStart             = FALSE
 };
 
 BOOLEAN                           gPciPltProtInstalled     = FALSE;
