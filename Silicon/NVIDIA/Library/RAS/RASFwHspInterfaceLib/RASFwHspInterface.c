@@ -216,7 +216,7 @@ HspGuidedCommunication (
   MmioWriteBuffer64 (RasFwBufferInfo->CommBase, BufferSize, (UINT64 *)CommunicateHeader);
 
   RasClusterArgs.Request = UEFI_CMD_MM_COMMUNICATE;
-  Status                 = RasHspApiCall (Socket, &RasClusterArgs, 10);
+  Status                 = RasHspApiCall (Socket, &RasClusterArgs, 1000);
   if (Status != EFI_SUCCESS) {
     return Status;
   }
