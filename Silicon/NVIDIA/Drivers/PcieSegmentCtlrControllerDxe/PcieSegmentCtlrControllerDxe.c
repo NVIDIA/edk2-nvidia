@@ -325,6 +325,9 @@ InitializeController (
   UINT64                 ConfigBase;
   PCIE_RP_PRIVATE        *RpInfo = &Private->RpInfo[RpId];
   UINT32                 Count   = 1000;
+  BOOLEAN                LinkUp;
+  UINT32                 Segment;
+  UINT32                 Bus;
 
   ConfigBase = CONFIG_BASE_FROM_ECAM_BASE (RpInfo->EcamBase, RpInfo->PcieRootBridgeConfigurationIo.MinBusNumber, 0, 0);
 
@@ -360,7 +363,7 @@ InitializeController (
   if (TegraGetPlatform () != TEGRA_PLATFORM_VDK) {
     Status = PcieSegmentCtlrMailboxPerstDeassert (Private->PxirBase, RpId);
     if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "Failed to de-assert PERST\n"));
+      DEBUG ((DEBUG_ERROR, "Failed to send LTSSM release mailbox request to PXIR firmware\n"));
       return Status;
     }
   }
@@ -372,29 +375,46 @@ InitializeController (
     Count = 10;
   }
 
-  if ( WaitForBit (&PciExpCap->LinkStatus.Uint16, 13, Count, 1000, TRUE)) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "PCIe Socket-0x%x:Ctrl-0x%x:Rp-0x%x Link is UP (Capable: Gen-%d,x%d  Negotiated: Gen-%d,x%d)\r\n",
-      Private->SocketId,
-      Private->SegmentCtlrId,
-      RpInfo->RpId,
-      PciExpCap->LinkCapability.Bits.MaxLinkSpeed,
-      PciExpCap->LinkCapability.Bits.MaxLinkWidth,
-      PciExpCap->LinkStatus.Bits.CurrentLinkSpeed,
-      PciExpCap->LinkStatus.Bits.NegotiatedLinkWidth
-      ));
-  } else {
-    DEBUG ((
-      DEBUG_ERROR,
-      "PCIe Socket-0x%x:Ctrl-0x%x:Rp-0x%x Link is DOWN (Capable: Gen-%d,x%d)\r\n",
-      Private->SocketId,
-      Private->SegmentCtlrId,
-      RpInfo->RpId,
-      PciExpCap->LinkCapability.Bits.MaxLinkSpeed,
-      PciExpCap->LinkCapability.Bits.MaxLinkWidth
-      ));
-  }
+  LinkUp  = WaitForBit (&PciExpCap->LinkStatus.Uint16, 13, Count, 1000, TRUE);
+  Segment = (UINT32)Private->Segment;
+  Bus     = (UINT32)RpInfo->PcieRootBridgeConfigurationIo.MinBusNumber;
+
+  //
+  // Keep each DEBUG() under the status-code packing argument limit enforced
+  // by PeiDxeDebugLibReportStatusCode to avoid DebugLib.c(281) assertions.
+  //
+  DEBUG ((
+    DEBUG_ERROR,
+    "PCIe Link Status - Skt: %u, SegmentCtlr: %u, Rp: %u (%04x:%02x:%02x.%x) - Link is %a\r\n",
+    Private->SocketId,
+    Private->SegmentCtlrId,
+    RpInfo->RpId,
+    Segment,
+    Bus,
+    0,
+    0,
+    LinkUp ? "UP" : "DOWN"
+    ));
+  DEBUG ((
+    DEBUG_ERROR,
+    "PCIe Link Params  - Skt: %u, SegmentCtlr: %u, Rp: %u (Capable: Gen-%u,x%u  Negotiated: Gen-%u,x%u)\r\n",
+    Private->SocketId,
+    Private->SegmentCtlrId,
+    RpInfo->RpId,
+    PciExpCap->LinkCapability.Bits.MaxLinkSpeed,
+    PciExpCap->LinkCapability.Bits.MaxLinkWidth,
+    PciExpCap->LinkStatus.Bits.CurrentLinkSpeed,
+    PciExpCap->LinkStatus.Bits.NegotiatedLinkWidth
+    ));
+
+  /*
+   * Post-link up stabilization delay: 200ms
+   *
+   * PCIe spec 6.0 section 6.6.1: minimum 100ms wait before config space access.
+   * For Gen-3+, wait extends until link training completes.
+   * Conservative 200ms allows devices to complete initialization and link training.
+   */
+  MicroSecondDelay (200 * 1000);
 
   return EFI_SUCCESS;
 }

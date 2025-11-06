@@ -15,7 +15,9 @@
 #include <Library/DxeServicesTableLib.h>
 #include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/PcieLib.h>
 #include <Library/PciHostBridgeLib.h>
+#include <Library/PciSegmentLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/TegraPlatformInfoLib.h>
@@ -76,6 +78,53 @@ NotifyPhaseCallBack (
             DEBUG ((DEBUG_ERROR, "%a: Failed to get protocol for handle %p, %r.\r\n", __FUNCTION__, Handles[CurrentHandle], Status));
             break;
           }
+
+          // Check PCIe link status
+          UINT64                        CfgBaseLocal;
+          UINT32                        PcieOff = 0;
+          PCI_REG_PCIE_LINK_STATUS      LinkStatusReg;
+          PCI_REG_PCIE_LINK_CAPABILITY  LinkCapabilityReg;
+
+          CfgBaseLocal = RootBridgeCfgIo->EcamBase + PCI_ECAM_ADDRESS (RootBridgeCfgIo->MinBusNumber, 0, 0, 0);
+          Status       = PcieLibLocatePciCapabilityViaConfig (CfgBaseLocal, EFI_PCI_CAPABILITY_ID_PCIEXP, (UINT8 *)&PcieOff, NULL);
+          // Not a PCIe device, return
+          if (EFI_ERROR (Status) || !PcieOff) {
+            DEBUG ((
+              DEBUG_WARN,
+              "%a: PCIe capability not found - SocketID: %u, ControllerID: %u, RPID: %u\n",
+              __FUNCTION__,
+              RootBridgeCfgIo->SocketID,
+              RootBridgeCfgIo->ControllerID,
+              RootBridgeCfgIo->RpID
+              ));
+            continue;
+          }
+
+          LinkStatusReg.Uint16     = MmioRead16 (CfgBaseLocal + PcieOff + OFFSET_OF (PCI_CAPABILITY_PCIEXP, LinkStatus));
+          LinkCapabilityReg.Uint32 = MmioRead32 (CfgBaseLocal + PcieOff + OFFSET_OF (PCI_CAPABILITY_PCIEXP, LinkCapability));
+          DEBUG ((
+            DEBUG_ERROR,
+            "PCIe Link Status - Skt: %u, SegmentCtlr: %u, Rp: %u (%04x:%02x:%02x.%x) - Link is %a\n",
+            RootBridgeCfgIo->SocketID,
+            RootBridgeCfgIo->ControllerID,
+            RootBridgeCfgIo->RpID,
+            RootBridgeCfgIo->SegmentNumber,
+            RootBridgeCfgIo->MinBusNumber,
+            0,
+            0,
+            LinkStatusReg.Bits.DataLinkLayerLinkActive ? "UP" : "DOWN"
+            ));
+          DEBUG ((
+            DEBUG_ERROR,
+            "PCIe Link Params  - Skt: %u, SegmentCtlr: %u, Rp: %u (Capable: Gen-%u,x%u  Negotiated: Gen-%u,x%u)\n",
+            RootBridgeCfgIo->SocketID,
+            RootBridgeCfgIo->ControllerID,
+            RootBridgeCfgIo->RpID,
+            LinkCapabilityReg.Bits.MaxLinkSpeed,
+            LinkCapabilityReg.Bits.MaxLinkWidth,
+            LinkStatusReg.Bits.CurrentLinkSpeed,
+            LinkStatusReg.Bits.NegotiatedLinkWidth
+            ));
 
           DEBUG ((
             DEBUG_INFO,
