@@ -767,6 +767,11 @@ menu "Hardware support"
       help
         Redfish support for BMC communication
 
+      config SUPPORTS_CONFIGURABLE_SSIF_BUS
+      bool "BMC Configurable SSIF Bus Support"
+      help
+        Allow system to have configurable SSIF bus
+
       config REDFISH_HTTP_BOOT_CONFIG
       bool "Redfish HTTP Boot Configuration via HII"
       depends on REDFISH

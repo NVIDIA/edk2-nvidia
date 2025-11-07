@@ -1024,6 +1024,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   !endif
   !ifdef CONFIG_SOC_T41X
     gEfiMdeModulePkgTokenSpaceGuid.PcdSerialRegisterBase|0xFE1501E00000
+    gNVIDIATokenSpaceGuid.PcdSupportsConfigurableSsifBus|TRUE
   !endif
 !else
   gEfiMdeModulePkgTokenSpaceGuid.PcdSerialRegisterBase|0x0

@@ -13,6 +13,7 @@
 #include <Library/NvCmObjectDescUtility.h>
 
 #define ACPI_PLAT_INFO     "_SB_.PLAT"
+#define ACPI_SSBU_INFO     "_SB_.SSBU"
 #define ACPI_PWR_BTN_INFO  "_SB_.PBTN"
 #define ACPI_GED1_SMR1     "_SB_.GED1.SMR1"
 #define ACPI_QSPI1_STA     "_SB_.QSP1._STA"

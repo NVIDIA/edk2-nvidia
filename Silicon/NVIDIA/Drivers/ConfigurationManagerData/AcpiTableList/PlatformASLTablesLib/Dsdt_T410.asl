@@ -18,6 +18,8 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
   Scope(_SB)
   {
     Name(PLAT, 0xFF)
+    Name(SSBU, 0xFF)
+
     //---------------------------------------------------------------------
     // PSC Device
     //---------------------------------------------------------------------
@@ -1354,6 +1356,69 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
                                               // TranslationType
         ) // QWordMemory
       })
+    }
+
+    Device (SSIF) {
+      Name (_HID, "IPI0001")
+      Name (_UID, 0)
+
+      Name (_STR, Unicode("IPMI_SSIF"))
+
+      // Return interface type
+      Method (_IFT) {
+        Return(0x04)
+      }
+
+      // Return the SSIF slave address
+      Method (_ADR) {
+        Return(0x10)
+      }
+
+      // Return interface specification version
+      Method (_SRV) {
+        Return(0x0200)
+      }
+
+      Method (_CRS) {
+        If (LEqual (\_SB.SSBU, 2)) {
+          Return (ResourceTemplate () {
+                    I2cSerialBusV2 (
+                      0x10,
+                      ControllerInitiated,
+                      400000,
+                      AddressingMode7Bit,
+                      "\\_SB.I202",
+                      0,
+                      ResourceConsumer
+                    )
+          })
+        } Else {
+          If (LEqual (\_SB.SSBU, 3)) {
+            Return (ResourceTemplate () {
+                      I2cSerialBusV2 (
+                        0x10,
+                        ControllerInitiated,
+                        400000,
+                        AddressingMode7Bit,
+                        "\\_SB.I203",
+                        0,
+                        ResourceConsumer
+                      )
+            })
+          } Else {
+            Return (ResourceTemplate () {
+            })
+          }
+        }
+      }
+
+      Method (_STA) {
+        If (LOr (LEqual (\_SB.SSBU, 2), LEqual (\_SB.SSBU, 3))) {
+          Return (0xF)
+        } Else {
+          Return (0x0)
+        }
+      }
     }
   }
 }

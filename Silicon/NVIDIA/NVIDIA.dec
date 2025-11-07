@@ -588,6 +588,9 @@
 #Tegra UTC UART address
   gNVIDIATokenSpaceGuid.PcdTegraUtcUartAddress|0x0|UINT64|0x00000169
 
+#Tegra BMC Configurable SSIF Bus Support
+  gNVIDIATokenSpaceGuid.PcdSupportsConfigurableSsifBus|FALSE|BOOLEAN|0x00000180
+
 #Force platform type to TEGRA_PLATFORM_SILICON
   gNVIDIATokenSpaceGuid.PcdTegraForceSiliconPlatform|FALSE|BOOLEAN|0x00000172
 

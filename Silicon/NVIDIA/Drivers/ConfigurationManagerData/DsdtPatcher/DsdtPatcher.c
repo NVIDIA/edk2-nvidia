@@ -333,6 +333,63 @@ ErrorExit:
   return (Status == EFI_NOT_FOUND) ? EFI_SUCCESS : Status;
 }
 
+/** patch SSBU data in DSDT.
+
+  @retval EFI_SUCCESS   Success
+
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+UpdateSSIFBusInfo (
+  IN NVIDIA_AML_PATCH_PROTOCOL  *PatchProtocol
+  )
+{
+  EFI_STATUS            Status;
+  INT32                 NodeOffset;
+  INT32                 SubNodeOffset;
+  NVIDIA_AML_NODE_INFO  AcpiNodeInfo;
+  UINT32                HwInstanceId;
+
+  NodeOffset = -1;
+  Status     = DeviceTreeGetNextCompatibleNode (I2CCompatibleInfo, &NodeOffset);
+  while (EFI_SUCCESS == Status) {
+    Status = DeviceTreeGetNamedSubnode ("bmc-ssif", NodeOffset, &SubNodeOffset);
+    if (!EFI_ERROR (Status)) {
+      Status = DeviceTreeNodeIsEnabled (SubNodeOffset);
+      if (!EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: node is enabled\n", __FUNCTION__));
+        Status = DeviceTreeGetNodePropertyValue32 (
+                   NodeOffset,
+                   "nvidia,hw-instance-id",
+                   &HwInstanceId
+                   );
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: nvidia,hw-instance-id not found: %r\n", __FUNCTION__, Status));
+          HwInstanceId = 0xFF;
+        }
+
+        Status = PatchProtocol->FindNode (PatchProtocol, ACPI_SSBU_INFO, &AcpiNodeInfo);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: SSBU node is not found for patching %a - %r\n", __FUNCTION__, ACPI_SSBU_INFO, Status));
+          goto ErrorExit;
+        }
+
+        Status = PatchProtocol->SetNodeData (PatchProtocol, &AcpiNodeInfo, &HwInstanceId, AcpiNodeInfo.Size);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "%a: Error updating %a - %r\n", __FUNCTION__, ACPI_SSBU_INFO, Status));
+          goto ErrorExit;
+        }
+      }
+    }
+
+    Status = DeviceTreeGetNextCompatibleNode (I2CCompatibleInfo, &NodeOffset);
+  }
+
+ErrorExit:
+  return (Status == EFI_NOT_FOUND) ? EFI_SUCCESS : Status;
+}
+
 STATIC CONST CHAR8  *BpmpIpcCompatibleInfo[] = {
   "nvidia,tegra264-bpmp-shmem",
   NULL
@@ -713,9 +770,17 @@ DsdtPatcher (
     return Status;
   }
 
-  Status = UpdateSSIFInfo (PatchProtocol);
-  if (EFI_ERROR (Status)) {
-    return Status;
+  DEBUG ((DEBUG_ERROR, "%a: PcdSupportsConfigurableSsifBus: %d\n", __FUNCTION__, PcdGetBool (PcdSupportsConfigurableSsifBus)));
+  if (PcdGetBool (PcdSupportsConfigurableSsifBus)) {
+    Status = UpdateSSIFBusInfo (PatchProtocol);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
+  } else {
+    Status = UpdateSSIFInfo (PatchProtocol);
+    if (EFI_ERROR (Status)) {
+      return Status;
+    }
   }
 
   Status = UpdateBpmpIpcInfo (PatchProtocol);
