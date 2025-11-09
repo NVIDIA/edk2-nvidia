@@ -53,6 +53,13 @@
 
 #define PCIE_CONTROLLER_MAX_REGISTERS  6
 
+#undef DEBUG_WARN
+#define DEBUG_WARN  DEBUG_ERROR
+#undef DEBUG_INFO
+#define DEBUG_INFO  DEBUG_ERROR
+#undef DEBUG_VERBOSE
+#define DEBUG_VERBOSE  DEBUG_ERROR
+
 #define CONFIG_BASE_FROM_ECAM_BASE(ecam_base, bus, dev, func) \
   ((ecam_base) + (((UINT64)(bus) << 20) | ((UINT64)(dev) << 15) | ((UINT64)(func) << 12)))
 
