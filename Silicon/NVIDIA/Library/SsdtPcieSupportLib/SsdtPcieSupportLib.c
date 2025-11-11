@@ -426,6 +426,99 @@ UpdateCidNode (
   return EFI_SUCCESS;
 }
 
+/**
+  Update _HID node for CXL Root Bridge.
+
+  This function finds the existing _HID node, detaches it, deletes it, and
+  regenerates it with "ACPI0016" for CXL root bridges.
+
+  @param [in, out]  PciNode       PCI node to update.
+
+  @retval EFI_SUCCESS            Success.
+  @retval EFI_NOT_FOUND          _HID node not found.
+  @retval EFI_INVALID_PARAMETER  Invalid parameter.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+UpdateCxlHidNode (
+  IN  OUT        AML_OBJECT_NODE_HANDLE  PciNode
+  )
+{
+  EFI_STATUS              Status;
+  AML_OBJECT_NODE_HANDLE  HidNode;
+
+  Status = AmlFindNode (PciNode, "_HID", &HidNode);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to find _HID node\r\n", __FUNCTION__));
+    return Status;
+  }
+
+  // Detach the existing _HID node
+  Status = AmlDetachNode (HidNode);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  // Delete the detached node
+  AmlDeleteTree (HidNode);
+
+  Status = AmlCodeGenNameString ("_HID", "ACPI0016", PciNode, NULL);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to generate _HID node\r\n", __FUNCTION__));
+    return Status;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Update _UID node for Root Bridge.
+
+  This function finds the existing _UID node, detaches it, deletes it, and
+  regenerates it with the Root Bridge number.
+
+  @param [in, out]  PciNode       PCI node to update.
+  @param [in]       Uid           Unique Id of the Pci device.
+
+  @retval EFI_SUCCESS            Success.
+  @retval EFI_NOT_FOUND          _HID node not found.
+  @retval EFI_INVALID_PARAMETER  Invalid parameter.
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+UpdateUidNode (
+  IN  OUT        AML_OBJECT_NODE_HANDLE  PciNode,
+  IN             UINT32                  Uid
+  )
+{
+  EFI_STATUS              Status;
+  AML_OBJECT_NODE_HANDLE  UidNode;
+
+  Status = AmlFindNode (PciNode, "_UID", &UidNode);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to find _UID node\r\n", __FUNCTION__));
+    return Status;
+  }
+
+  // Detach the existing _UID node
+  Status = AmlDetachNode (UidNode);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  // Delete the detached node
+  AmlDeleteTree (UidNode);
+
+  Status = AmlCodeGenNameInteger ("_UID", Uid, PciNode, NULL);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return Status;
+}
+
 /** Generate Pci slots devices.
 
   PCI Firmware Specification - Revision 3.3,
@@ -596,28 +689,11 @@ GeneratePciSlots (
   }
 
   if (RootBridgeCfgIo->IsCxlRootBridge) {
-    AML_OBJECT_NODE_HANDLE  HidNode;
-
     DEBUG ((DEBUG_INFO, "%a: CXL Root Bridge detected\r\n", __FUNCTION__));
 
-    Status = AmlFindNode (PciNode, "_HID", &HidNode);
+    Status = UpdateCxlHidNode (PciNode);
     if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "%a: Failed to find _HID node\r\n", __FUNCTION__));
-      goto error_handler;
-    }
-
-    // Detach the existing _HID node
-    Status = AmlDetachNode (HidNode);
-    if (EFI_ERROR (Status)) {
-      goto error_handler;
-    }
-
-    // Delete the detached node
-    AmlDeleteTree (HidNode);
-
-    Status = AmlCodeGenNameString ("_HID", "ACPI0016", PciNode, NULL);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "%a: Failed to generate _HID node\r\n", __FUNCTION__));
+      DEBUG ((DEBUG_ERROR, "%a: Failed to update _HID node\r\n", __FUNCTION__));
       goto error_handler;
     }
 
@@ -667,6 +743,21 @@ GeneratePciSlots (
   if (EFI_ERROR (Status)) {
     ASSERT (0);
     return Status;
+  }
+
+  //
+  // TH500 keeps the _UID the generator gave it, the segment number, which
+  // its root bridge device path also carries.
+  //
+  if (ChipId != TH500_CHIP_ID) {
+    // Generate UID as a combination of segment number and bus start number
+    // Format: [Segment:16][BusStart:16]
+    Uid = ((UINT32)SegmentNumber << 16) | (PciInfo->StartBusNumber & 0xFFFF);
+
+    Status = UpdateUidNode (PciNode, Uid);
+    if (EFI_ERROR (Status)) {
+      goto error_handler;
+    }
   }
 
   //
