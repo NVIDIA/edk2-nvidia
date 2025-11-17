@@ -2,7 +2,7 @@
 
 StandaloneMmOpteeStubLib definitions.
 
-SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-FileCopyrightText: Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
 SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -16,7 +16,6 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <stdarg.h>
 #include <stddef.h>
 #include <setjmp.h>
-#include <cmocka.h>
 
 #include <Uefi.h>
 #include <Protocol/NorFlash.h>
@@ -113,6 +112,23 @@ StandaloneMmOpteeStubLibInitialize (
 EFI_STATUS
 EFIAPI
 StandaloneMmOpteeStubLibDestroy (
+  );
+
+/**
+ * Get the Partition Data.
+ *
+ * @param[in] PartitionIndex       Index into CPU BL's partition Info structure.
+ * @param[in] PartitionByteOffset  Offset into CPU BL's partition Info structure.
+ * @param[in] PartitionSize        Size of the partition.
+ * @param[in] ReturnStatus         Return status for the call to give
+ *
+**/
+VOID
+MockGetPartitionData (
+  IN  UINT32      PartitionIndex,
+  IN  UINT64      PartitionByteOffset,
+  IN  UINT64      PartitionSize,
+  IN  EFI_STATUS  ReturnStatus
   );
 
 #endif

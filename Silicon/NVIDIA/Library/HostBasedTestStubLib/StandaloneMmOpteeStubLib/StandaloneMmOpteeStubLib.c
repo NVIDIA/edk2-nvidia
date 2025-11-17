@@ -2,7 +2,7 @@
 
 Stub implementation of StandaloneMmOpteeLib.
 
-SPDX-FileCopyrightText: Copyright (c) 2023-2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-FileCopyrightText: Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
 SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -17,11 +17,10 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include <Uefi.h>
 #include <Protocol/NorFlash.h>
+#include <Protocol/SequentialRecord.h>
 
 #include <Library/DebugLib.h>
 #include <HostBasedTestStubLib/StandaloneMmOpteeStubLib.h>
-
-#define MAX_SOCKETS  4
 
 STATIC NVIDIA_NOR_FLASH_PROTOCOL  *SocketNorFlashProtocols[MAX_SOCKETS];
 
@@ -421,4 +420,50 @@ StandaloneMmOpteeStubLibDestroy (
   )
 {
   return EFI_SUCCESS;
+}
+
+/**
+ * GetPartitionData for a given Partition Index by looking up the CPUBL Params.
+ *
+ * @params[in]   PartitionIndex  Index into CPU BL's partition Info structure.
+ * @params[out]  Partitioninfo   Data structure containing offset and size.
+ *
+ * @retval       EFI_SUCCESS     Successfully looked up partition info.
+ *               OTHER           From the StandaloneMmOpteeLib (trying to get
+ *                               CPU BL params) or PlatformResourceLib trying
+ *                               to look up partition info in the CPU BL
+ *                               Params).
+ **/
+EFI_STATUS
+GetPartitionData (
+  IN  UINT32          PartitionIndex,
+  OUT PARTITION_INFO  *PartitionInfo
+  )
+{
+  EFI_STATUS  ReturnStatus;
+
+  check_expected (PartitionIndex);
+  ReturnStatus = mock_type (EFI_STATUS);
+  if (!EFI_ERROR (ReturnStatus)) {
+    PartitionInfo->PartitionByteOffset = mock_type (UINT64);
+    PartitionInfo->PartitionSize       = mock_type (UINT64);
+  }
+
+  return ReturnStatus;
+}
+
+VOID
+MockGetPartitionData (
+  IN  UINT32      PartitionIndex,
+  IN  UINT64      PartitionByteOffset,
+  IN  UINT64      PartitionSize,
+  IN  EFI_STATUS  ReturnStatus
+  )
+{
+  expect_value (GetPartitionData, PartitionIndex, PartitionIndex);
+  will_return (GetPartitionData, ReturnStatus);
+  if (!EFI_ERROR (ReturnStatus)) {
+    will_return (GetPartitionData, PartitionByteOffset);
+    will_return (GetPartitionData, PartitionSize);
+  }
 }
