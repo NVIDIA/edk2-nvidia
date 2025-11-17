@@ -22,6 +22,7 @@
 #define MIN_PARTITION_BLOCKS      (2)
 #define SEQ_BLOCK_SIZE            (65536)
 
+NVIDIA_SEQ_RECORD_PROTOCOL   *SeqProtocol = NULL;
 STATIC NOR_FLASH_ATTRIBUTES  NorFlashAttributes;
 STATIC UINT32                SupportedPartitions[] = {
   TEGRABL_RAS_ERROR_LOGS,
@@ -1438,12 +1439,11 @@ SequentialStorageInit (
   IN EFI_MM_SYSTEM_TABLE  *MmSystemTable
   )
 {
-  EFI_STATUS                  Status;
-  NVIDIA_NOR_FLASH_PROTOCOL   *NorFlashProtocolArr[MAX_SOCKETS];
-  NVIDIA_NOR_FLASH_PROTOCOL   *NorFlashProtocol;
-  EFI_HANDLE                  SeqStoreHandle;
-  UINTN                       Index;
-  NVIDIA_SEQ_RECORD_PROTOCOL  *SeqProtocol;
+  EFI_STATUS                 Status;
+  NVIDIA_NOR_FLASH_PROTOCOL  *NorFlashProtocolArr[MAX_SOCKETS];
+  NVIDIA_NOR_FLASH_PROTOCOL  *NorFlashProtocol;
+  EFI_HANDLE                 SeqStoreHandle;
+  UINTN                      Index;
 
   for (Index = 0; Index < MAX_SOCKETS; Index++) {
     NorFlashProtocol = GetSocketNorFlashProtocol (Index);

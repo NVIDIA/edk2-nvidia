@@ -102,4 +102,21 @@ typedef struct {
   UINT8                Log[]; /* Flexible array member */
 } RAS_LOG_MM_ENTRY;
 
+/**
+ * Initialize the Storage portions of the driver
+ *
+ * @param[in]    ImageHandle              Image Handle of this file.
+ * @param[in]    MmSystemTable            Pointer to the MM System table.
+ *
+ * @retval       EFI_SUCCESS               Read back last active record.
+ *               EFI_DEVICE_ERROR          Can't find the NOR Flash Device.
+ *               Other                     NOR Flash Transaction fail.
+ */
+EFI_STATUS
+EFIAPI
+SequentialStorageInit (
+  IN EFI_HANDLE           ImageHandle,
+  IN EFI_MM_SYSTEM_TABLE  *MmSystemTable
+  );
+
 #endif // SEQUENTIAL_RECORD_PVT_H
