@@ -628,6 +628,9 @@
 #
   gNVIDIATokenSpaceGuid.PcdFdtBoot|0x1|UINT32|0x00000177
 
+#Cpu configuration - Max DIMMs per socket
+  gNVIDIATokenSpaceGuid.PcdMaxDimmPerSocket|0|UINT32|0x00000183
+
   gNVIDIATokenSpaceGuid.PcdBootConfigEnableSecurityModeFuse|FALSE|BOOLEAN|0x000000B7
 
   # androidboot.bootreason: physical address of PMC_IMPL_RST_STATUS_0, read

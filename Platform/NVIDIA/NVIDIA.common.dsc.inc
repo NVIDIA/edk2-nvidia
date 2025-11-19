@@ -1585,6 +1585,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
 !ifdef CONFIG_SOC_T24X
 [PcdsFixedAtBuild]
+  gNVIDIATokenSpaceGuid.PcdMaxDimmPerSocket|4
   gNVIDIATokenSpaceGuid.PcdEthernetIntrId|0xFA
   gNVIDIATokenSpaceGuid.PcdMpamSocketShift|43
   # SBSA Watchdog
@@ -1664,6 +1665,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
 !ifdef CONFIG_SOC_T41X
 [PcdsFixedAtBuild]
+  gNVIDIATokenSpaceGuid.PcdMaxDimmPerSocket|16
   gNVIDIATokenSpaceGuid.PcdMpamSocketShift|38
   gNVIDIATokenSpaceGuid.PcdLfaIntrId|961
   # SBSA Watchdog

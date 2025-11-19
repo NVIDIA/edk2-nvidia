@@ -55,6 +55,7 @@
   gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel
   gNVIDIATokenSpaceGuid.PcdCapsulePartitionEnabled
   gNVIDIATokenSpaceGuid.PcdCapsulePartitionSize
+  gNVIDIATokenSpaceGuid.PcdMaxDimmPerSocket
 
 [Guids]
   gNVIDIAT410MB1DataGuid

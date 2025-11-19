@@ -82,6 +82,9 @@ InstallSmbiosType17Cm (
   UINT32                        DimmIndex;
   UINT32                        Count;
   UINT32                        DevCount;
+  UINT32                        MaxDimmPerSocket;
+
+  MaxDimmPerSocket = FixedPcdGet32 (PcdMaxDimmPerSocket);
 
   TokenMapType17   = NULL;
   CmMemDevicesInfo = NULL;
@@ -124,7 +127,7 @@ InstallSmbiosType17Cm (
       continue;
     }
 
-    DimmIndex = SocketIndex * MAX_DIMMS_PER_SOCKET;
+    DimmIndex = SocketIndex * MaxDimmPerSocket;
     for (Count = 0; Count < ((TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob))->NumModules[SocketIndex]; Count++) {
       CmMemDevicesInfo[DevCount].ModuleManufacturerId = (UINT16)DramInfo[DimmIndex + Count].ManufacturerId;
       CmMemDevicesInfo[DevCount].SerialNum            = AllocateZeroPool (SMBIOS_TYPE17_MAX_STRLEN);

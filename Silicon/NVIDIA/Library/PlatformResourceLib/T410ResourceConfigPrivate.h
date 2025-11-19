@@ -11,6 +11,7 @@
 
 #include <Uefi/UefiBaseType.h>
 #include <Library/PlatformResourceLib.h>
+#include <Library/PcdLib.h>
 #include <T410/T410Definitions.h>
 #include <T410/T410MB1Configuration.h>
 
@@ -66,6 +67,30 @@
 /* 52 to 60 reserved */
 #define CARVEOUT_OEM_COUNT  60
 
-#define CARVEOUT_ONE  CARVEOUT_ROOT_RMM
+#define TEGRABL_DRAM_CAMM_DEVICE_TYPE  (0)
+#define MAX_SPD_INSTANCE               (FixedPcdGet32 (PcdMaxDimmPerSocket))
+
+#define CARVEOUT_ONE                          CARVEOUT_ROOT_RMM
+#define TEGRABL_TEGRABL_FRU_EEPROM_DATA_SIZE  256
+
+#pragma pack(1)
+
+typedef struct {
+  UINT64    SerialNumber[MAX_SPD_INSTANCE];
+  UINT64    ChannelMap[MAX_SPD_INSTANCE];
+  UINT64    Size;
+  UINT16    TotalWidth;
+  UINT16    DataWidth;
+  UINT16    ManufacturerId;
+  UINT8     FormFactor;
+  UINT8     Rank;
+  UINT8     Attribute[MAX_SPD_INSTANCE];
+  UINT8     PartNumber[MAX_SPD_INSTANCE][30];
+  UINT8     NumModules;
+  UINT8     SpdDetect;
+  UINT8     Reserved[30];
+} TEGRABL_DRAM_CAMM_INFO;
+
+#pragma pack()
 
 #endif //__T410_RESOURCE_CONFIG_PRIVATE_H__

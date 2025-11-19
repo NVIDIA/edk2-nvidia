@@ -163,4 +163,20 @@ DeviceTreeCheckIfBootwrapperBoot (
   IN  UINTN  FdtBase
   );
 
+/**
+Get the DRAM device type from the boot params node.
+
+@param[in]  FdtBase      FDT base address.
+@param[out] DeviceType   The DRAM device type.
+
+@return EFI_SUCCESS if the DRAM device type is found.
+        other       FDT lookup failed.
+**/
+EFI_STATUS
+EFIAPI
+DeviceTreeGetBootParamsDramDeviceType (
+  IN  UINTN   FdtBase,
+  OUT UINT32  *DeviceType
+  );
+
 #endif // __DEVICE_TREE_HELPER_LIB_FDT_BOOT_H__

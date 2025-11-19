@@ -278,8 +278,8 @@ NVDA_MEMORY_REGION  T410DramPageBlacklistInfoAddress[] = {
   }
 };
 
-TEGRA_DRAM_DEVICE_INFO  T410DramDeviceInfo[T410_MAX_SOCKETS] = { };
-UINT8                   T410C2cMode[T410_MAX_SOCKETS]        = { };
+TEGRA_DRAM_DEVICE_INFO  T410DramDeviceInfo[T410_MAX_SOCKETS * MAX_SPD_INSTANCE] = { };
+UINT8                   T410C2cMode[T410_MAX_SOCKETS]                           = { };
 
 /**
   Get Socket Mask from the FDT blob.
@@ -952,6 +952,89 @@ SocGetCcplexInterworldCarveout (
 }
 
 /**
+  Populate DRAM device info from FDT.
+  Marshaling the data from FDT to the PlatformResourceInfo->DramDeviceInfo array.
+  The data is in the format of TEGRABL_DRAM_CAMM_INFO.
+  The PlatformResourceInfo->DramDeviceInfo array is a sparse array, with each socket
+  having a contiguous block of DRAM devices.
+
+  @param[in] CpuBootloaderAddress   Address of the CPU BL params.
+  @param[in] SocketMask             Mask of the sockets to populate.
+  @param[in] PlatformResourceInfo   Pointer to the PlatformResourceInfo structure.
+  @return EFI_SUCCESS              Success in populating the DRAM device info.
+  @return Other                    Other errors in getting the data from FDT.
+
+**/
+STATIC
+EFI_STATUS
+PopulateCammDramDeviceInfo (
+  IN EFI_PHYSICAL_ADDRESS          CpuBootloaderAddress,
+  IN UINT32                        SocketMask,
+  IN TEGRA_PLATFORM_RESOURCE_INFO  *PlatformResourceInfo
+  )
+{
+  EFI_STATUS              Status;
+  TEGRABL_DRAM_CAMM_INFO  *DramDeviceInfo;
+  UINTN                   Index;
+  UINTN                   Count;
+  UINTN                   Dimm;
+  EFI_PHYSICAL_ADDRESS    DramDeviceInfoBase;
+  UINT64                  DramDeviceInfoSize;
+
+  for (Index = 0; Index < T410_MAX_SOCKETS; Index++) {
+    if (!(SocketMask & (1UL << Index))) {
+      continue;
+    }
+
+    Status = DeviceTreeGetBootParamsSubnodePhysAddrSize (CpuBootloaderAddress, Index, "ddr-info", &DramDeviceInfoBase, &DramDeviceInfoSize);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to locate DDR Info Node for socket %u %r\n", __FUNCTION__, Index, Status));
+      continue;
+    } else {
+      DramDeviceInfo = (TEGRABL_DRAM_CAMM_INFO *)DramDeviceInfoBase;
+    }
+
+    Dimm = Index * MAX_SPD_INSTANCE;
+    if (DramDeviceInfo->NumModules <= MAX_SPD_INSTANCE) {
+      PlatformResourceInfo->NumModules[Index] = DramDeviceInfo->NumModules;
+    } else {
+      DEBUG ((
+        DEBUG_WARN,
+        "%a: Number of modules:%u provided by BL exceeds limit:%u\n",
+        __FUNCTION__,
+        DramDeviceInfo->NumModules,
+        MAX_SPD_INSTANCE
+        ));
+      ASSERT (MAX_SPD_INSTANCE <= MAX_UINT8);
+      PlatformResourceInfo->NumModules[Index] = (UINT8)MAX_SPD_INSTANCE;
+    }
+
+    for (Count = 0; Count < PlatformResourceInfo->NumModules[Index]; Count++) {
+      T410DramDeviceInfo[Dimm + Count].Socket         = Index;
+      T410DramDeviceInfo[Dimm + Count].DataWidth      = DramDeviceInfo->DataWidth;
+      T410DramDeviceInfo[Dimm + Count].ManufacturerId = DramDeviceInfo->ManufacturerId;
+      T410DramDeviceInfo[Dimm + Count].Rank           = DramDeviceInfo->Rank;
+      T410DramDeviceInfo[Dimm + Count].SerialNumber   = DramDeviceInfo->SerialNumber[Count];
+      T410DramDeviceInfo[Dimm + Count].TotalWidth     = DramDeviceInfo->TotalWidth;
+      T410DramDeviceInfo[Dimm + Count].Size           = DramDeviceInfo->Size;
+      T410DramDeviceInfo[Dimm + Count].SpeedKhz       = 0;
+      STATIC_ASSERT (
+        sizeof (T410DramDeviceInfo[0].PartNumber) == sizeof (DramDeviceInfo->PartNumber[0]),
+        "TEGRABL_DRAM_CAMM_INFO, TEGRA_DRAM_DEVICE_INFO PartNumber size mismatch"
+        );
+      CopyMem (
+        T410DramDeviceInfo[Dimm + Count].PartNumber,
+        DramDeviceInfo->PartNumber[Count],
+        sizeof (DramDeviceInfo->PartNumber[Count])
+        );
+      PlatformResourceInfo->PhysicalDramSize += DramDeviceInfo->Size;
+    }
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
   Get Platform Resource Information using only FDT.
 
 **/
@@ -976,6 +1059,7 @@ SocGetPlatformResourceInformation (
   UINT64                DefaultEarlyBootSize;
   EFI_PHYSICAL_ADDRESS  TpmAddr;
   UINT64                TpmSize;
+  UINT32                DeviceType;
 
   SocketMask = SocGetSocketMask (CpuBootloaderAddress);
 
@@ -1029,23 +1113,18 @@ SocGetPlatformResourceInformation (
   PlatformResourceInfo->PhysicalDramSize = 0;
   PlatformResourceInfo->DramDeviceInfo   = T410DramDeviceInfo;
 
-  /* TODO: Need to implement this. On TH500 this came via CPUBL params.
-     MBx will pass this up via an FDT node.
   // Populate Total Memory.
-  for (Index = 0; Index < T410_MAX_SOCKETS; Index++) {
-    if (!(SocketMask & (1UL << Index))) {
-      continue;
+  if (DeviceTreeGetBootParamsDramDeviceType (CpuBootloaderAddress, &DeviceType) == EFI_SUCCESS) {
+    DEBUG ((DEBUG_INFO, "%a: Got Device Type %u\n", __FUNCTION__, DeviceType));
+    if (DeviceType == TEGRABL_DRAM_CAMM_DEVICE_TYPE) {
+      Status = PopulateCammDramDeviceInfo (CpuBootloaderAddress, SocketMask, PlatformResourceInfo);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to populate DRAM device info %r\n", __FUNCTION__, Status));
+      }
     }
-
-    PlatformResourceInfo->PhysicalDramSize  += CpuBootloaderParams->SdramInfo[Index].Size;
-    T410DramDeviceInfo[Index].DataWidth      = CpuBootloaderParams->DramInfo[Index].DataWidth;
-    T410DramDeviceInfo[Index].ManufacturerId = CpuBootloaderParams->DramInfo[Index].ManufacturerId;
-    T410DramDeviceInfo[Index].Rank           = CpuBootloaderParams->DramInfo[Index].Rank;
-    T410DramDeviceInfo[Index].SerialNumber   = CpuBootloaderParams->DramInfo[Index].SerialNumber;
-    T410DramDeviceInfo[Index].TotalWidth     = CpuBootloaderParams->DramInfo[Index].TotalWidth;
-    T410DramDeviceInfo[Index].Size           = CpuBootloaderParams->SdramInfo[Index].Size;
-    T410DramDeviceInfo[Index].SpeedKhz       = 0;
-  }*/
+  } else {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get DRAM device type %r\n", __FUNCTION__, Status));
+  }
 
   /*
   for (Index = 0; Index < T410_MAX_SOCKETS; Index++) {

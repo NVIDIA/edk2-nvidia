@@ -474,6 +474,47 @@ DeviceTreeGetBootParamsSubnodePhysAddrSize (
 }
 
 /**
+  Get the DRAM device type from the boot params node.
+
+  @param[in]  FdtBase      FDT base address.
+  @param[out] DeviceType   The DRAM device type.
+
+  @return EFI_SUCCESS if the DRAM device type is found.
+          other       FDT lookup failed.
+  **/
+EFI_STATUS
+EFIAPI
+DeviceTreeGetBootParamsDramDeviceType (
+  IN  UINTN   FdtBase,
+  OUT UINT32  *DeviceType
+  )
+{
+  EFI_STATUS  Status;
+  INT32       NodeOffset;
+  INT32       SubNodeOffset;
+
+  Status = GetBootParamsNode (FdtBase, &NodeOffset);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get tegra-boot-params node %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  Status = DeviceTreeGetNamedSubnode ("ddr-info", NodeOffset, &SubNodeOffset);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get ddr-info node %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  Status = DeviceTreeGetNodePropertyValue32 (SubNodeOffset, "device_type", DeviceType);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get device_type property %r\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
   Verify the FDT is valid.
 
   @param[in] Base The base address of the FDT.
