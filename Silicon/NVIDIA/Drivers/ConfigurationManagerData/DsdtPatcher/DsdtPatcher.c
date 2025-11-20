@@ -59,6 +59,52 @@ ErrorExit:
   return (Status == EFI_NOT_FOUND) ? EFI_SUCCESS : Status;
 }
 
+/** patch MODS data in DSDT.
+
+  @retval EFI_SUCCESS   Success
+
+**/
+STATIC
+EFI_STATUS
+EFIAPI
+UpdateModsInfo (
+  IN NVIDIA_AML_PATCH_PROTOCOL  *PatchProtocol
+  )
+{
+  EFI_STATUS            Status;
+  NVIDIA_AML_NODE_INFO  AcpiNodeInfo;
+  UINT32                Mods;
+  INT32                 NodeOffset;
+
+  // Check DTB for enable-mods-mode property
+  Mods   = 0;
+  Status = DeviceTreeGetNodeByPath ("/firmware/uefi", &NodeOffset);
+  if (Status == EFI_NOT_FOUND) {
+    DEBUG ((DEBUG_VERBOSE, "%a: /firmware/uefi node not found\r\n", __FUNCTION__));
+  } else if (!EFI_ERROR (Status)) {
+    Status = DeviceTreeGetNodeProperty (NodeOffset, "enable-mods-mode", NULL, NULL);
+    if (Status == EFI_SUCCESS) {
+      // Property exists, enable MODS
+      Mods = 1;
+      DEBUG ((DEBUG_INFO, "%a: enable-mods-mode property found, MODS enabled\r\n", __FUNCTION__));
+    }
+  }
+
+  Status = PatchProtocol->FindNode (PatchProtocol, ACPI_MODS_INFO, &AcpiNodeInfo);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: MODS node is not found for patching %a - %r\r\n", __FUNCTION__, ACPI_MODS_INFO, Status));
+    goto ErrorExit;
+  }
+
+  Status = PatchProtocol->SetNodeData (PatchProtocol, &AcpiNodeInfo, &Mods, AcpiNodeInfo.Size);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Error updating %a - %r\r\n", __FUNCTION__, ACPI_MODS_INFO, Status));
+  }
+
+ErrorExit:
+  return (Status == EFI_NOT_FOUND) ? EFI_SUCCESS : Status;
+}
+
 /** patch PBTN data in DSDT.
 
   @retval EFI_SUCCESS   Success
@@ -756,6 +802,11 @@ DsdtPatcher (
 
   PlatformType = TegraGetPlatform ();
   Status       = UpdatePlatInfo (PatchProtocol, PlatformType);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = UpdateModsInfo (PatchProtocol);
   if (EFI_ERROR (Status)) {
     return Status;
   }

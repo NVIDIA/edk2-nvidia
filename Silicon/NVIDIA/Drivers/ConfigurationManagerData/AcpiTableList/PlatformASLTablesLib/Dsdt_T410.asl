@@ -18,6 +18,7 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
   Scope(_SB)
   {
     Name(PLAT, 0xFF)
+    Name(MODS, 0x00)
     Name(SSBU, 0xFF)
 
     //---------------------------------------------------------------------
@@ -5771,6 +5772,104 @@ DefinitionBlock ("dsdt_t410.aml", "DSDT", 2, "NVIDIA", "T41", 0x00000001)
 
       Method (_STA) {
         If (LOr (LEqual (\_SB.SSBU, 2), LEqual (\_SB.SSBU, 3))) {
+          Return (0xF)
+        } Else {
+          Return (0x0)
+        }
+      }
+    }
+
+    //---------------------------------------------------------------------
+    // QSPI0 Device
+    //---------------------------------------------------------------------
+    Device (QSP0)
+    {
+      Name (_HID, "NVDA1513")
+      Name (_UID, 0)
+      Name (_CCA, 1)
+
+      Name (_CRS, ResourceTemplate () {
+        QWordMemory (
+          ResourceConsumer,   // ResourceUsage
+          ,                   // Decode
+          MinFixed,           // IsMinFixed
+          MaxFixed,           // IsMaxFixed
+          NonCacheable,       // Cacheable
+          ReadWrite,          // ReadAndWrite
+          0x0,                        // AddressGranularity
+          T410_QSPI0_BASE_SOCKET_0,   // AddressMinimum
+          T410_QSPI0_LIMIT_SOCKET_0,  // AddressMaximum
+          0x0,                        // AddressTranslation
+          T410_QSPI0_SIZE             // RangeLength
+        ) // QWordMemory
+        Interrupt (
+          ResourceConsumer,   // ResourceUsage
+          Level,              // EdgeLevel
+          ActiveHigh,         // ActiveLevel
+          Exclusive           // Shared
+        ) {
+          T410_QSPI0_INTR_SOCKET_0
+        } // Interrupt
+      }) // Name
+
+      Name (_DSD, Package () {
+        ToUUID("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+        Package () {
+          Package () {"spi-max-frequency", 10000000},
+        }
+      })
+
+      Method (_STA) {
+        If (And (LEqual (\_SB.PLAT, 0x0), LEqual (\_SB.MODS, 0x1))) {
+          Return (0xF)
+        } Else {
+          Return (0x0)
+        }
+      }
+    }
+
+    //---------------------------------------------------------------------
+    // QSPI1 Device
+    //---------------------------------------------------------------------
+    Device (QSP1)
+    {
+      Name (_HID, "NVDA1513")
+      Name (_UID, 1)
+      Name (_CCA, 1)
+
+      Name (_CRS, ResourceTemplate () {
+        QWordMemory (
+          ResourceConsumer,   // ResourceUsage
+          ,                   // Decode
+          MinFixed,           // IsMinFixed
+          MaxFixed,           // IsMaxFixed
+          NonCacheable,       // Cacheable
+          ReadWrite,          // ReadAndWrite
+          0x0,                        // AddressGranularity
+          T410_QSPI1_BASE_SOCKET_0,   // AddressMinimum
+          T410_QSPI1_LIMIT_SOCKET_0,  // AddressMaximum
+          0x0,                        // AddressTranslation
+          T410_QSPI1_SIZE             // RangeLength
+        ) // QWordMemory
+        Interrupt (
+          ResourceConsumer,   // ResourceUsage
+          Level,              // EdgeLevel
+          ActiveHigh,         // ActiveLevel
+          Exclusive           // Shared
+        ) {
+          T410_QSPI1_INTR_SOCKET_0
+        } // Interrupt
+      }) // Name
+
+      Name (_DSD, Package () {
+        ToUUID("daffd814-6eba-4d8c-8a91-bc9bbf4aa301"),
+        Package () {
+          Package () {"spi-max-frequency", 10000000},
+        }
+      })
+
+      Method (_STA) {
+        If (And (LEqual (\_SB.PLAT, 0x0), LEqual (\_SB.MODS, 0x1))) {
           Return (0xF)
         } Else {
           Return (0x0)
