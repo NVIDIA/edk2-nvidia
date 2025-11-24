@@ -967,15 +967,15 @@ SocGetPlatformResourceInformation (
   UINT32      SocketMask;
   // UINTN                         Index;
   // UINTN                         Count;
-  TEGRABL_EARLY_BOOT_VARIABLES  *EarlyBootVariables;
-  TEGRABL_EARLY_BOOT_VARIABLES  *FdtEarlyBootVarsPtr;
-  TEGRABL_EARLY_BOOT_VARIABLES  *FdtDefEarlyBootVarsPtr;
-  EFI_PHYSICAL_ADDRESS          EarlyBootBase;
-  UINT64                        EarlyBootSize;
-  EFI_PHYSICAL_ADDRESS          DefaultEarlyBootBase;
-  UINT64                        DefaultEarlyBootSize;
-  EFI_PHYSICAL_ADDRESS          TpmAddr;
-  UINT64                        TpmSize;
+  VOID                  *EarlyBootVariables;
+  VOID                  *FdtEarlyBootVarsPtr;
+  VOID                  *FdtDefEarlyBootVarsPtr;
+  EFI_PHYSICAL_ADDRESS  EarlyBootBase;
+  UINT64                EarlyBootSize;
+  EFI_PHYSICAL_ADDRESS  DefaultEarlyBootBase;
+  UINT64                DefaultEarlyBootSize;
+  EFI_PHYSICAL_ADDRESS  TpmAddr;
+  UINT64                TpmSize;
 
   SocketMask = SocGetSocketMask (CpuBootloaderAddress);
 
@@ -1062,15 +1062,12 @@ SocGetPlatformResourceInformation (
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to locate EarlyBootVariables Node %r\n", __FUNCTION__, Status));
   } else {
-    FdtEarlyBootVarsPtr = (TEGRABL_EARLY_BOOT_VARIABLES *)EarlyBootBase;
+    FdtEarlyBootVarsPtr = (VOID *)EarlyBootBase;
     DEBUG ((DEBUG_ERROR, "%a: Found EarlyBootVariables Node Addr %p\n", __FUNCTION__, FdtEarlyBootVarsPtr));
 
     if (FdtEarlyBootVarsPtr != 0) {
-      EarlyBootVariables = BuildGuidDataHob (&gNVIDIAT410MB1DataGuid, FdtEarlyBootVarsPtr, sizeof (TEGRABL_EARLY_BOOT_VARIABLES));
+      EarlyBootVariables = BuildGuidDataHob (&gNVIDIAT410MB1DataGuid, FdtEarlyBootVarsPtr, T410_EARLY_BOOT_VARS_MAX_SIZE);
       DEBUG ((DEBUG_ERROR, "%a: EarlyBootVariables %p\n", __FUNCTION__, EarlyBootVariables));
-      if (EarlyBootVariables->Data.Mb1Data.UefiDebugLevel == 0) {
-        EarlyBootVariables->Data.Mb1Data.UefiDebugLevel = PcdGet32 (PcdDebugPrintErrorLevel);
-      }
     }
   }
 
@@ -1078,13 +1075,10 @@ SocGetPlatformResourceInformation (
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to locate Default EarlyBootVariables Node %r\n", __FUNCTION__, Status));
   } else {
-    FdtDefEarlyBootVarsPtr = (TEGRABL_EARLY_BOOT_VARIABLES *)DefaultEarlyBootBase;
+    FdtDefEarlyBootVarsPtr = (VOID *)DefaultEarlyBootBase;
     if (FdtDefEarlyBootVarsPtr != 0) {
-      EarlyBootVariables = BuildGuidDataHob (&gNVIDIAT410MB1DefaultDataGuid, FdtDefEarlyBootVarsPtr, sizeof (TEGRABL_EARLY_BOOT_VARIABLES));
+      EarlyBootVariables = BuildGuidDataHob (&gNVIDIAT410MB1DefaultDataGuid, FdtDefEarlyBootVarsPtr, T410_EARLY_BOOT_VARS_MAX_SIZE);
       DEBUG ((DEBUG_ERROR, "%a: DefEarlyBootVariables %p\n", __FUNCTION__, EarlyBootVariables));
-      if (EarlyBootVariables->Data.Mb1Data.UefiDebugLevel == 0) {
-        EarlyBootVariables->Data.Mb1Data.UefiDebugLevel = PcdGet32 (PcdDebugPrintErrorLevel);
-      }
     }
   }
 
