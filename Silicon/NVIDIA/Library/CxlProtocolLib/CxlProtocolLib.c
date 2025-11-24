@@ -3190,7 +3190,9 @@ CxlProtocolLibGenerateMemoryRegions (
 
     // DEBUG
     for (int i = 0; i < MemoryRegionCount; i++) {
-      DEBUG ((DEBUG_VERBOSE, "%a: After CreateInterleaveRegions: Memory Region %u has size 0x%lx, SelfHandle: %p\n", __FUNCTION__, i, MemoryRegions[i]->Size, MemoryRegions[i]->SelfHandle));
+      if (MemoryRegions[i] != NULL) {
+        DEBUG ((DEBUG_VERBOSE, "%a: After CreateInterleaveRegions: Memory Region %u has size 0x%lx, SelfHandle: %p\n", __FUNCTION__, i, MemoryRegions[i]->Size, MemoryRegions[i]->SelfHandle));
+      }
     }
 
     // Now implement combining logic for remaining regions
@@ -3205,7 +3207,9 @@ CxlProtocolLibGenerateMemoryRegions (
 
     // DEBUG
     for (int i = 0; i < MemoryRegionCount; i++) {
-      DEBUG ((DEBUG_VERBOSE, "%a: After CreateCombinedRegions: Memory Region %u has size 0x%lx, SelfHandle: %p\n", __FUNCTION__, i, MemoryRegions[i]->Size, MemoryRegions[i]->SelfHandle));
+      if (MemoryRegions[i] != NULL) {
+        DEBUG ((DEBUG_VERBOSE, "%a: After CreateCombinedRegions: Memory Region %u has size 0x%lx, SelfHandle: %p\n", __FUNCTION__, i, MemoryRegions[i]->Size, MemoryRegions[i]->SelfHandle));
+      }
     }
   }
 
@@ -3220,6 +3224,11 @@ CxlProtocolLibGenerateMemoryRegions (
   // Install and document the new memory regions for this entity
   DEBUG ((DEBUG_VERBOSE, "%a: Installing %u memory regions for %s\n", __FUNCTION__, MemoryRegionCount, CxlEntityProtocol->Name));
   for (MemoryRegionIndex = 0; MemoryRegionIndex < MemoryRegionCount; MemoryRegionIndex++) {
+    if (MemoryRegions[MemoryRegionIndex] == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: Memory Region %u is NULL, skipping\n", __FUNCTION__, MemoryRegionIndex));
+      continue;
+    }
+
     DEBUG ((DEBUG_VERBOSE, "%a: Memory Region %u has size 0x%lx, SelfHandle: %p\n", __FUNCTION__, MemoryRegionIndex, MemoryRegions[MemoryRegionIndex]->Size, MemoryRegions[MemoryRegionIndex]->SelfHandle));
     Status = gBS->InstallMultipleProtocolInterfaces (
                     &MemoryRegions[MemoryRegionIndex]->SelfHandle,

@@ -1337,6 +1337,8 @@ CreateCombinedRegions (
 {
   EFI_STATUS  Status;
   UINT8       ChildIndex;
+  UINT32      RegionsCreatedForChild;
+  UINT32      PreviousRemainingSlots;
 
   if ((UnassignedChildRegionsGroup == NULL) || (CombinedRegions == NULL) || (RemainingRegionSlots == NULL)) {
     DEBUG ((DEBUG_ERROR, "%a: UnassignedChildRegionsGroup or CombinedRegions or RemainingRegionSlots is NULL. UnassignedChildRegionsGroup: %p, CombinedRegions: %p, RemainingRegionSlots: %p\n", __FUNCTION__, UnassignedChildRegionsGroup, CombinedRegions, RemainingRegionSlots));
@@ -1344,7 +1346,8 @@ CreateCombinedRegions (
   }
 
   for (ChildIndex = 0; ChildIndex < UnassignedChildRegionsGroup->ChildCount; ChildIndex++) {
-    Status = CreateCombinedRegionsForChild (AssociatedCxlEntityHandle, ParentTargetPortNumber, UnassignedChildRegionsGroup, ChildIndex, CombinedRegions, RemainingRegionSlots);
+    PreviousRemainingSlots = *RemainingRegionSlots;
+    Status                 = CreateCombinedRegionsForChild (AssociatedCxlEntityHandle, ParentTargetPortNumber, UnassignedChildRegionsGroup, ChildIndex, CombinedRegions, RemainingRegionSlots);
     if (EFI_ERROR (Status)) {
       if ((Status == EFI_OUT_OF_RESOURCES) && (*RemainingRegionSlots == 0)) {
         DEBUG ((DEBUG_VERBOSE, "%a: No more region slots available. AssociatedCxlEntityHandle: %p, UnassignedChildRegionsGroup: %p, ChildIndex: %d, Status: %r\n", __FUNCTION__, AssociatedCxlEntityHandle, UnassignedChildRegionsGroup, ChildIndex, Status));
@@ -1357,6 +1360,10 @@ CreateCombinedRegions (
         return Status;
       }
     }
+
+    // Advance the CombinedRegions pointer by the number of regions created for this child
+    RegionsCreatedForChild = PreviousRemainingSlots - *RemainingRegionSlots;
+    CombinedRegions       += RegionsCreatedForChild;
   }
 
   return EFI_SUCCESS;
