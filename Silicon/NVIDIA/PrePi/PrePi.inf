@@ -99,6 +99,7 @@
   gNVIDIATokenSpaceGuid.PcdTegraCombinedUartRxMailbox
   gNVIDIATokenSpaceGuid.PcdTegraCombinedUartTxMailbox
   gNVIDIATokenSpaceGuid.PcdTegraUtcUartAddress
+  gNVIDIATokenSpaceGuid.PcdSpecialPurposeMemorySize
 
 [BuildOptions]
   *_GCC_*_DLINK_FLAGS = -pie -Wl,-T,$(MODULE_DIR)/Scripts/PrePi-PIE.lds

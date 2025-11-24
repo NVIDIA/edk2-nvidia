@@ -536,6 +536,9 @@
 # set to 0 to skip memory testing
   gNVIDIATokenSpaceGuid.PcdExpectedPeiMemoryUsage|0|UINT64|0x00000111
 
+# Special Purpose Memory Size
+  gNVIDIATokenSpaceGuid.PcdSpecialPurposeMemorySize|0|UINT64|0x00000182
+
   #Application to launch if single boot is supported
   gNVIDIATokenSpaceGuid.PcdSingleBootApplicationGuid|{0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}|VOID*|0x00010001
 

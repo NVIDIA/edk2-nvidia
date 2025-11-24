@@ -256,6 +256,104 @@ MapCorePlatformMemory (
 }
 
 /**
+  Handle special purpose memory region setup.
+
+  This function splits the max region into system memory and special purpose
+  device memory, creates the appropriate HOBs, and updates platform resource info.
+
+  @param[in]     Resource                  Pointer to the resource descriptor HOB.
+  @param[in]     MaxRegionStart            Base address of the max region.
+  @param[in,out] MaxRegionSize             Pointer to size of max region (updated on success).
+  @param[in]     SpecialPurposeMemorySize   Size of special purpose memory to reserve.
+
+  @retval TRUE   Special purpose memory was successfully processed.
+  @retval FALSE  Special purpose memory was not processed (not applicable or error).
+
+**/
+STATIC
+BOOLEAN
+HandleSpecialPurposeMemory (
+  IN     EFI_HOB_RESOURCE_DESCRIPTOR  *Resource,
+  IN     EFI_PHYSICAL_ADDRESS         MaxRegionStart,
+  IN OUT UINTN                        *MaxRegionSize,
+  IN     UINT64                       SpecialPurposeMemorySize
+  )
+{
+  EFI_PHYSICAL_ADDRESS          SpecialPurposeMemoryStart;
+  EFI_HOB_GUID_TYPE             *PlatformResourceHob;
+  TEGRA_PLATFORM_RESOURCE_INFO  *PlatformResourceInfo;
+
+  // Check if this resource matches the max region
+  if ((Resource->ResourceType != EFI_RESOURCE_SYSTEM_MEMORY) ||
+      (Resource->PhysicalStart != MaxRegionStart) ||
+      (Resource->ResourceLength != *MaxRegionSize))
+  {
+    return FALSE;
+  }
+
+  // Validate size
+  if (Resource->ResourceLength <= SpecialPurposeMemorySize) {
+    DEBUG ((
+      DEBUG_WARN,
+      "Special Purpose Memory Size (0x%016llx) is larger than max region size (0x%016lx)\n",
+      SpecialPurposeMemorySize,
+      Resource->ResourceLength
+      ));
+    return FALSE;
+  }
+
+  // Calculate special purpose memory start address (at the end of the region)
+  SpecialPurposeMemoryStart = MaxRegionStart + (*MaxRegionSize - SpecialPurposeMemorySize);
+
+  // Reduce the system memory HOB size
+  Resource->ResourceLength -= SpecialPurposeMemorySize;
+  *MaxRegionSize           -= SpecialPurposeMemorySize;
+
+  // Create a firmware device memory HOB for special purpose memory
+  BuildResourceDescriptorHob (
+    EFI_RESOURCE_FIRMWARE_DEVICE,
+    EFI_RESOURCE_ATTRIBUTE_PRESENT |
+    EFI_RESOURCE_ATTRIBUTE_INITIALIZED |
+    EFI_RESOURCE_ATTRIBUTE_TESTED |
+    EFI_RESOURCE_ATTRIBUTE_UNCACHEABLE,
+    SpecialPurposeMemoryStart,
+    SpecialPurposeMemorySize
+    );
+
+  // Update platform resource info HOB with special purpose memory info
+  PlatformResourceHob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
+  if ((PlatformResourceHob != NULL) &&
+      (GET_GUID_HOB_DATA_SIZE (PlatformResourceHob) == sizeof (TEGRA_PLATFORM_RESOURCE_INFO)))
+  {
+    PlatformResourceInfo                                = (TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (PlatformResourceHob);
+    PlatformResourceInfo->SpecialPurposeMemoryInfo.Base = SpecialPurposeMemoryStart;
+    PlatformResourceInfo->SpecialPurposeMemoryInfo.Size = SpecialPurposeMemorySize;
+    DEBUG ((
+      DEBUG_INFO,
+      "Updated Platform Resource Info: SpecialPurposeMemoryInfo.Base=0x%016lx, Size=0x%016lx\n",
+      PlatformResourceInfo->SpecialPurposeMemoryInfo.Base,
+      PlatformResourceInfo->SpecialPurposeMemoryInfo.Size
+      ));
+  } else {
+    DEBUG ((
+      DEBUG_WARN,
+      "Failed to find or access Platform Resource Info HOB for Special Purpose Memory\n"
+      ));
+  }
+
+  DEBUG ((
+    DEBUG_ERROR,
+    "Split max region: System Memory 0x%016lx-0x%016lx, Firmware Device Memory (Special Purpose) 0x%016lx-0x%016lx\n",
+    MaxRegionStart,
+    MaxRegionStart + *MaxRegionSize,
+    SpecialPurposeMemoryStart,
+    SpecialPurposeMemoryStart + SpecialPurposeMemorySize
+    ));
+
+  return TRUE;
+}
+
+/**
   Updates MMU mapping and relocates HOB to largest region
 
 **/
@@ -270,6 +368,8 @@ UpdateMemoryMap (
   EFI_PHYSICAL_ADDRESS  MaxRegionStart;
   UINTN                 MaxRegionSize;
   EFI_STATUS            Status;
+  UINT64                SpecialPurposeMemorySize;
+  BOOLEAN               SpecialPurposeMemoryCreated = FALSE;
 
   MaxRegionStart = 0;
   MaxRegionSize  = 0;
@@ -278,6 +378,9 @@ UpdateMemoryMap (
   NV_ASSERT_EFI_ERROR_RETURN (Status, return );
 
   ASSERT (ResourcesCount != 0);
+
+  // Get Special Purpose Memory Size PCD
+  SpecialPurposeMemorySize = FixedPcdGet64 (PcdSpecialPurposeMemorySize);
 
   // Walk HOB list for resources
   HobList = GetHobList ();
@@ -294,6 +397,11 @@ UpdateMemoryMap (
       Resource->ResourceType
       ));
 
+    // Handle special purpose memory if PCD is set and not already processed
+    if ((SpecialPurposeMemorySize != 0) && !SpecialPurposeMemoryCreated) {
+      SpecialPurposeMemoryCreated = HandleSpecialPurposeMemory (Resource, MaxRegionStart, &MaxRegionSize, SpecialPurposeMemorySize);
+    }
+
     if (ResourceNeedsWriteBackMapping (Resource)) {
       ArmSetMemoryAttributes (Resource->PhysicalStart, Resource->ResourceLength, EFI_MEMORY_WB, 0);
     } else {
@@ -304,7 +412,8 @@ UpdateMemoryMap (
     HobList = GetNextHob (EFI_HOB_TYPE_RESOURCE_DESCRIPTOR, GET_NEXT_HOB (HobList));
   }
 
-  ASSERT (Index == ResourcesCount);
+  // Account for the extra resource descriptor HOB created for special purpose memory
+  ASSERT (Index == (ResourcesCount + (SpecialPurposeMemoryCreated ? 1 : 0)));
 
   MigrateHobList (MaxRegionStart, MaxRegionSize);
 }

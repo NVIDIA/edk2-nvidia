@@ -195,6 +195,7 @@ typedef struct {
   TEGRA_BASE_AND_SIZE_INFO      FrameBufferInfo;
   TEGRA_BASE_AND_SIZE_INFO      ProfilerInfo;
   TEGRA_BASE_AND_SIZE_INFO      CpublCoInfo;
+  TEGRA_BASE_AND_SIZE_INFO      SpecialPurposeMemoryInfo;
   TEGRA_BASE_AND_SIZE_INFO      *VprInfo;
   TEGRA_BOOT_TYPE               BootType;
   BOOLEAN                       HypervisorMode;
