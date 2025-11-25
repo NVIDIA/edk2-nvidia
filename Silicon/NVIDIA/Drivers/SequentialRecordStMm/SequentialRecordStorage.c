@@ -3,7 +3,7 @@
   MM driver to write Sequential records to Flash.
   This file handles the storage portions.
 
-  SPDX-FileCopyrightText: Copyright (c) 2022-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -499,7 +499,7 @@ GetActiveBlock (
 
   /* There are no blocks with the active page flags in the header flags */
   if (BlockIndex == EndBlock) {
-    DEBUG ((DEBUG_INFO, "Failed to find active block Default to StartBlok\n"));
+    DEBUG ((DEBUG_INFO, "Failed to find active block Default to StartBlock\n"));
     Status = EFI_NOT_FOUND;
   }
 

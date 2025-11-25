@@ -139,6 +139,16 @@
   Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwStandaloneMm.inf
 
   #
+  # Sequential Record Flash Driver
+  #
+  Silicon/NVIDIA/Drivers/SequentialRecordStMm/SequentialRecordStorage.inf
+
+  #
+  # Sequential Record client driver
+  #
+  Silicon/NVIDIA/Drivers/SequentialRecordStMm/SequentialRecordComm.inf
+
+  #
   # MM NorFlash Blob Driver for FW
   #
   Silicon/NVIDIA/Drivers/NorFlashDxe/NorFlashStandaloneMmBlob.inf

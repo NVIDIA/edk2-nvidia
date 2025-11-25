@@ -39,8 +39,9 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #define SOC_ID_VERSION_CHIPID_MASK          0xfff
 #define SMCCC_ARCH_SOC_ID_GET_SOC_VERSION   0
 #define SMCCC_ARCH_SOC_ID_GET_SOC_REVISION  1
+#define SOCKET_ENABLED                      (mask, idx)          ((mask & (1U << idx)) ? TRUE : FALSE)
 
-STATIC
+EFIAPI
 UINT32
 TegraGetChipIDMm (
   VOID
@@ -76,6 +77,24 @@ IsOpteePresent (
   )
 {
   return (FeaturePcdGet (PcdOpteePresent));
+}
+
+EFIAPI
+UINT32
+MmGetSocketMaskEl0 (
+  VOID
+  )
+{
+  UINT32             SocketMask;
+  EFI_HOB_GUID_TYPE  *GuidHob;
+
+  GuidHob = GetFirstGuidHob (&gArmStandaloneMmPlatformInfoGuid);
+  if (GuidHob == NULL) {
+    return 0;
+  }
+
+  SocketMask = ((STANDALONE_MM_PLATFORM_INFO *)GET_GUID_HOB_DATA (GuidHob))->SocketMask;
+  return SocketMask;
 }
 
 EFIAPI

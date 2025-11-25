@@ -538,4 +538,16 @@ FfaSendShareCommand (
   OUT UINT64  *Handle
   );
 
+EFIAPI
+UINT32
+TegraGetChipIDMm (
+  VOID
+  );
+
+EFIAPI
+UINT32
+MmGetSocketMaskEl0 (
+  VOID
+  );
+
 #endif //STANDALONEMM_OPTEE_DEVICE_MEM_H

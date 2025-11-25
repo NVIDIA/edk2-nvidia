@@ -23,6 +23,7 @@ STATIC EFI_SMM_VARIABLE_PROTOCOL    *SmmVar;
 
 #define EARLY_VARS_RD_SOCKET  (0)
 #define MAX_VAR_NAME          (256 * sizeof (CHAR16))
+#define SOCKET_ENABLED(mask, idx)  ((mask & (1U << idx)) ? TRUE : FALSE)
 
 /**
  * GetSeqProto
@@ -363,6 +364,19 @@ EraseEarlyVarsPartition (
   UINTN                 SocketIdx;
   EFI_STATUS            Status;
   EFI_PHYSICAL_ADDRESS  CpuBlParams;
+  UINT32                SocketMask;
+  UINT32                ChipId;
+
+  ChipId = TegraGetChipIDMm ();
+  if (ChipId == 0) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: Failed to get Chip ID \n",
+      __FUNCTION__
+      ));
+    Status = EFI_NOT_FOUND;
+    goto ExitEraseEarlyVarsPartition;
+  }
 
   if (EarlyVarsProto == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: No Storage support for Early Vars\n", __FUNCTION__));
@@ -370,19 +384,43 @@ EraseEarlyVarsPartition (
     goto ExitEraseEarlyVarsPartition;
   }
 
-  Status = GetCpuBlParamsAddrStMm (&CpuBlParams);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "%a: Failed to get CPU BL Addr %r\n",
-      __FUNCTION__,
-      Status
-      ));
-    goto ExitEraseEarlyVarsPartition;
+  if (ChipId == T410_CHIP_ID) {
+    SocketMask = MmGetSocketMaskEl0 ();
+    if (SocketMask == 0) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get Socket Mask\n",
+        __FUNCTION__
+        ));
+      Status = EFI_NOT_FOUND;
+      goto ExitEraseEarlyVarsPartition;
+    }
+  } else {
+    Status = GetCpuBlParamsAddrStMm (&CpuBlParams);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get CPU BL Addr %r\n",
+        __FUNCTION__,
+        Status
+        ));
+      goto ExitEraseEarlyVarsPartition;
+    }
+
+    SocketMask = GetSocketMaskStMm (CpuBlParams);
+    if (SocketMask == 0) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get Socket Mask\n",
+        __FUNCTION__
+        ));
+      Status = EFI_NOT_FOUND;
+      goto ExitEraseEarlyVarsPartition;
+    }
   }
 
   for (SocketIdx = 0; SocketIdx < MAX_SOCKETS; SocketIdx++) {
-    if (IsSocketEnabledStMm (CpuBlParams, SocketIdx) == TRUE) {
+    if (SOCKET_ENABLED (SocketMask, SocketIdx) == TRUE) {
       Status = EarlyVarsProto->ErasePartition (
                                  EarlyVarsProto,
                                  SocketIdx
@@ -429,6 +467,8 @@ EarlyVarsMsgHandler (
   UINTN                         SocketIdx;
   EFI_PHYSICAL_ADDRESS          CpuBlAddr;
   UINT32                        RecSize;
+  UINT32                        ChipId;
+  UINT32                        SocketMask;
 
   if ((CommBuffer == NULL) || (CommBufferSize == NULL)) {
     DEBUG ((DEBUG_ERROR, "%a: Communication buffer : %r\n", __FUNCTION__, EFI_INVALID_PARAMETER));
@@ -448,25 +488,53 @@ EarlyVarsMsgHandler (
     goto ExitEarlyVarsMsgHandler;
   }
 
-  Status = GetCpuBlParamsAddrStMm (&CpuBlAddr);
-  if (EFI_ERROR (Status)) {
+  ChipId = TegraGetChipIDMm ();
+  if (ChipId == 0) {
     DEBUG ((
       DEBUG_ERROR,
-      "%a: Failed to get CPU BL Addr %r\n",
-      __FUNCTION__,
-      Status
+      "%a: Failed to get Chip ID \n",
+      __FUNCTION__
       ));
+    Status = EFI_NOT_FOUND;
     goto ExitEarlyVarsMsgHandler;
   }
 
+  if (ChipId == T410_CHIP_ID) {
+    SocketMask = MmGetSocketMaskEl0 ();
+    if (SocketMask == 0) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get Socket Mask\n",
+        __FUNCTION__
+        ));
+      Status = EFI_NOT_FOUND;
+      goto ExitEarlyVarsMsgHandler;
+    }
+  } else {
+    Status = GetCpuBlParamsAddrStMm (&CpuBlAddr);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get CPU BL Addr %r\n",
+        __FUNCTION__,
+        Status
+        ));
+      goto ExitEarlyVarsMsgHandler;
+    }
+
+    SocketMask = GetSocketMaskStMm (CpuBlAddr);
+    if (SocketMask == 0) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get Socket Mask\n",
+        __FUNCTION__
+        ));
+      Status = EFI_NOT_FOUND;
+      goto ExitEarlyVarsMsgHandler;
+    }
+  }
+
   Record = EarlyVars->Data;
-  DEBUG ((
-    DEBUG_ERROR,
-    "%a: Fn %u Size %u\n ",
-    __FUNCTION__,
-    EarlyVars->Command,
-    *CommBufferSize
-    ));
   switch (EarlyVars->Command) {
     case READ_LAST_RECORD:
       Status = EarlyVarsProto->ReadLast (
@@ -478,7 +546,7 @@ EarlyVarsMsgHandler (
       break;
     case WRITE_NEXT_RECORD:
       for (SocketIdx = 0; SocketIdx < MAX_SOCKETS; SocketIdx++) {
-        if (IsSocketEnabledStMm (CpuBlAddr, SocketIdx) == TRUE) {
+        if (SOCKET_ENABLED (SocketMask, SocketIdx) == TRUE) {
           Status = EarlyVarsProto->WriteNext (
                                      EarlyVarsProto,
                                      SocketIdx,
