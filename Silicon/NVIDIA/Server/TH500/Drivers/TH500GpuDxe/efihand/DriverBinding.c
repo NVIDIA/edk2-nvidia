@@ -690,23 +690,25 @@ NVIDIAGpuDriverStart (
     goto ErrorHandler_RestorePCIAttributes;
   }
 
-  /* update VDM with PCIE BDF for supported downstream controllers */
-  Status = PciIo->GetLocation (PciIo, &Segment, &Bus, &Device, &Function);
-  if (!EFI_ERROR (Status)) {
-    Status = UpdateVDM (This, Segment, Bus, Device, Function);
-    /* note that a failed VDM update is non-fatal */
-    DEBUG ((
-      DEBUG_ERROR,
-      "%a: VDM%aupdated for Segment,Bus,Device,Function 0x%x,0x%x,0x%x,0x%x\n",
-      __FUNCTION__,
-      EFI_ERROR (Status) ? " NOT " : " ",
-      Segment,
-      Bus,
-      Device,
-      Function
-      ));
-  } else {
-    DEBUG ((DEBUG_ERROR, "%a: ERROR: VDM update failed; PciIo GetLocation Status '%r'.\n", __func__, Status));
+  /* update VDM with PCIE BDF for supported downstream controllers - TH500 only */
+  if (TegraGetChipID () == TH500_CHIP_ID) {
+    Status = PciIo->GetLocation (PciIo, &Segment, &Bus, &Device, &Function);
+    if (!EFI_ERROR (Status)) {
+      Status = UpdateVDM (This, Segment, Bus, Device, Function);
+      /* note that a failed VDM update is non-fatal */
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: VDM%aupdated for Segment,Bus,Device,Function 0x%x,0x%x,0x%x,0x%x\n",
+        __FUNCTION__,
+        EFI_ERROR (Status) ? " NOT " : " ",
+        Segment,
+        Bus,
+        Device,
+        Function
+        ));
+    } else {
+      DEBUG ((DEBUG_ERROR, "%a: ERROR: VDM update failed; PciIo GetLocation Status '%r'.\n", __func__, Status));
+    }
   }
 
   /* Check GPU Mode */
