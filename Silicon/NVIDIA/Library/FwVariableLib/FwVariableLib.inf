@@ -2,7 +2,7 @@
 #
 #  FwVariableLib - Firmware variable support library
 #
-#  SPDX-FileCopyrightText: Copyright (c) 2023 - 2024, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-FileCopyrightText: Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
 ##
@@ -31,6 +31,9 @@
   gNVIDIAMmMb1RecordGuid
   gUserAuthenticationGuid
   gNVIDIAPublicVariableGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize
 
 [Protocols]
   gEfiMmCommunication2ProtocolGuid              ## CONSUMES

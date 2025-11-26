@@ -841,6 +841,7 @@
   Silicon/NVIDIA/Drivers/SequentialRecordStMm/UnitTest/SeqRecUnitTestsHost.inf {
      <PcdsFixedAtBuild>
       gEfiMdePkgTokenSpaceGuid.PcdDebugPropertyMask|0x16
+      gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|2040
   }
 
 [PcdsDynamicDefault]

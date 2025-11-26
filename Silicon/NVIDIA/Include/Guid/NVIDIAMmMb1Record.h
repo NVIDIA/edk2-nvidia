@@ -1,6 +1,6 @@
 /** @file
 *
-*  Copyright (c) 2022-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2022-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -10,6 +10,7 @@
 #define NVIDIA_MM_MB1_RECORD_H__
 
 #include <Uefi.h>
+#include <Library/PcdLib.h>
 #include <TH500/TH500MB1Configuration.h>
 
 #define NVIDIA_MM_MB1_RECORD_READ_CMD   0x0
@@ -19,7 +20,7 @@
 typedef struct {
   UINT32        Command;
   EFI_STATUS    Status;
-  UINT8         Data[TEGRABL_EARLY_BOOT_VARS_MAX_SIZE-sizeof (TEGRABL_EARLY_BOOT_VARS_DATA_HEADER)];
+  UINT8         Data[FixedPcdGet32 (PcdMmMb1RecordDataSize)];
 } NVIDIA_MM_MB1_RECORD_PAYLOAD;
 
 #define NVIDIA_MM_MB1_RECORD_GUID  \

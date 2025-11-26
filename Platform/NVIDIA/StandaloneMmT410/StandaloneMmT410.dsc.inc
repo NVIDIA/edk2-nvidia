@@ -89,6 +89,9 @@
   gNVIDIATokenSpaceGuid.PcdDataOnlyFlashIsSupported|TRUE
   gNVIDIATokenSpaceGuid.PcdFwBlobIsSupported|TRUE
 
+  # MM MB1 Record Data field size (T410: 8192 - 8 = 8184)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|8184
+
 [PcdsFeatureFlag]
 
 [PcdsPatchableInModule]

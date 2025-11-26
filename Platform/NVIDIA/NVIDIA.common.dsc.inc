@@ -1528,6 +1528,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !endif
 
 !ifdef CONFIG_SOC_T23X
+[PcdsFixedAtBuild]
+  # MM MB1 Record Data field size (Use as TH500: 2048 - 8 = 2040)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|2040
+
 [PcdsDynamicDefault.common.T234]
   gArmTokenSpaceGuid.PcdGicDistributorBase|0X0F400000
   gArmTokenSpaceGuid.PcdGicRedistributorsBase|0X0F440000
@@ -1553,6 +1557,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !endif
 
 !ifdef CONFIG_SOC_T26X
+[PcdsFixedAtBuild]
+  # MM MB1 Record Data field size (Use as TH500: 2048 - 8 = 2040)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|2040
+
 [PcdsDynamicDefault.common.T264]
   gArmTokenSpaceGuid.PcdGicDistributorBase|0x8146000000
   gArmTokenSpaceGuid.PcdGicRedistributorsBase|0x8146080000
@@ -1588,6 +1596,8 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gNVIDIATokenSpaceGuid.PcdMaxDimmPerSocket|4
   gNVIDIATokenSpaceGuid.PcdEthernetIntrId|0xFA
   gNVIDIATokenSpaceGuid.PcdMpamSocketShift|43
+  # MM MB1 Record Data field size (TH500: 2048 - 8 = 2040)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|2040
   # SBSA Watchdog
   gArmTokenSpaceGuid.PcdGenericWatchdogControlBase|0x000000000c6ab000
   gArmTokenSpaceGuid.PcdGenericWatchdogRefreshBase|0x000000000c6aa000
@@ -1674,6 +1684,8 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gArmTokenSpaceGuid.PcdGenericWatchdogEl2IntrNum|228
   # Special Purpose Memory Size (16MB)
   gNVIDIATokenSpaceGuid.PcdSpecialPurposeMemorySize|0x1000000
+  # MM MB1 Record Data field size (T410: 8192 - 8 = 8184)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|8184
 
 [PcdsDynamicDefault.common.T410]
   # Firmware version

@@ -49,5 +49,6 @@
   gNVIDIASequentialStorageGuid
 
 [Pcd]
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize
 
 [Guids]

@@ -109,6 +109,7 @@
   gNVIDIATokenSpaceGuid.PcdLockAllVariables
   gNVIDIATokenSpaceGuid.PcdOsWdtSupported
   gManageabilityPkgTokenSpaceGuid.PcdOsWdtTimeoutValue
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize
 
 [Depex]
   gEfiVariableArchProtocolGuid        AND

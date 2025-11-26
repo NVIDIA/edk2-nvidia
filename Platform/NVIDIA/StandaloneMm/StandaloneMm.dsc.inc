@@ -75,6 +75,9 @@
   gNVIDIATokenSpaceGuid.PcdDataOnlyFlashIsSupported|TRUE
   gNVIDIATokenSpaceGuid.PcdFwBlobIsSupported|FALSE
 
+  # MM MB1 Record Data field size (TH500: 2048 - 8 = 2040)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|2040
+
 [PcdsFeatureFlag]
 
 [PcdsPatchableInModule]

@@ -651,6 +651,9 @@
 #LFA Interrupt ID
   gNVIDIATokenSpaceGuid.PcdLfaIntrId|0|UINT32|0x0000017C
 
+#MM MB1 Record Data field size (Early Boot Vars Max Size - Data Header Size)
+  gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|0|UINT32|0x00000184
+
 [PcdsFeatureFlag]
 #OPTEE presence
   gNVIDIATokenSpaceGuid.PcdOpteePresent|FALSE|BOOLEAN|0x00000067
