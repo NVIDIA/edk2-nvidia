@@ -481,7 +481,7 @@ EarlyVarsMsgHandler (
   }
 
   EarlyVars = (NVIDIA_MM_MB1_RECORD_PAYLOAD *)CommBuffer;
-  RecSize   = TEGRABL_EARLY_BOOT_VARS_MAX_SIZE - sizeof (TEGRABL_EARLY_BOOT_VARS_DATA_HEADER);
+  RecSize   = FixedPcdGet32 (PcdMmMb1RecordDataSize);
   if (EarlyVarsProto == NULL) {
     DEBUG ((DEBUG_ERROR, "%a: No Storage support for Early Vars\n", __FUNCTION__));
     Status = EFI_UNSUPPORTED;
