@@ -1686,6 +1686,8 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gNVIDIATokenSpaceGuid.PcdSpecialPurposeMemorySize|0x1000000
   # MM MB1 Record Data field size (T410: 8192 - 8 = 8184)
   gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|8184
+  # Add to cluster ID the nafll clock id for cluster 0
+  gNVIDIATokenSpaceGuid.PcdCpuFreqClockIdOffset|50
 
 [PcdsDynamicDefault.common.T410]
   # Firmware version

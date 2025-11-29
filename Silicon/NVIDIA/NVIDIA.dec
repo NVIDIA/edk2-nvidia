@@ -654,6 +654,10 @@
 #MM MB1 Record Data field size (Early Boot Vars Max Size - Data Header Size)
   gNVIDIATokenSpaceGuid.PcdMmMb1RecordDataSize|0|UINT32|0x00000184
 
+# CPU Frequency Clock ID Offset
+# Offset to add to cluster ID when querying BPMP for CPU frequency clock information
+  gNVIDIATokenSpaceGuid.PcdCpuFreqClockIdOffset|0x0|UINT32|0x00000185
+
 [PcdsFeatureFlag]
 #OPTEE presence
   gNVIDIATokenSpaceGuid.PcdOpteePresent|FALSE|BOOLEAN|0x00000067

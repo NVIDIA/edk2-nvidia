@@ -22,6 +22,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Protocol/BpmpIpc.h>
+#include <Protocol/BpmpClock.h>
 #include <Protocol/DeviceTreeNode.h>
 #include <Protocol/TegraCpuFreq.h>
 #include <ArmNameSpaceObjects.h>
@@ -61,6 +62,7 @@ typedef struct {
   UINTN    GuaranteedPerformance;
   UINTN    MinimumPerformance;
   UINTN    MaximumPerformance;
+  UINTN    LowestNonlinearPerformance;
   UINTN    TimeWindow;
   UINTN    ReferencePerformanceCounter;
   UINTN    DeliveredPerformanceCounter;
@@ -505,6 +507,79 @@ TegraCpuGetNdivLimits (
 }
 
 /**
+ * This function retrieves the lowest nonlinear frequency NDIV value for the specified core via BPMP.
+ *
+ * @param[in]  Mpidr  MpIdr of the CPU to get info on.
+ * @param[out] LowestNonlinearFrequencyNdiv The lowest nonlinear frequency NDIV value.
+ *
+ * @retval EFI_SUCCESS     The lowest nonlinear frequency NDIV value was returned.
+ * @retval EFI_NOT_FOUND   Mpidr is not valid for this platform.
+ * @retval EFI_UNSUPPORTED The CPU frequency driver does not support this platform.
+ */
+STATIC
+EFI_STATUS
+EFIAPI
+GetLowestNonlinearFrequencyNdiv (
+  IN UINT64   Mpidr,
+  OUT UINT64  *LowestNonlinearFrequencyNdiv
+  )
+{
+  EFI_STATUS                Status;
+  NVIDIA_BPMP_IPC_PROTOCOL  *BpmpIpcProtocol;
+  BPMP_CLOCK_REQUEST        Request;
+  INT32                     MessageError;
+  UINT32                    BpmpPhandle;
+  UINT32                    ClusterId;
+
+  if (LowestNonlinearFrequencyNdiv == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Status = GetCpuFreqBpmpHandle (Mpidr, &BpmpPhandle);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get BPMP handle for CPU frequency controller.\n", __func__));
+    return Status;
+  }
+
+  Status = gBS->LocateProtocol (
+                  &gNVIDIABpmpIpcProtocolGuid,
+                  NULL,
+                  (VOID **)&BpmpIpcProtocol
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to locate BPMP IPC protocol.\n", __func__));
+    return Status;
+  }
+
+  Status = MpCoreInfoGetProcessorLocation (Mpidr, NULL, &ClusterId, NULL, NULL);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get cluster id for CPU frequency controller.\n", __func__));
+    return Status;
+  }
+
+  ZeroMem (&Request, sizeof (BPMP_CLOCK_REQUEST));
+  Request.ClockId    = ClusterId + PcdGet32 (PcdCpuFreqClockIdOffset);
+  Request.Subcommand = ClockSubcommandGetFmaxAtVMin;
+
+  Status = BpmpIpcProtocol->Communicate (
+                              BpmpIpcProtocol,
+                              NULL,
+                              BpmpPhandle,
+                              MRQ_CLK,
+                              (VOID *)&Request,
+                              sizeof (BPMP_CLOCK_REQUEST),
+                              (VOID *)LowestNonlinearFrequencyNdiv,
+                              sizeof (UINT64),
+                              &MessageError
+                              );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to request lowest nonlinear frequency NDIV - %r -%d\r\n", __func__, Status, MessageError));
+  }
+
+  return Status;
+}
+
+/**
  * This function retrieves information on the CPU frequency of the specified core.
  *
  * @param[in]  This                     The instance of the NVIDIA_TEGRA_CPU_FREQ_PROTOCOL.
@@ -699,6 +774,7 @@ TegraCpuFreqGetCpcInfo (
   CPPC_REGISTER_VALUES           CppcOffsets;
   CPPC_REGISTER_VALUES           CppcBitWidths;
   UINT64                         RefClockFreq;
+  UINT64                         LowestNonlinearFrequency;
   VOID                           *PerfLimited;
 
   if (CpcInfo == NULL) {
@@ -707,6 +783,7 @@ TegraCpuFreqGetCpcInfo (
 
   Status = TegraCpuGetNdivLimits (Mpidr, &Limits);
   if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get NDIV limits for CPU frequency controller.\n", __func__));
     return Status;
   }
 
@@ -728,6 +805,18 @@ TegraCpuFreqGetCpcInfo (
     return Status;
   }
 
+  Status = GetLowestNonlinearFrequencyNdiv (Mpidr, &LowestNonlinearFrequency);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get lowest nonlinear frequency NDIV value for CPU frequency controller, falling back to ndiv_min.\n", __func__));
+    LowestNonlinearFrequency = Limits.ndiv_min;
+  } else {
+    LowestNonlinearFrequency = ConvertFreqToNdiv (&Limits, LowestNonlinearFrequency);
+    if ((LowestNonlinearFrequency < Limits.ndiv_min) || (LowestNonlinearFrequency > Limits.ndiv_max)) {
+      DEBUG ((DEBUG_ERROR, "%a: Lowest nonlinear frequency NDIV value is out of range. Value %lu, Max %u, Min %u\n", __func__, LowestNonlinearFrequency, Limits.ndiv_max, Limits.ndiv_min));
+      LowestNonlinearFrequency = Limits.ndiv_min;
+    }
+  }
+
   if (CppcBitWidths.PerformanceLimited != 0) {
     PerfLimited = (VOID *)(BaseAddress + CppcOffsets.PerformanceLimited);
   } else {
@@ -747,7 +836,7 @@ TegraCpuFreqGetCpcInfo (
   SetAddressStruct (&CpcInfo->NominalPerformanceBuffer, 0, 0, EFI_ACPI_6_6_UNDEFINED, 0);
   CpcInfo->NominalPerformanceInteger = Limits.ndiv_max;
   SetAddressStruct (&CpcInfo->LowestNonlinearPerformanceBuffer, 0, 0, EFI_ACPI_6_6_UNDEFINED, 0);
-  CpcInfo->LowestNonlinearPerformanceInteger = Limits.ndiv_min;
+  CpcInfo->LowestNonlinearPerformanceInteger = (UINT32)LowestNonlinearFrequency;
   SetAddressStruct (&CpcInfo->LowestPerformanceBuffer, 0, 0, EFI_ACPI_6_6_UNDEFINED, 0);
   CpcInfo->LowestPerformanceInteger = Limits.ndiv_min;
   SetAddressStruct (&CpcInfo->GuaranteedPerformanceRegister, CppcBitWidths.GuaranteedPerformance, 0, EFI_ACPI_6_6_DWORD, BaseAddress + CppcOffsets.GuaranteedPerformance);

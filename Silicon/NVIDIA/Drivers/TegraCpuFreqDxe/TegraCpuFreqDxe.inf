@@ -40,6 +40,7 @@
   IoLib
   MemoryAllocationLib
   MpCoreInfoLib
+  PcdLib
   PrintLib
 
 [Protocols]
@@ -52,6 +53,9 @@
   gNVIDIACpuFreqT264
   gNVIDIACpuFreqTH500
   gNVIDIACpuFreqT410
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdCpuFreqClockIdOffset
 
 [Depex]
   gNVIDIABpmpIpcProtocolGuid
