@@ -38,11 +38,6 @@ GpioPowerOffTimerNotify (
 
   if (GpioValue == 0) {
     DEBUG ((DEBUG_ERROR, "%a: Shutdown requested via power off gpio.\n", __func__));
-    Status = Gpio->Set (Gpio, GpioPin, GPIO_MODE_OUTPUT_0);
-    if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "%a: Failed to set value of power off gpio. Status = %r\n", __func__, Status));
-    }
-
     gRT->ResetSystem (
            EfiResetShutdown,
            EFI_SUCCESS,
