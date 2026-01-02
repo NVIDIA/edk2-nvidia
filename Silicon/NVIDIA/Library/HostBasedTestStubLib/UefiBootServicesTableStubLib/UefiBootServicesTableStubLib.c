@@ -140,6 +140,17 @@ UefiInstallMultipleProtocolInterfaces (
 
   VA_END (Args);
 
+  //
+  // A successful InstallMultipleProtocolInterfaces always yields a non-NULL
+  // handle: when *Handle is NULL on entry the real boot service allocates one.
+  // Leaving it NULL here would let teardown code that correctly refuses to
+  // uninstall from a NULL handle look like a bug, and would mean no test could
+  // ever reach the uninstall path at all.
+  //
+  if (!EFI_ERROR (ReturnStatus) && (Handle != NULL) && (*Handle == NULL)) {
+    *Handle = (EFI_HANDLE)0x1;
+  }
+
   return ReturnStatus;
 }
 
@@ -244,6 +255,27 @@ UefiSignalEvent (
   return EFI_SUCCESS;
 }
 
+//
+// Default EFI_UNINSTALL_MULTIPLE_PROTOCOL_INTERFACES stub. Validates that
+// Handle is non-NULL (matching the real boot service contract) and returns
+// EFI_SUCCESS for all other inputs, so tests that call HiiConfigCleanupHiiInstall
+// without a per-test override don't take a NULL function-pointer dereference.
+// Tests that need stronger assertions should override gBS->UninstallMultipleProtocolInterfaces.
+//
+EFI_STATUS
+EFIAPI
+UefiUninstallMultipleProtocolInterfaces (
+  IN EFI_HANDLE  Handle,
+  ...
+  )
+{
+  if (Handle == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  return EFI_SUCCESS;
+}
+
 VOID
 UefiBootServicesTableInit (
   VOID
@@ -263,12 +295,13 @@ UefiBootServicesTableInit (
 
   InitializeListHead (&mUefiEventListHead);
 
-  gBS->CloseEvent                        = UefiCloseEvent;
-  gBS->CreateEventEx                     = UefiCreateEventEx;
-  gBS->InstallMultipleProtocolInterfaces = UefiInstallMultipleProtocolInterfaces;
-  gBS->LocateDevicePath                  = UefiLocateDevicePath;
-  gBS->LocateProtocol                    = UefiLocateProtocol;
-  gBS->SignalEvent                       = UefiSignalEvent;
+  gBS->CloseEvent                          = UefiCloseEvent;
+  gBS->CreateEventEx                       = UefiCreateEventEx;
+  gBS->InstallMultipleProtocolInterfaces   = UefiInstallMultipleProtocolInterfaces;
+  gBS->LocateDevicePath                    = UefiLocateDevicePath;
+  gBS->LocateProtocol                      = UefiLocateProtocol;
+  gBS->SignalEvent                         = UefiSignalEvent;
+  gBS->UninstallMultipleProtocolInterfaces = UefiUninstallMultipleProtocolInterfaces;
 }
 
 VOID

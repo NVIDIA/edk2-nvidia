@@ -1,0 +1,42 @@
+## @file
+#  HII Config Helper Library
+#
+#  This library provides common HII infrastructure helper functions to reduce
+#  code duplication across HII-based configuration drivers.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = HiiConfigHelperLib
+  FILE_GUID                      = 7A3B4C5D-6E8F-4A91-BC23-D4E5F6A7B8C9
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = HiiConfigHelperLib|DXE_DRIVER UEFI_DRIVER
+
+[Sources]
+  HiiConfigHelperLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  HiiLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiHiiServicesLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiHiiConfigAccessProtocolGuid
+

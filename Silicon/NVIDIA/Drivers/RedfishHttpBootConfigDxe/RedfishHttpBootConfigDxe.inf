@@ -51,6 +51,7 @@
   HiiLib
   UefiHiiServicesLib
   NetLib
+  HiiConfigHelperLib
 
 [Protocols]
   gEfiHiiConfigAccessProtocolGuid        ## PRODUCES

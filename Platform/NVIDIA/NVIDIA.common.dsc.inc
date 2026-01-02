@@ -281,6 +281,9 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   PlatformResourceLib|Silicon/NVIDIA/Library/PlatformResourceLib/T41xPlatformResourceLib.inf
 !endif
 !endif
+  # HiiConfigHelperLib - Common HII infrastructure helpers
+  HiiConfigHelperLib|Silicon/NVIDIA/Library/HiiConfigHelperLib/HiiConfigHelperLib.inf
+
   SystemResourceLib|Silicon/NVIDIA/Library/SystemResourceLib/SystemResourceLib.inf
   GoldenRegisterLib|Silicon/NVIDIA/Library/GoldenRegisterLib/GoldenRegisterLib.inf
   GptLib|Silicon/NVIDIA/Library/GptLib/GptLib.inf

@@ -278,6 +278,11 @@
   Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/UnitTest/DeviceDiscoveryDriverLibUnitTestsHost.inf
 
   #
+  # HiiConfigHelperLib Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Library/HiiConfigHelperLib/UnitTest/HiiConfigHelperLibUnitTestsHost.inf
+
+  #
   # Platform init and ACPI orchestration Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/ConfigurationManagerData/UnitTest/ConfigurationManagerDataDxeUnitTestsHost.inf {

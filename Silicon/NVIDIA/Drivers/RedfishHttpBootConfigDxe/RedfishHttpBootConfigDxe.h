@@ -16,6 +16,7 @@
 #include <Library/HiiLib.h>
 #include <Library/UefiHiiServicesLib.h>
 #include <Library/NetLib.h>
+#include <Library/HiiConfigHelperLib.h>
 
 #include "RedfishHttpBootConfigVfrDefs.h"
 #include "RedfishHttpBootConfigFormset.h"

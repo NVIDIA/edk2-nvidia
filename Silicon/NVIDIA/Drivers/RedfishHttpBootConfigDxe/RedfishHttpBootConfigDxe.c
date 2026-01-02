@@ -21,11 +21,10 @@
 //
 // Global variables
 //
-EFI_HII_HANDLE                   mHiiHandle         = NULL;
-EFI_HANDLE                       mDriverHandle      = NULL;
-EFI_HII_CONFIG_ROUTING_PROTOCOL  *mHiiConfigRouting = NULL;
-HTTP_BOOT_URI_STORAGE            mHttpBootUriConfig;   // In-memory HII config
-CHAR16                           mHttpBootUriVarName[] = L"HttpBootUri";
+EFI_HII_HANDLE         mHiiHandle    = NULL;
+EFI_HANDLE             mDriverHandle = NULL;
+HTTP_BOOT_URI_STORAGE  mHttpBootUriConfig;   // In-memory HII config
+CHAR16                 mHttpBootUriVarName[] = L"HttpBootUri";
 
 //
 // HII Config Access Protocol instance
@@ -100,19 +99,20 @@ HttpBootConfigRouteConfig (
   }
 
   //
-  // Parse config string into in-memory structure using HII Config Routing Protocol
+  // Use helper to parse config string into in-memory structure
   //
   BufferSize = sizeof (mHttpBootUriConfig);
-  Status     = mHiiConfigRouting->ConfigToBlock (
-                                    mHiiConfigRouting,
-                                    Configuration,
-                                    (UINT8 *)&mHttpBootUriConfig,
-                                    &BufferSize,
-                                    Progress
-                                    );
+  Status     = HiiConfigConfigToBlock (
+                 &gNvidiaHttpBootConfigGuid,
+                 mHttpBootUriVarName,
+                 Configuration,
+                 &mHttpBootUriConfig,
+                 &BufferSize,
+                 Progress
+                 );
 
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: ConfigToBlock failed: %r\n", __func__, Status));
+    DEBUG ((DEBUG_ERROR, "%a: HiiConfigConfigToBlock failed: %r\n", __func__, Status));
     return Status;
   }
 
@@ -317,16 +317,18 @@ HttpBootConfigExtractConfig (
   }
 
   //
-  // Convert block to config string using HII Config Routing Protocol
+  // Use helper to convert block to config string
   //
-  Status = mHiiConfigRouting->BlockToConfig (
-                                mHiiConfigRouting,
-                                ConfigRequest,
-                                (UINT8 *)&mHttpBootUriConfig,
-                                sizeof (mHttpBootUriConfig),
-                                Results,
-                                Progress
-                                );
+  Status = HiiConfigBlockToConfig (
+             &gNvidiaHttpBootConfigGuid,
+             mHttpBootUriVarName,
+             mDriverHandle,
+             &mHttpBootUriConfig,
+             sizeof (mHttpBootUriConfig),
+             ConfigRequest,
+             Progress,
+             Results
+             );
 
   //
   // Free the allocated config header if we created one
@@ -387,17 +389,6 @@ RedfishHttpBootConfigEntryPoint (
   EFI_STATUS  Status;
 
   mDriverHandle = NULL;
-
-  // Locate HII Config Routing Protocol
-  Status = gBS->LocateProtocol (
-                  &gEfiHiiConfigRoutingProtocolGuid,
-                  NULL,
-                  (VOID **)&mHiiConfigRouting
-                  );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: Failed to locate HII Config Routing Protocol: %r\n", __func__, Status));
-    return Status;
-  }
 
   // Install Config Access Protocol on new handle
   Status = gBS->InstallMultipleProtocolInterfaces (
