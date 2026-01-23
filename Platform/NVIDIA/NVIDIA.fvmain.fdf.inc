@@ -829,6 +829,15 @@ FvNameGuid         = $(PLATFORM_GUID)
 !endif
 
   #
+  # System Info at EndOfDxe (DEBUG builds only)
+  #
+!if $(TARGET) != RELEASE
+!ifdef CONFIG_SYSTEM_INFO_AT_END_OF_DXE
+  INF Silicon/NVIDIA/Drivers/SystemInfoDxe/SystemInfoDxe.inf
+!endif
+!endif
+
+  #
   # Multiprocessor support
   #
 !ifdef CONFIG_ARM_PSCI_MP_SERVICE

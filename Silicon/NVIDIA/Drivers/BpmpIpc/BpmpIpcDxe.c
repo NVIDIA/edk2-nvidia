@@ -140,8 +140,32 @@ BpmpIpcDummyCommunicate (
   return EFI_UNSUPPORTED;
 }
 
+/**
+  Dummy GetPhandles - returns no phandles when BPMP is not present.
+
+  @param[in]     This                The instance of the NVIDIA_BPMP_IPC_PROTOCOL.
+  @param[out]    Phandles            Pointer to array to receive phandles.
+  @param[in,out] Count               On input, size of Phandles array. On output, number of phandles.
+
+  @return EFI_UNSUPPORTED           BPMP IPC is not supported on this system.
+**/
+EFI_STATUS
+BpmpIpcDummyGetPhandles (
+  IN     NVIDIA_BPMP_IPC_PROTOCOL  *This,
+  OUT    UINT32                    *Phandles OPTIONAL,
+  IN OUT UINT32                    *Count
+  )
+{
+  if (Count != NULL) {
+    *Count = 0;
+  }
+
+  return EFI_UNSUPPORTED;
+}
+
 CONST NVIDIA_BPMP_IPC_PROTOCOL  mBpmpDummyProtocol = {
-  BpmpIpcDummyCommunicate
+  BpmpIpcDummyCommunicate,
+  BpmpIpcDummyGetPhandles
 };
 
 /**

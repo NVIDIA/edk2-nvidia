@@ -1,0 +1,46 @@
+## @file
+#  System Info DXE Driver
+#
+#  This driver prints system configuration information at the EndOfDxe event.
+#  It is controlled by PCDs that are set based on KConfig options.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = SystemInfoDxe
+  FILE_GUID                      = 3A5C8E2B-7D9F-4C1E-B6A0-8E2D5F7C9B4A
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = SystemInfoDxeInitialize
+
+[Sources]
+  SystemInfoDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  ClockInfoLib
+  DebugLib
+  PcdLib
+  TegraPlatformInfoLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Guids]
+  gEfiEndOfDxeEventGroupGuid                    ## CONSUMES
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdSystemInfoAtEndOfDxe         ## CONSUMES
+  gNVIDIATokenSpaceGuid.PcdSystemInfoPrintClocks        ## CONSUMES
+
+[Depex]
+  gArmScmiClock2ProtocolGuid

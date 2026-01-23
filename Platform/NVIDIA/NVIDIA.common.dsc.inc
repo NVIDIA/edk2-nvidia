@@ -286,6 +286,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
   SystemResourceLib|Silicon/NVIDIA/Library/SystemResourceLib/SystemResourceLib.inf
   GoldenRegisterLib|Silicon/NVIDIA/Library/GoldenRegisterLib/GoldenRegisterLib.inf
+  ClockInfoLib|Silicon/NVIDIA/Library/ClockInfoLib/ClockInfoLib.inf
   GptLib|Silicon/NVIDIA/Library/GptLib/GptLib.inf
   DramCarveoutLib|Silicon/NVIDIA/Library/DramCarveoutLib/DramCarveoutLib.inf
   BootChainInfoLib|Silicon/NVIDIA/Library/BootChainInfoLib/BootChainInfoLib.inf
@@ -762,6 +763,14 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !ifdef CONFIG_MEMORY_TEST
   #Memory test supported
   gNVIDIATokenSpaceGuid.PcdMemoryTestsSupported|TRUE
+!endif
+
+# System Info at EndOfDxe
+!ifdef CONFIG_SYSTEM_INFO_AT_END_OF_DXE
+  gNVIDIATokenSpaceGuid.PcdSystemInfoAtEndOfDxe|TRUE
+!endif
+!ifdef CONFIG_SYSTEM_INFO_CLOCK
+  gNVIDIATokenSpaceGuid.PcdSystemInfoPrintClocks|TRUE
 !endif
 
 !ifdef CONFIG_PCIE_IGNORE_IO_BAR
@@ -2787,6 +2796,15 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   #
   Silicon/NVIDIA/Drivers/EFuseDxe/EFuseDxe.inf
 
+
+  #
+  # System Info at EndOfDxe (DEBUG builds only)
+  #
+!if $(TARGET) != RELEASE
+!ifdef CONFIG_SYSTEM_INFO_AT_END_OF_DXE
+  Silicon/NVIDIA/Drivers/SystemInfoDxe/SystemInfoDxe.inf
+!endif
+!endif
 
   #
   # L4T launcher

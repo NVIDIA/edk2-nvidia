@@ -1,7 +1,7 @@
 /** @file
   BPMP IPC Protocol
 
-  SPDX-FileCopyrightText: Copyright (c) 2018-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2018-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -14,7 +14,7 @@
 
 #define NVIDIA_BPMP_IPC_PROTOCOL_GUID \
   { \
-  0x2b560a1f, 0x8e7b, 0x45a0, { 0x96, 0x8f, 0x7c, 0xa8, 0x2b, 0xd2, 0xb5, 0x99 } \
+  0x3c671b30, 0x9f8c, 0x46b1, { 0xa7, 0x90, 0x8d, 0xb9, 0x3c, 0xe3, 0xc6, 0xaa } \
   }
 
 #define BPMP_RESPONSE_TIMEOUT_US  100000
@@ -160,9 +160,30 @@ EFI_STATUS
   IN  INT32                      *MessageError OPTIONAL
   );
 
+/**
+  This function returns the BPMP phandles for all sockets in the system.
+
+  @param[in]     This                The instance of the NVIDIA_BPMP_IPC_PROTOCOL.
+  @param[out]    Phandles            Pointer to array to receive phandles. If NULL, only Count is returned.
+  @param[in,out] Count               On input, size of Phandles array. On output, number of phandles available.
+
+  @return EFI_SUCCESS               Phandles returned successfully.
+  @return EFI_BUFFER_TOO_SMALL      Phandles array too small, Count updated with required size.
+  @return EFI_INVALID_PARAMETER     Count is NULL.
+  @return EFI_UNSUPPORTED           BPMP IPC is not supported on this system.
+**/
+typedef
+EFI_STATUS
+(EFIAPI *BPMP_IPC_GET_PHANDLES)(
+  IN     NVIDIA_BPMP_IPC_PROTOCOL  *This,
+  OUT    UINT32                    *Phandles OPTIONAL,
+  IN OUT UINT32                    *Count
+  );
+
 /// NVIDIA_BPMP_IPC_PROTOCOL protocol structure.
 struct _NVIDIA_BPMP_IPC_PROTOCOL {
-  BPMP_IPC_COMMUNICATE    Communicate;
+  BPMP_IPC_COMMUNICATE     Communicate;
+  BPMP_IPC_GET_PHANDLES    GetPhandles;
 };
 
 extern EFI_GUID  gNVIDIABpmpIpcProtocolGuid;

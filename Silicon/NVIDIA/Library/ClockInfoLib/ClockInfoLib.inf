@@ -1,0 +1,40 @@
+## @file
+#  Clock Information Library
+#
+#  This library provides functions to enumerate and display clock information
+#  using the SCMI Clock2 Protocol.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010019
+  BASE_NAME                      = ClockInfoLib
+  FILE_GUID                      = 7E8B4A3F-9C2D-4E1B-A5F0-6D8C7B9E0A12
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = ClockInfoLib|DXE_DRIVER UEFI_APPLICATION UEFI_DRIVER
+
+[Sources]
+  ClockInfoLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gArmScmiClock2ProtocolGuid                    ## CONSUMES
+  gNVIDIABpmpIpcProtocolGuid                    ## CONSUMES
+  gNVIDIAClockParentsProtocolGuid               ## CONSUMES

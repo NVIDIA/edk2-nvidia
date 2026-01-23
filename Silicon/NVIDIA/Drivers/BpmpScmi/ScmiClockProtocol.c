@@ -1,7 +1,7 @@
 /** @file
 
   Copyright (c) 2017-2018, Arm Limited. All rights reserved.
-  Copyright (c) 2018-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2018-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -92,10 +92,39 @@ ClockGetTotalClocks (
 {
   EFI_STATUS          Status;
   BPMP_CLOCK_REQUEST  Request;
+  UINT32              PrimaryPhandle;
+  UINT32              PhandleCount;
+  UINT32              *Phandles;
 
   if ((This == NULL) || (TotalClocks == NULL)) {
     return EFI_INVALID_PARAMETER;
   }
+
+  //
+  // Get BPMP phandle count
+  //
+  PhandleCount = 0;
+  Status       = mBpmpIpcProtocol->GetPhandles (mBpmpIpcProtocol, NULL, &PhandleCount);
+  if (EFI_ERROR (Status) || (PhandleCount == 0)) {
+    return EFI_NOT_FOUND;
+  }
+
+  //
+  // Allocate buffer and get phandles
+  //
+  Phandles = AllocatePool (PhandleCount * sizeof (UINT32));
+  if (Phandles == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = mBpmpIpcProtocol->GetPhandles (mBpmpIpcProtocol, Phandles, &PhandleCount);
+  if (EFI_ERROR (Status)) {
+    FreePool (Phandles);
+    return Status;
+  }
+
+  PrimaryPhandle = Phandles[0];
+  FreePool (Phandles);
 
   Request.Subcommand = ClockSubcommandGetMaxClockId;
   Request.ClockId    = 0;
@@ -103,7 +132,7 @@ ClockGetTotalClocks (
   Status = mBpmpIpcProtocol->Communicate (
                                mBpmpIpcProtocol,
                                NULL,
-                               0,
+                               PrimaryPhandle,
                                MRQ_CLK,
                                (VOID *)&Request,
                                sizeof (UINT32),
@@ -112,7 +141,7 @@ ClockGetTotalClocks (
                                NULL
                                );
   if (!EFI_ERROR (Status)) {
-    *TotalClocks = ((*TotalClocks) *  PcdGet32 (PcdTegraMaxSockets)) + 1;
+    *TotalClocks = ((*TotalClocks) * PcdGet32 (PcdTegraMaxSockets)) + 1;
   }
 
   if (*TotalClocks > SCMI_CLOCK_PROTOCOL_NUM_CLOCKS_MASK) {

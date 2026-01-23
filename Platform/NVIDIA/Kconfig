@@ -1304,6 +1304,37 @@ menu "Debug Options"
       endif
     endmenu
   endif
+
+  config SYSTEM_INFO_AT_END_OF_DXE
+    bool "Print system info at EndOfDxe"
+    default y if BUILD_DATACENTER
+    help
+      Print system configuration information at the End of DXE event.
+      This is useful for debugging and validation of system state before
+      handing off to the OS.
+
+  if SYSTEM_INFO_AT_END_OF_DXE
+    menu "System Info Options"
+      config SYSTEM_INFO_CLOCK
+        bool "Print clock frequencies"
+        default y
+        help
+          Print all clock frequencies at EndOfDxe.
+
+      # Future options:
+      # config SYSTEM_INFO_MEMORY
+      #   bool "Print memory configuration"
+      #   default y
+      #   help
+      #     Print memory configuration at EndOfDxe.
+
+      # config SYSTEM_INFO_PCIE
+      #   bool "Print PCIe topology"
+      #   default n
+      #   help
+      #     Print PCIe topology at EndOfDxe.
+    endmenu
+  endif
 endmenu
 
 config DEFAULT_FIRMWARE_MANAGEMENT_DIRECT

@@ -564,6 +564,51 @@ InitializeIvcChannel (
 }
 
 /**
+  This function returns the BPMP phandles for all sockets in the system.
+
+  @param[in]     This                The instance of the NVIDIA_BPMP_IPC_PROTOCOL.
+  @param[out]    Phandles            Pointer to array to receive phandles. If NULL, only Count is returned.
+  @param[in,out] Count               On input, size of Phandles array. On output, number of phandles available.
+
+  @return EFI_SUCCESS               Phandles returned successfully.
+  @return EFI_BUFFER_TOO_SMALL      Phandles array too small, Count updated with required size.
+  @return EFI_INVALID_PARAMETER     Count is NULL.
+**/
+EFI_STATUS
+BpmpIpcGetPhandles (
+  IN     NVIDIA_BPMP_IPC_PROTOCOL  *This,
+  OUT    UINT32                    *Phandles OPTIONAL,
+  IN OUT UINT32                    *Count
+  )
+{
+  NVIDIA_BPMP_IPC_PRIVATE_DATA  *PrivateData;
+  UINT32                        Index;
+
+  if ((This == NULL) || (Count == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  PrivateData = BPMP_IPC_PRIVATE_DATA_FROM_THIS (This);
+
+  if (Phandles == NULL) {
+    *Count = PrivateData->DeviceCount;
+    return EFI_SUCCESS;
+  }
+
+  if (*Count < PrivateData->DeviceCount) {
+    *Count = PrivateData->DeviceCount;
+    return EFI_BUFFER_TOO_SMALL;
+  }
+
+  for (Index = 0; Index < PrivateData->DeviceCount; Index++) {
+    Phandles[Index] = PrivateData->Channels[Index].BpmpPhandle;
+  }
+
+  *Count = PrivateData->DeviceCount;
+  return EFI_SUCCESS;
+}
+
+/**
   This routine starts the BmpIpc protocol on the device.
 
   @param BpmpNodeInfo             A pointer to BPMP device tree node info.
@@ -605,10 +650,11 @@ BpmpIpcProtocolInit (
   }
 
   PrivateData->Signature                   = BPMP_IPC_SIGNATURE;
-  PrivateData->ProtocolInstalled           = TRUE; // TODO: check usage
+  PrivateData->ProtocolInstalled           = TRUE;  // TODO: check usage
   PrivateData->DriverBindingHandle         = NULL;
   PrivateData->BpmpIpcProtocol.Communicate = BpmpIpcCommunicate;
-  PrivateData->Controller                  = DeviceHandle; // TODO: Move to the end.
+  PrivateData->BpmpIpcProtocol.GetPhandles = BpmpIpcGetPhandles;
+  PrivateData->Controller                  = DeviceHandle;  // TODO: Move to the end.
   PrivateData->DeviceCount                 = BpmpDeviceCount;
 
   PrivateData->Channels = AllocateZeroPool (sizeof (NVIDIA_BPMP_MRQ_CHANNEL) * BpmpDeviceCount);
