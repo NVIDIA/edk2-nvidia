@@ -588,6 +588,52 @@ ExitBuildNsCommBufHob:
 }
 
 /*
+ * Build a HOB list of the TPM CRB Buffer.
+ *
+ * @param  [in] TpmCrbBufBase        Base address of the TPM CRB Buffer.
+ * @param  [in] TpmCrbBufSize        Size of the TPM CRB Buffer.
+ * @retval EFI_SUCCESS              Successfully built the TpmCrbBuf HOB.
+ * @retval EFI_OUT_OF_RESOURCES     Failed to allocate memory for the TpmCrbBuf HOB.
+ */
+STATIC
+EFI_STATUS
+BuildTpmCrbBufHob (
+  IN UINT64  TpmCrbBufBase,
+  IN UINT64  TpmCrbBufSize
+  )
+{
+  EFI_STATUS            Status = EFI_SUCCESS;
+  EFI_MMRAM_DESCRIPTOR  *TpmCrbBufMmramRange;
+
+  TpmCrbBufMmramRange = (EFI_MMRAM_DESCRIPTOR *)BuildGuidHob (
+                                                  &gNVIDIATpmCrbBufferGuid,
+                                                  sizeof (EFI_MMRAM_DESCRIPTOR)
+                                                  );
+  if (TpmCrbBufMmramRange == NULL) {
+    DEBUG ((DEBUG_ERROR, "Failed to build TpmCrbBufMmramRange\r\n"));
+    Status = EFI_OUT_OF_RESOURCES;
+    goto ExitBuildTpmCrbBufHob;
+  }
+
+  TpmCrbBufMmramRange[0].PhysicalStart = TpmCrbBufBase;
+  TpmCrbBufMmramRange[0].CpuStart      = TpmCrbBufBase;
+  TpmCrbBufMmramRange[0].PhysicalSize  = TpmCrbBufSize;
+  TpmCrbBufMmramRange[0].RegionState   = EFI_CACHEABLE | EFI_ALLOCATED;
+
+  DEBUG ((
+    DEBUG_INFO,
+    "TpmCrbBufMmramRange[0]: %lx, %lx, %lx, %lx\r\n",
+    TpmCrbBufMmramRange[0].PhysicalStart,
+    TpmCrbBufMmramRange[0].CpuStart,
+    TpmCrbBufMmramRange[0].PhysicalSize,
+    TpmCrbBufMmramRange[0].RegionState
+    ));
+
+ExitBuildTpmCrbBufHob:
+  return Status;
+}
+
+/*
  * Build a HOB list of the mmram ranges.
  *
  * @param  [in] SpImageBase          Base address of the SP image.
@@ -831,17 +877,19 @@ CreateHobListFromBootInfo (
   )
 {
   EFI_HOB_HANDOFF_INFO_TABLE  *HobStart;
-  UINT64                      SpImageBase     = 0;
-  UINT64                      SpMemBase       = 0;
-  UINT64                      SpMemLimit      = 0;
-  UINT64                      SpHeapBase      = 0;
-  UINT64                      SpHeapSize      = 0;
-  EFI_STATUS                  Status          = EFI_SUCCESS;
-  UINTN                       NsCommBufBase   = 0;
-  UINTN                       NsCommBufSize   = 0;
-  UINTN                       SpSharedBufBase = 0;
-  UINTN                       SpSharedBufSize = 0;
-  UINT64                      SpImageSize     = 0;
+  UINT64                      SpImageBase        = 0;
+  UINT64                      SpMemBase          = 0;
+  UINT64                      SpMemLimit         = 0;
+  UINT64                      SpHeapBase         = 0;
+  UINT64                      SpHeapSize         = 0;
+  EFI_STATUS                  Status             = EFI_SUCCESS;
+  UINTN                       NsCommBufBase      = 0;
+  UINTN                       NsCommBufSize      = 0;
+  UINTN                       SpSharedBufBase    = 0;
+  UINTN                       SpSharedBufSize    = 0;
+  UINT64                      SpImageSize        = 0;
+  UINTN                       NsTpmCrbBufferBase = 0;
+  UINTN                       NsTpmCrbBufferSize = 0;
 
   DEBUG ((DEBUG_INFO, "Creating HobList from BootInfo. DTBAddress: %lx, TotalSPMemorySize: %lx\r\n", DTBAddress, TotalSPMemorySize));
 
@@ -869,9 +917,12 @@ CreateHobListFromBootInfo (
   ASSERT_EFI_ERROR (Status);
   Status = GetRegionInfo (DTBAddress, "stmmsec-memory", &SpSharedBufBase, &SpSharedBufSize);
   ASSERT_EFI_ERROR (Status);
+  Status = GetRegionInfo (DTBAddress, "tpmcrb-memory", &NsTpmCrbBufferBase, &NsTpmCrbBufferSize);
+  ASSERT_EFI_ERROR (Status);
 
   DEBUG ((DEBUG_INFO, "NsCommBufBase: %lx, NsCommBufSize: %lx\r\n", NsCommBufBase, NsCommBufSize));
   DEBUG ((DEBUG_INFO, "SpSharedBufBase: %lx, SpSharedBufSize: %lx\r\n", SpSharedBufBase, SpSharedBufSize));
+  DEBUG ((DEBUG_INFO, "NsTpmCrbBufferBase: %lx, NsTpmCrbBufferSize: %lx\r\n", NsTpmCrbBufferBase, NsTpmCrbBufferSize));
 
   /*
    * Make the SP heap region RW-XN. Don't use the StandaloneMMULib as it seems to
@@ -916,6 +967,13 @@ CreateHobListFromBootInfo (
   Status = BuildNsCommBufHob (NsCommBufBase, NsCommBufSize);
   ASSERT_EFI_ERROR (Status);
   DEBUG ((DEBUG_INFO, "NsCommBufHob built\r\n"));
+
+  /*
+   * Build a TPM CRB Buffer HOB
+   */
+  Status = BuildTpmCrbBufHob (NsTpmCrbBufferBase, NsTpmCrbBufferSize);
+  ASSERT_EFI_ERROR (Status);
+  DEBUG ((DEBUG_INFO, "TpmCrbBufHob built\r\n"));
 
   /*
    * Build a MMRAM Ranges HOB for the memory allocator library.

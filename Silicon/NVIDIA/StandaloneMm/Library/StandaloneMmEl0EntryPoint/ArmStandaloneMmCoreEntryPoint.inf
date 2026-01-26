@@ -56,6 +56,7 @@
   gMpInformationHobGuid
   gEfiMmPeiMmramMemoryReserveGuid
   gEfiStandaloneMmNonSecureBufferGuid
+  gNVIDIATpmCrbBufferGuid
   gEfiHobListGuid
   gEfiMmCommunicateHeaderV3Guid
   gArmStandaloneMmDeviceMemoryRegions
