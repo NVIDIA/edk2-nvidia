@@ -1,13 +1,13 @@
 /** @file
 
-  Copyright (c) 2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
 
-#ifndef __TPM2_DXE_H__
-#define __TPM2_DXE_H__
+#ifndef __TPM2_PRIVATE_H__
+#define __TPM2_PRIVATE_H__
 
 #define TPM2_SIGNATURE  SIGNATURE_32('T','P','M','S')
 

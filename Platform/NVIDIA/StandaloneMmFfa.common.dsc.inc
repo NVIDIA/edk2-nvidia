@@ -135,6 +135,11 @@
   #
   Silicon/NVIDIA/Drivers/TegraGpio/TegraGpioStandaloneMm.inf
 
+  #
+  # TPM2 Driver
+  #
+  Silicon/NVIDIA/Drivers/Tpm2Dxe/Tpm2StandaloneMm.inf
+
 
 [Components.AARCH64]
 

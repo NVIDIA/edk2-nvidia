@@ -37,3 +37,8 @@
   # MM Variable Driver
   #
   INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableStandaloneMm.inf
+
+  #
+  # TPM2 Drivers
+  #
+  INF Silicon/NVIDIA/Drivers/Tpm2Dxe/Tpm2StandaloneMm.inf

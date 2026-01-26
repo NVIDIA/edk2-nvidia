@@ -30,7 +30,7 @@
 #include <Protocol/QspiController.h>
 #include <Protocol/Tpm2.h>
 
-#include "Tpm2Dxe.h"
+#include "Tpm2Internal.h"
 
 CONST CHAR8  *TpmCompatibilityMap[] = {
   "tcg,tpm_tis-spi",

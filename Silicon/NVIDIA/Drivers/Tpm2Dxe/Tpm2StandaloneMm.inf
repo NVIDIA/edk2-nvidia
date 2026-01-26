@@ -1,0 +1,52 @@
+#/** @file
+#
+#  TPM2 Driver in Standalone MM image
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = Tpm2StandaloneMm
+  FILE_GUID                      = 2b8c7890-4b3f-11ed-b92a-937cfb0ec123
+  MODULE_TYPE                    = MM_STANDALONE
+  VERSION_STRING                 = 1.0
+  PI_SPECIFICATION_VERSION       = 0x00010032
+  ENTRY_POINT                    = Tpm2StMmInitialize
+
+[Sources.common]
+  Tpm2StandaloneMm.c
+  Tpm2Internal.h
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  SecurityPkg/SecurityPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  TimerLib
+  MemoryAllocationLib
+  HobLib
+  MmServicesTableLib
+  StandaloneMmDriverEntryPoint
+  StandaloneMmOpteeLib
+
+[Protocols]
+  gNVIDIAQspiControllerProtocolGuid  ## CONSUMES
+  gNVIDIASocketIdProtocolGuid        ## CONSUMES
+  gNVIDIATpm2ProtocolGuid            ## PRODUCES
+
+[Depex]
+  gNVIDIAQspiControllerProtocolGuid AND
+  gNVIDIASocketIdProtocolGuid
+
