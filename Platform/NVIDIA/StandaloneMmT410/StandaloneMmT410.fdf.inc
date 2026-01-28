@@ -15,6 +15,11 @@
 
   INF Silicon/NVIDIA/StandaloneMm/Drivers/StandaloneMmGetBuffers/StandaloneMmGetBuffers.inf
 
+  #
+  # PSC Mailbox Driver
+  #
+  INF Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/PscMailboxStmm.inf
+
 
 ################################################################################
 #

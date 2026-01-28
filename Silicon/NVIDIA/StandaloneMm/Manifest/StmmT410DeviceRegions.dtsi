@@ -55,3 +55,15 @@ sysram-pt {
   pages-count  = < 16 >;                   // 64kb
   attributes   = < 0x9 >;                  // non-secure ro
 };
+
+psc-mbox15-socket0 {                        // aka mbox GP2
+  base-address = < 0x0000fe14 0x02100000 >;
+  pages-count  = < 16 >;                    // 64KB
+  attributes   = < 0x3 >;                   // read-write
+};
+
+psc-mbox15-socket1 {                        // aka mbox GP2
+  base-address = < 0x0000fe54 0x02100000 >;
+  pages-count  = < 16 >;                    // 64KB
+  attributes   = < 0x3 >;                   // read-write
+};

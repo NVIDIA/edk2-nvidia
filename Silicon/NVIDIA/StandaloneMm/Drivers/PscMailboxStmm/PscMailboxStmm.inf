@@ -1,0 +1,46 @@
+#/** @file
+#
+#  PSC Mailbox Driver in Standalone MM
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#**/
+
+[Defines]
+  INF_VERSION                 = 0x00010005
+  BASE_NAME                   = PscMailboxStmm
+  FILE_GUID                   = 8f9d7b64-c69a-4e3a-9d8d-8f73b1a28b31
+  MODULE_TYPE                 = MM_STANDALONE
+  VERSION_STRING              = 1.0
+  PI_SPECIFICATION_VERSION    = 0x00010032
+  ENTRY_POINT                 = PscMailboxStMmInitialize
+
+[Sources.common]
+  PscMailboxStmm.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  StandaloneMmDriverEntryPoint
+  StandaloneMmOpteeLib
+  TimerLib
+
+[Protocols]
+  gNVIDIAPscMailboxProtocolGuid
+  gNVIDIASocketIdProtocolGuid
+
+[Depex]
+  TRUE
+
