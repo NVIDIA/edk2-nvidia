@@ -483,6 +483,7 @@ FvNameGuid         = $(PLATFORM_GUID)
   # GH100 GPU Driver
   #
   INF Silicon/NVIDIA/Server/TH500/Drivers/TH500GpuDxe/TH500GpuDxe.inf
+  INF Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwMmDxe.inf
 !endif
 
 !ifdef CONFIG_SOC_T24X

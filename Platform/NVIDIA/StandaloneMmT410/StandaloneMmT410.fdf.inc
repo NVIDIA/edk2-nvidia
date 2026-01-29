@@ -19,6 +19,7 @@
   # PSC Mailbox Driver
   #
   INF Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/PscMailboxStmm.inf
+  INF Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwStandaloneMm.inf
 
 
 ################################################################################

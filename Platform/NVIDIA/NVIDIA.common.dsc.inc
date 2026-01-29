@@ -280,6 +280,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 !ifdef CONFIG_BOOT_FDT_SUPPORT
   PlatformResourceLib|Silicon/NVIDIA/Library/PlatformResourceLib/T41xPlatformResourceLib.inf
 !endif
+  PscFwLib|Silicon/NVIDIA/Library/PscFwLib/PscFwLib.inf
 !endif
   # HiiConfigHelperLib - Common HII infrastructure helpers
   HiiConfigHelperLib|Silicon/NVIDIA/Library/HiiConfigHelperLib/HiiConfigHelperLib.inf
@@ -2520,6 +2521,7 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   # GH100 GPU Driver
   #
   Silicon/NVIDIA/Server/TH500/Drivers/TH500GpuDxe/TH500GpuDxe.inf
+  Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwMmDxe.inf
 !endif
 
 !ifdef CONFIG_SOC_T24X

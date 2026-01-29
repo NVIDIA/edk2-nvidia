@@ -1,0 +1,45 @@
+## @file
+#
+#  PSC FW protocol standalone MM handler
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = PscFwStandaloneMm
+  FILE_GUID                      = 7a0a4b8f-7e92-4b5b-a2df-4e6c2a3f9c10
+  MODULE_TYPE                    = MM_STANDALONE
+  VERSION_STRING                 = 1.0
+  PI_SPECIFICATION_VERSION       = 0x00010032
+  ENTRY_POINT                    = PscFwStandaloneMmInitialize
+
+[Sources.common]
+  PscFwStandaloneMm.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  StandaloneMmDriverEntryPoint
+  StandaloneMmOpteeLib
+
+[Protocols]
+  gNVIDIAPscFwProtocolGuid
+  gNVIDIAPscMailboxProtocolGuid
+  gNVIDIASocketIdProtocolGuid        ## CONSUMES
+
+[Depex]
+  TRUE

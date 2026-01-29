@@ -555,6 +555,21 @@
       gArmPlatformTokenSpaceGuid.PL011UartClkInHz|0x00000000
   }
 
+  #
+  # PSC FW Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Library/PscFwLib/UnitTest/PscFwLibUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/PscFwMmDxe/UnitTest/PscFwMmDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/PscFwMmDxe/UnitTest/PscFwStandaloneMmUnitTestsHost.inf
+
 
 [PcdsDynamicDefault]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableSize|0x00010000

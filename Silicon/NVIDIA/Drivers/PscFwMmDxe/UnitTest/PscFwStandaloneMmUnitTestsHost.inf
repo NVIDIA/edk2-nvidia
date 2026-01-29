@@ -1,0 +1,38 @@
+## @file
+# Host-based unit tests for PscFwStandaloneMm.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = PscFwStandaloneMmUnitTestsHost
+  FILE_GUID      = 97e8a851-2110-4d98-b7d4-b7a31cc6aa38
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  PscFwStandaloneMmUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  PrintLib
+  UnitTestLib
+
+[Protocols]
+  gNVIDIAPscFwProtocolGuid
+  gNVIDIAPscMailboxProtocolGuid
+  gNVIDIASocketIdProtocolGuid

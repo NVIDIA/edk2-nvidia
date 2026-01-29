@@ -1,0 +1,43 @@
+## @file
+#
+#  PSC FW protocol over MM communication DXE runtime driver
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 1.25
+  BASE_NAME                      = PscFwMmDxe
+  FILE_GUID                      = 2b9f3d1a-d1b5-4e5c-9db2-5cf3a2e2b4c1
+  MODULE_TYPE                    = DXE_RUNTIME_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PscFwMmDxeInitialize
+
+[Sources.common]
+  PscFwMmDxe.c
+  PscFwMmComm.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseMemoryLib
+  DebugLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiRuntimeLib
+  MemoryAllocationLib
+  PscFwLib
+  TegraPlatformInfoLib
+
+[Protocols]
+  gNVIDIAPscFwProtocolGuid              ## PRODUCES
+  gEfiMmCommunication2ProtocolGuid      ## CONSUMES
+
+[Depex]
+  gEfiMmCommunication2ProtocolGuid

@@ -131,6 +131,7 @@
   # PSC Mailbox Driver
   #
   Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/PscMailboxStmm.inf
+  Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwStandaloneMm.inf
 
 [Components.AARCH64]
   ArmPkg/Drivers/StandaloneMmCpu/StandaloneMmCpu.inf

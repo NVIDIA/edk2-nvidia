@@ -32,14 +32,15 @@
 #define PSC_OEM_FW_COMPONENT_ID  0x0201            // SBIOS_FW component
 
 #define PSC_FW_VERSION_INFO_STRING_MAX_LENGTH  255
-#define PSC_FW_VERSION_INFO_SIZE_MAX           (OFFSET_OF (PSC_FW_VERSION_INFO, ActiveVersionString) + PSC_FW_VERSION_INFO_STRING_MAX_LENGTH)
 
-// firmware version info that PSC puts into carveout memory for the get fw version command
+#define PSC_FW_MEASUREMENT_DATA_MAX  (30 * 1024)
+
+// firmware version info
 typedef struct {
   UINT32    ActiveComparisonStamp;
   CHAR8     ActiveReleaseDate[8];
   UINT32    ActiveVersionStringLength;
-  CHAR8     ActiveVersionString[1];
+  CHAR8     ActiveVersionString[PSC_FW_VERSION_INFO_STRING_MAX_LENGTH];
 } PSC_FW_VERSION_INFO;
 
 // raw mailbox command and response registers
