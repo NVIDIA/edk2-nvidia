@@ -756,7 +756,7 @@ T410GetActiveBootChain (
   Validate Active Boot Chain
 
 **/
-EFI_STATUS
+VOID
 EFIAPI
 ValidateActiveBootChain (
   VOID
@@ -777,8 +777,8 @@ ValidateActiveBootChain (
   {
     PlatformResourceInfo = (TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob);
   } else {
-    DEBUG ((DEBUG_ERROR, "Failed to get PlatformResourceInfo\n"));
-    return EFI_NOT_FOUND;
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get PlatformResourceInfo\n", __FUNCTION__));
+    return;
   }
 
   FdtBase = PlatformResourceInfo->ResourceInfo->FdtCarveoutRegion.MemoryBaseAddress;
@@ -804,8 +804,6 @@ ValidateActiveBootChain (
       BOOT_CHAIN_GOOD
       );
   }
-
-  return EFI_SUCCESS;
 }
 
 /**

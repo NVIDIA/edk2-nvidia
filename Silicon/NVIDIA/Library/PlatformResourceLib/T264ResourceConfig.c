@@ -862,7 +862,7 @@ T264GetActiveBootChain (
   Validate Active Boot Chain
 
 **/
-EFI_STATUS
+VOID
 EFIAPI
 ValidateActiveBootChain (
   VOID
@@ -888,7 +888,7 @@ ValidateActiveBootChain (
     Status = T264GetActiveBootChain (Socket, &BootChain);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: GetActiveBootChain socket %u failed: %r\n", __FUNCTION__, Socket, Status));
-      return Status;
+      return;
     }
 
     // set all BR chain status bits to GOOD
@@ -907,8 +907,6 @@ ValidateActiveBootChain (
       T264_BOOT_CHAIN_STATUS_GOOD
       );
   }
-
-  return EFI_SUCCESS;
 }
 
 /**

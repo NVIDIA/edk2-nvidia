@@ -938,7 +938,7 @@ TH500SetBootChainState (
   Validate Active Boot Chain
 
 **/
-EFI_STATUS
+VOID
 EFIAPI
 ValidateActiveBootChain (
   VOID
@@ -960,13 +960,13 @@ ValidateActiveBootChain (
   Status = TH500GetActiveBootChain (CpuBootloaderAddress, TH500_PRIMARY_SOCKET, &BootChain);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: get boot chain failed: %r\n", __FUNCTION__, Status));
-    return Status;
+    return;
   }
 
   Status = ErotLibInit ();
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: lib init error: %r\n", __FUNCTION__, Status));
-    return Status;
+    return;
   }
 
   SocketMask = SocGetSocketMask (CpuBootloaderAddress);
@@ -982,8 +982,6 @@ ValidateActiveBootChain (
       DEBUG ((DEBUG_ERROR, "BootComplete successful, socket %u\n", Socket));
     }
   }
-
-  return EFI_SUCCESS;
 }
 
 /**

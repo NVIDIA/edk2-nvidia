@@ -621,7 +621,8 @@ T234GetActiveBootChain (
   Validate Active Boot Chain
 
 **/
-EFI_STATUS
+VOID
+EFIAPI
 ValidateActiveBootChain (
   VOID
   )
@@ -634,7 +635,8 @@ ValidateActiveBootChain (
 
   Status = T234GetActiveBootChain (CpuBootloaderAddress, &BootChain);
   if (EFI_ERROR (Status)) {
-    return Status;
+    DEBUG ((DEBUG_ERROR, "%a: GetActiveBootChain failed: %r\n", __FUNCTION__, Status));
+    return;
   }
 
   MmioBitFieldWrite32 (
@@ -643,8 +645,6 @@ ValidateActiveBootChain (
     BootChain,
     BOOT_CHAIN_GOOD
     );
-
-  return EFI_SUCCESS;
 }
 
 /**

@@ -2,7 +2,7 @@
 
   Platform Resource Lib stubs for host based tests
 
-  Copyright (c) 2022-2023 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -135,13 +135,12 @@ MockGetActiveBootChain (
   will_return (GetActiveBootChain, ReturnBootChain);
 }
 
-EFI_STATUS
+VOID
 EFIAPI
 ValidateActiveBootChain (
   VOID
   )
 {
-  return EFI_SUCCESS;
 }
 
 EFI_STATUS

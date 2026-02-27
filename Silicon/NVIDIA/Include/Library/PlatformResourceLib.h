@@ -278,7 +278,7 @@ GetGRBlobBaseAddress (
   Validate Active Boot Chain
 
 **/
-EFI_STATUS
+VOID
 EFIAPI
 ValidateActiveBootChain (
   VOID
