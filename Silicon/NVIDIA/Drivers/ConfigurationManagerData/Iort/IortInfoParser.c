@@ -13,6 +13,7 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DxeServicesTableLib.h>
+#include <Library/IoLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/DtPlatformDtbLoaderLib.h>
@@ -23,6 +24,12 @@
 #include <Library/TegraPlatformInfoLib.h>
 
 #include "ConfigurationIortPrivate.h"
+
+#define ARM_SMMU_V3_IDR0                    0x0
+#define ARM_SMMU_V3_IDR0_HTTU_SHIFT         6
+#define ARM_SMMU_V3_IDR0_HTTU_MASK          (0x3UL << ARM_SMMU_V3_IDR0_HTTU_SHIFT)
+#define ARM_SMMU_V3_IDR0_HTTU_ACCESS        1
+#define ARM_SMMU_V3_IDR0_HTTU_ACCESS_DIRTY  2
 
 #define for_each_list_entry(tmp, list)       \
         for (tmp = GetFirstNode (list);      \
@@ -1129,6 +1136,7 @@ SetupIortNodeForSmmuV3 (
   )
 {
   EFI_STATUS                         Status;
+  EFI_STATUS                         MmioStatus;
   CM_ARM_SMMUV3_NODE                 *IortNode;
   UINT32                             InterruptId;
   UINT32                             NumberOfInterrupts;
@@ -1138,6 +1146,9 @@ SetupIortNodeForSmmuV3 (
   TEGRA_PLATFORM_TYPE                PlatformType;
   INT32                              FwUefiNodeOffset;
   UINT32                             QuirkIndex;
+  UINT32                             Idr0;
+  UINT32                             HttuCap;
+  BOOLEAN                            MemorySpaceAdded;
 
   IortNode = PropNode->IortNode;
   if (IortNode->Token != CM_NULL_TOKEN) {
@@ -1216,6 +1227,51 @@ SetupIortNodeForSmmuV3 (
             ));
         }
       }
+    }
+  }
+
+  MemorySpaceAdded = FALSE;
+  MmioStatus       = gDS->AddMemorySpace (
+                            EfiGcdMemoryTypeMemoryMappedIo,
+                            IortNode->BaseAddress,
+                            PropNode->RegArray[0].Size,
+                            EFI_MEMORY_UC
+                            );
+  if (EFI_ERROR (MmioStatus) && (MmioStatus != EFI_ACCESS_DENIED)) {
+    DEBUG ((DEBUG_WARN, "%a: Failed to AddMemorySpace for SMMU @ 0x%llx: %r\n", __FUNCTION__, IortNode->BaseAddress, MmioStatus));
+  } else {
+    if (!EFI_ERROR (MmioStatus)) {
+      MemorySpaceAdded = TRUE;
+    }
+
+    MmioStatus = gDS->SetMemorySpaceAttributes (
+                        IortNode->BaseAddress,
+                        PropNode->RegArray[0].Size,
+                        EFI_MEMORY_UC
+                        );
+    if (EFI_ERROR (MmioStatus)) {
+      DEBUG ((DEBUG_WARN, "%a: Failed to SetMemorySpaceAttributes for SMMU @ 0x%llx: %r\n", __FUNCTION__, IortNode->BaseAddress, MmioStatus));
+    } else {
+      Idr0    = MmioRead32 ((UINTN)IortNode->BaseAddress + ARM_SMMU_V3_IDR0);
+      HttuCap = (Idr0 & ARM_SMMU_V3_IDR0_HTTU_MASK) >> ARM_SMMU_V3_IDR0_HTTU_SHIFT;
+      DEBUG ((DEBUG_ERROR, "%a: SMMU @ 0x%llx IDR0=0x%x HTTU=%u\n", __FUNCTION__, IortNode->BaseAddress, Idr0, HttuCap));
+      switch (HttuCap) {
+        case ARM_SMMU_V3_IDR0_HTTU_ACCESS_DIRTY:
+          IortNode->Flags |= EFI_ACPI_IORT_SMMUv3_FLAG_HTTU_OVERRIDE_DS;
+          DEBUG ((DEBUG_ERROR, "%a: SMMU @ 0x%llx setting HTTU override Access+Dirty (Flags=0x%x)\n", __FUNCTION__, IortNode->BaseAddress, IortNode->Flags));
+          break;
+        case ARM_SMMU_V3_IDR0_HTTU_ACCESS:
+          IortNode->Flags |= EFI_ACPI_IORT_SMMUv3_FLAG_HTTU_OVERRIDE;
+          DEBUG ((DEBUG_ERROR, "%a: SMMU @ 0x%llx setting HTTU override Access (Flags=0x%x)\n", __FUNCTION__, IortNode->BaseAddress, IortNode->Flags));
+          break;
+        default:
+          DEBUG ((DEBUG_ERROR, "%a: SMMU @ 0x%llx no HTTU support\n", __FUNCTION__, IortNode->BaseAddress));
+          break;
+      }
+    }
+
+    if (MemorySpaceAdded) {
+      gDS->RemoveMemorySpace (IortNode->BaseAddress, PropNode->RegArray[0].Size);
     }
   }
 
