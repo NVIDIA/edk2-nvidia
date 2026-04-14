@@ -3074,6 +3074,12 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   PrmPkg/PrmSsdtInstallDxe/PrmSsdtInstallDxe.inf
 !ifdef CONFIG_PRM_RAS_CPER_MODULE
   Silicon/NVIDIA/Drivers/PrmRasModule/PrmRasModule.inf
+!ifdef CONFIG_SECURITY_MM_FFA_v1_2
+  Silicon/NVIDIA/Drivers/PrmMmCommunicateFfaDxe/PrmMmCommunicateFfaDxe.inf {
+    <LibraryClasses>
+      ArmSvcLib|MdePkg/Library/ArmSvcLib/ArmSvcLib.inf
+  }
+!endif
 !endif
 !endif
 

@@ -59,8 +59,8 @@ ConvertEfiGuidToUuid (
   @retval EFI_SUCCESS   Successfully got the Standalone MM Partition ID
   @retval Other           Error.
 **/
-STATIC
 EFI_STATUS
+EFIAPI
 GetStmmPartId (
   UINT16  *StmmPartId
   )

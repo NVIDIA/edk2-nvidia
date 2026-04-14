@@ -623,6 +623,15 @@
   }
 
   #
+  # PRM communication Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/PrmMmCommunicateFfaDxe/UnitTest/PrmMmCommunicateFfaDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+
+  #
   # ERoT over QSPI in Standalone MM Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/ErotQspiDxe/UnitTest/ErotQspiStmmUnitTestsHost.inf

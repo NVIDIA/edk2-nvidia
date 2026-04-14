@@ -1,0 +1,49 @@
+#/** @file
+#
+#  PRM MM Communicate FFA DXE Driver
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION               = 0x00010005
+  BASE_NAME                 = PrmMmCommunicateFfaDxe
+  FILE_GUID                 = 83796438-a47e-4ca5-8737-9cadb5e87c3a
+  MODULE_TYPE               = DXE_RUNTIME_DRIVER
+  VERSION_STRING            = 1.0
+  ENTRY_POINT               = PrmMmCommunicateFfaDxeInitialize
+
+[Sources]
+  PrmMmCommunicateFfaDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmPkg/ArmPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  UefiLib
+  UefiDriverEntryPoint
+  DebugLib
+  DxeServicesTableLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+  UefiRuntimeLib
+  StMmDxeGetBuffersLib
+  ArmFfaLib
+
+[Guids]
+  gNVIDIAPrmFfaServiceGuid                      ## CONSUMES
+  gEfiEventVirtualAddressChangeGuid             ## CONSUMES
+
+[Protocols]
+  gNVIDIAMmPrmCommunication2ProtocolGuid        ## PRODUCES
+
+[Depex]
+  TRUE

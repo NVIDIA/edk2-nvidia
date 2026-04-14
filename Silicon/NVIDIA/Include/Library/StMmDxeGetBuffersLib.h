@@ -11,6 +11,26 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 
 #include <Uefi.h>
 
+#include <Library/StandaloneMmOpteeDeviceMem.h>
+
+/**
+  Get the Standalone MM Partition ID.
+
+  Ideally the call to the ARM_FID_FFA_PARTITION_INFO_GET_REGS should be in the ArmFfaLib,
+  but we're using only a small portion of this message type.
+  This will need more work to be added to the ArmFfaLib.
+
+  @param[out] StmmPartId      Standalone MM Partition ID
+
+  @retval EFI_SUCCESS   Successfully got the Standalone MM Partition ID
+  @retval Other           Error.
+**/
+EFI_STATUS
+EFIAPI
+GetStmmPartId (
+  UINT16  *StmmPartId
+  );
+
 /**
   Get the address and size of a shared buffer from StandaloneMm.
 

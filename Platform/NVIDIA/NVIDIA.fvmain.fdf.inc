@@ -1041,6 +1041,9 @@ FvNameGuid         = $(PLATFORM_GUID)
   INF PrmPkg/PrmSsdtInstallDxe/PrmSsdtInstallDxe.inf
 !ifdef CONFIG_PRM_RAS_CPER_MODULE
   INF Silicon/NVIDIA/Drivers/PrmRasModule/PrmRasModule.inf
+!ifdef CONFIG_SECURITY_MM_FFA_v1_2
+  INF Silicon/NVIDIA/Drivers/PrmMmCommunicateFfaDxe/PrmMmCommunicateFfaDxe.inf
+!endif
 !endif
 !endif
 
