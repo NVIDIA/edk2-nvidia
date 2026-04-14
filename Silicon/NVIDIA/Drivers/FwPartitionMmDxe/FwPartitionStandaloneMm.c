@@ -7,9 +7,14 @@
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
+#include <Library/ArmStandaloneMmCoreEntryPoint.h>
+#include <Library/HobLib.h>
 #include <Library/MmServicesTableLib.h>
 
 #include "FwPartitionMmDxe.h"
+
+STATIC UINT64  mPrmBufBase = 0;
+STATIC UINT64  mPrmBufSize = 0;
 
 EFI_STATUS
 EFIAPI
@@ -259,6 +264,81 @@ FwPartitionMmHandler (
   return EFI_SUCCESS;
 }
 
+EFI_STATUS
+EFIAPI
+FwPartitionMmHandlerDirectReq2 (
+  IN     EFI_HANDLE  DispatchHandle,
+  IN     CONST VOID  *RegisterContext,
+  IN OUT VOID        *CommBuffer,
+  IN OUT UINTN       *CommBufferSize
+  )
+{
+  EFI_STATUS                 Status;
+  EFI_MM_COMMUNICATE_HEADER  *MmHdr;
+  UINTN                      PayloadSize;
+  EFI_MMRAM_DESCRIPTOR       *CommBuff;
+  EFI_HOB_GUID_TYPE          *GuidHob;
+
+  if ((CommBuffer == NULL) || (CommBufferSize == NULL)) {
+    DEBUG ((DEBUG_ERROR, "%a:%d: Communication buffer : %r\n", __FUNCTION__, __LINE__, EFI_INVALID_PARAMETER));
+    return EFI_SUCCESS;
+  }
+
+  if (*CommBufferSize < sizeof (DIRECT_MSG_ARGS)) {
+    DEBUG ((DEBUG_ERROR, "%a:%d: Communication buffer : %r\n", __FUNCTION__, __LINE__, EFI_BUFFER_TOO_SMALL));
+    return EFI_BUFFER_TOO_SMALL;
+  }
+
+  if (mPrmBufBase == 0) {
+    GuidHob = GetFirstGuidHob (&gNVIDIAPrmBufferGuid);
+    if (GuidHob == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a:%d: Failed to get PRM Guid\n", __FUNCTION__, __LINE__));
+      Status = EFI_UNSUPPORTED;
+      goto ExitFwPartitionMmHandlerDirectReq2;
+    }
+
+    CommBuff = (EFI_MMRAM_DESCRIPTOR *)GET_GUID_HOB_DATA (GuidHob);
+    if ((CommBuff->PhysicalSize == 0) || (CommBuff->PhysicalStart == 0)) {
+      DEBUG ((DEBUG_ERROR, "%a:%d: PRM Buffer is not allocated\n", __FUNCTION__, __LINE__));
+      Status = EFI_UNSUPPORTED;
+      goto ExitFwPartitionMmHandlerDirectReq2;
+    }
+
+    mPrmBufBase = CommBuff->PhysicalStart;
+    mPrmBufSize = CommBuff->PhysicalSize;
+    DEBUG ((DEBUG_INFO, "%a: PRM buf 0x%lx size %u\n", __FUNCTION__, mPrmBufBase, mPrmBufSize));
+  }
+
+  if (mPrmBufSize < sizeof (EFI_MM_COMMUNICATE_HEADER)) {
+    DEBUG ((DEBUG_ERROR, "%a:%d: PRM buffer too small for header\n", __FUNCTION__, __LINE__));
+    Status = EFI_BAD_BUFFER_SIZE;
+    goto ExitFwPartitionMmHandlerDirectReq2;
+  }
+
+  MmHdr       = (EFI_MM_COMMUNICATE_HEADER *)(UINTN)mPrmBufBase;
+  PayloadSize = MmHdr->MessageLength;
+
+  if (PayloadSize > (mPrmBufSize - OFFSET_OF (EFI_MM_COMMUNICATE_HEADER, Data))) {
+    DEBUG ((DEBUG_ERROR, "%a:%d: MessageLength %u exceeds PRM buffer\n", __FUNCTION__, __LINE__, PayloadSize));
+    Status = EFI_BAD_BUFFER_SIZE;
+    goto ExitFwPartitionMmHandlerDirectReq2;
+  }
+
+  Status = FwPartitionMmHandler (
+             DispatchHandle,
+             RegisterContext,
+             (VOID *)MmHdr->Data,
+             &PayloadSize
+             );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to handle message %r\n", __FUNCTION__, Status));
+  }
+
+ExitFwPartitionMmHandlerDirectReq2:
+  ((DIRECT_MSG_ARGS *)CommBuffer)->Arg0 = (UINTN)Status;
+  return EFI_SUCCESS;
+}
+
 /**
   Initialize the FW partition standalone MM driver
 
@@ -284,7 +364,21 @@ FwPartitionStandaloneMmInitialize (
                     &gNVIDIAFwPartitionMmHandlerGuid,
                     &Handle
                     );
-  ASSERT_EFI_ERROR (Status);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Register FW partition MMI handler failed (%r)\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  Handle = NULL;
+  Status = gMmst->MmiHandlerRegister (
+                    FwPartitionMmHandlerDirectReq2,
+                    &gNVIDIAPrmFfaServiceGuid,
+                    &Handle
+                    );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Register PRM MMI handler failed (%r)\n", __FUNCTION__, Status));
+    return Status;
+  }
 
   return EFI_SUCCESS;
 }

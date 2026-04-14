@@ -33,6 +33,7 @@
   BaseMemoryLib
   DebugLib
   FwPartitionDeviceLib
+  HobLib
   IoLib
   MemoryAllocationLib
   MmServicesTableLib
@@ -43,6 +44,10 @@
   gNVIDIANorFlashProtocolGuid
   gNVIDIAFwPartitionMmHandlerGuid
   gNVIDIANorFlash2ProtocolGuid
+
+[Guids]
+  gNVIDIAPrmBufferGuid
+  gNVIDIAPrmFfaServiceGuid
 
 [Pcd]
   gNVIDIATokenSpaceGuid.PcdFwBlobIsSupported
