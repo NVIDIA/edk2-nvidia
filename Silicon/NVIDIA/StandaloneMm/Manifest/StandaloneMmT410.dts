@@ -26,8 +26,9 @@
 	ffa-version = <0x00010002>; /* 31:16 - Major, 15:0 - Minor */
 	uuid = <0x8afb129b 0x64ca4760 0x8618c888 0x4caa6c4a>,
 	       <0x4d0557e2 0x1e4e9220 0xf12e0cb4 0x0a4b8ef6>,
+		   <0xa462b817 0xaf4f0618 0x9a08b386 0x61383558>,
 		   <0xdcae8d37 0x46446bf0 0xab401483 0xa3873c93>,
-		   <0xa462b817 0xaf4f0618 0x9a08b386 0x61383558>;
+		   <0xd20c7e25 0xf64864e3 0x6052c6b0 0x448d3afd>;
 	id = <1>;
 	auxiliary-id = <0xae>;
 	stream-endpoint-ids = <0 1 2 3>;
@@ -83,10 +84,17 @@
 			base-address = <0x00000000 0x8F7FC000>;
 			attributes = <0x3>; /* read-write */
 		};
+		prmns-memory {
+			description = "prmns-memory";
+			pages-count = <32>;
+			base-address = <0x00000000 0x8F80C000>;
+			attributes = <NON_SECURE_RW>; /* read-write */
+			nv-non-secure-memory = <0x1>;
+		};
 		tpmcrb-memory {
 			description = "tpmcrb-memory";
 			pages-count = <5>;
-			base-address = <0x00000000 0x8F810000>;
+			base-address = <0x00000000 0x8F83E000>;
 			attributes = <NON_SECURE_RW>; /* read-write */
 			nv-non-secure-memory = <0x1>;
 		};

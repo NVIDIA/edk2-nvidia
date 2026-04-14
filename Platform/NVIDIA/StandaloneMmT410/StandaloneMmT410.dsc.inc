@@ -137,6 +137,11 @@
   Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/PscMailboxStmm.inf
   Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwStandaloneMm.inf
 
+  #
+  # MM NorFlash Blob Driver for FW
+  #
+  Silicon/NVIDIA/Drivers/NorFlashDxe/NorFlashStandaloneMmBlob.inf
+
 [Components.AARCH64]
   ArmPkg/Drivers/StandaloneMmCpu/StandaloneMmCpu.inf
 

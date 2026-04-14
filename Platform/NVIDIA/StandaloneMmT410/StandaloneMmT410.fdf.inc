@@ -4,6 +4,7 @@
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
 
+
   !include Platform/NVIDIA/StandaloneMmFfa.common.fdf.inc
 
   #
@@ -24,6 +25,11 @@
   #
   INF Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/PscMailboxStmm.inf
   INF Silicon/NVIDIA/Drivers/PscFwMmDxe/PscFwStandaloneMm.inf
+
+  #
+  # MM NorFlash Blob Driver for FW flash
+  #
+  INF Silicon/NVIDIA/Drivers/NorFlashDxe/NorFlashStandaloneMmBlob.inf
 
 
 ################################################################################

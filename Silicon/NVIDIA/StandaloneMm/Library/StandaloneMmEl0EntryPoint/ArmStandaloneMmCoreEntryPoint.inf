@@ -62,6 +62,7 @@
   gArmStandaloneMmDeviceMemoryRegions
   gArmStandaloneMmPlatformInfoGuid
   gTpm2ServiceFfaGuid
+  gNVIDIAPrmBufferGuid
 
 [Protocols]
   gEdkiiPiMmCpuDriverEpProtocolGuid

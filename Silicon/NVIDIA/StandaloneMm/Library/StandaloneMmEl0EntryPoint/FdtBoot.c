@@ -541,95 +541,55 @@ ExitBuildDeviceMemRegionsHob:
   return Status;
 }
 
-/*
- * Build a HOB list of the Normal Shared Buffer.
- *
- * @param  [in] NsCommBufBase        Base address of the Normal Shared Buffer.
- * @param  [in] NsCommBufSize        Size of the Normal Shared Buffer.
- * @retval EFI_SUCCESS              Successfully built the NsCommBuf HOB.
- * @retval EFI_OUT_OF_RESOURCES     Failed to allocate memory for the NsCommBuf HOB.
- */
+/**
+  Build a GUID HOB describing a memory region buffer (NS comm, TPM CRB, PRM, etc.).
+
+  @param[in] BufBase   Physical base address of the buffer.
+  @param[in] BufSize   Size of the buffer in bytes.
+  @param[in] Guid      GUID to associate with the HOB.
+  @param[in] State     EFI_MMRAM_DESCRIPTOR RegionState flags.
+
+  @retval EFI_SUCCESS            HOB built successfully.
+  @retval EFI_OUT_OF_RESOURCES   Failed to allocate HOB.
+**/
 STATIC
 EFI_STATUS
-BuildNsCommBufHob (
-  IN UINT64  NsCommBufBase,
-  IN UINT64  NsCommBufSize
+BuildMemRegionBufHob (
+  IN UINT64    BufBase,
+  IN UINT64    BufSize,
+  IN EFI_GUID  *Guid,
+  IN UINT64    State
   )
 {
   EFI_STATUS            Status = EFI_SUCCESS;
-  EFI_MMRAM_DESCRIPTOR  *NsCommBufMmramRange;
+  EFI_MMRAM_DESCRIPTOR  *BufMmramRange;
 
-  NsCommBufMmramRange = (EFI_MMRAM_DESCRIPTOR *)BuildGuidHob (
-                                                  &gEfiStandaloneMmNonSecureBufferGuid,
-                                                  sizeof (EFI_MMRAM_DESCRIPTOR)
-                                                  );
-  if (NsCommBufMmramRange == NULL) {
+  BufMmramRange = (EFI_MMRAM_DESCRIPTOR *)BuildGuidHob (
+                                            Guid,
+                                            sizeof (EFI_MMRAM_DESCRIPTOR)
+                                            );
+  if (BufMmramRange == NULL) {
     DEBUG ((DEBUG_ERROR, "Failed to build NsCommBufMmramRange\r\n"));
     Status = EFI_OUT_OF_RESOURCES;
-    goto ExitBuildNsCommBufHob;
+    goto ExitBuildMemRegionBufHob;
   }
 
-  NsCommBufMmramRange[0].PhysicalStart = NsCommBufBase;
-  NsCommBufMmramRange[0].CpuStart      = NsCommBufBase;
-  NsCommBufMmramRange[0].PhysicalSize  = NsCommBufSize;
-  NsCommBufMmramRange[0].RegionState   = EFI_CACHEABLE | EFI_ALLOCATED;
+  BufMmramRange[0].PhysicalStart = BufBase;
+  BufMmramRange[0].CpuStart      = BufBase;
+  BufMmramRange[0].PhysicalSize  = BufSize;
+  BufMmramRange[0].RegionState   = State;
 
   DEBUG ((
     DEBUG_INFO,
-    "NsCommBufMmramRange[0]: %lx, %lx, %lx, %lx\r\n",
-    NsCommBufMmramRange[0].PhysicalStart,
-    NsCommBufMmramRange[0].CpuStart,
-    NsCommBufMmramRange[0].PhysicalSize,
-    NsCommBufMmramRange[0].RegionState
+    "BufMmramRange[0]: %lx, %lx, %lx, %lx Guid=%g\r\n",
+    BufMmramRange[0].PhysicalStart,
+    BufMmramRange[0].CpuStart,
+    BufMmramRange[0].PhysicalSize,
+    BufMmramRange[0].RegionState,
+    Guid
     ));
 
-ExitBuildNsCommBufHob:
-  return Status;
-}
-
-/*
- * Build a HOB list of the TPM CRB Buffer.
- *
- * @param  [in] TpmCrbBufBase        Base address of the TPM CRB Buffer.
- * @param  [in] TpmCrbBufSize        Size of the TPM CRB Buffer.
- * @retval EFI_SUCCESS              Successfully built the TpmCrbBuf HOB.
- * @retval EFI_OUT_OF_RESOURCES     Failed to allocate memory for the TpmCrbBuf HOB.
- */
-STATIC
-EFI_STATUS
-BuildTpmCrbBufHob (
-  IN UINT64  TpmCrbBufBase,
-  IN UINT64  TpmCrbBufSize
-  )
-{
-  EFI_STATUS            Status = EFI_SUCCESS;
-  EFI_MMRAM_DESCRIPTOR  *TpmCrbBufMmramRange;
-
-  TpmCrbBufMmramRange = (EFI_MMRAM_DESCRIPTOR *)BuildGuidHob (
-                                                  &gNVIDIATpmCrbBufferGuid,
-                                                  sizeof (EFI_MMRAM_DESCRIPTOR)
-                                                  );
-  if (TpmCrbBufMmramRange == NULL) {
-    DEBUG ((DEBUG_ERROR, "Failed to build TpmCrbBufMmramRange\r\n"));
-    Status = EFI_OUT_OF_RESOURCES;
-    goto ExitBuildTpmCrbBufHob;
-  }
-
-  TpmCrbBufMmramRange[0].PhysicalStart = TpmCrbBufBase;
-  TpmCrbBufMmramRange[0].CpuStart      = TpmCrbBufBase;
-  TpmCrbBufMmramRange[0].PhysicalSize  = TpmCrbBufSize;
-  TpmCrbBufMmramRange[0].RegionState   = EFI_CACHEABLE | EFI_ALLOCATED;
-
-  DEBUG ((
-    DEBUG_INFO,
-    "TpmCrbBufMmramRange[0]: %lx, %lx, %lx, %lx\r\n",
-    TpmCrbBufMmramRange[0].PhysicalStart,
-    TpmCrbBufMmramRange[0].CpuStart,
-    TpmCrbBufMmramRange[0].PhysicalSize,
-    TpmCrbBufMmramRange[0].RegionState
-    ));
-
-ExitBuildTpmCrbBufHob:
+ExitBuildMemRegionBufHob:
   return Status;
 }
 
@@ -890,6 +850,9 @@ CreateHobListFromBootInfo (
   UINT64                      SpImageSize        = 0;
   UINTN                       NsTpmCrbBufferBase = 0;
   UINTN                       NsTpmCrbBufferSize = 0;
+  UINTN                       NsPrmBufferBase    = 0;
+  UINTN                       NsPrmBufferSize    = 0;
+  EFI_STATUS                  PrmStatus          = EFI_NOT_FOUND;
 
   DEBUG ((DEBUG_INFO, "Creating HobList from BootInfo. DTBAddress: %lx, TotalSPMemorySize: %lx\r\n", DTBAddress, TotalSPMemorySize));
 
@@ -919,10 +882,15 @@ CreateHobListFromBootInfo (
   ASSERT_EFI_ERROR (Status);
   Status = GetRegionInfo (DTBAddress, "tpmcrb-memory", &NsTpmCrbBufferBase, &NsTpmCrbBufferSize);
   ASSERT_EFI_ERROR (Status);
+  PrmStatus = GetRegionInfo (DTBAddress, "prmns-memory", &NsPrmBufferBase, &NsPrmBufferSize);
+  if (EFI_ERROR (PrmStatus)) {
+    DEBUG ((DEBUG_INFO, "prmns-memory not found in manifest, PRM NS buffer unavailable: %r\r\n", PrmStatus));
+  }
 
   DEBUG ((DEBUG_INFO, "NsCommBufBase: %lx, NsCommBufSize: %lx\r\n", NsCommBufBase, NsCommBufSize));
   DEBUG ((DEBUG_INFO, "SpSharedBufBase: %lx, SpSharedBufSize: %lx\r\n", SpSharedBufBase, SpSharedBufSize));
   DEBUG ((DEBUG_INFO, "NsTpmCrbBufferBase: %lx, NsTpmCrbBufferSize: %lx\r\n", NsTpmCrbBufferBase, NsTpmCrbBufferSize));
+  DEBUG ((DEBUG_INFO, "NsPrmBufferBase: %lx, NsPrmBufferSize: %lx\r\n", NsPrmBufferBase, NsPrmBufferSize));
 
   /*
    * Make the SP heap region RW-XN. Don't use the StandaloneMMULib as it seems to
@@ -964,16 +932,25 @@ CreateHobListFromBootInfo (
   /*
    * Build a NS Shared Buffer HOB
    */
-  Status = BuildNsCommBufHob (NsCommBufBase, NsCommBufSize);
+  Status = BuildMemRegionBufHob (NsCommBufBase, NsCommBufSize, &gEfiStandaloneMmNonSecureBufferGuid, (EFI_CACHEABLE | EFI_ALLOCATED));
   ASSERT_EFI_ERROR (Status);
   DEBUG ((DEBUG_INFO, "NsCommBufHob built\r\n"));
 
   /*
    * Build a TPM CRB Buffer HOB
    */
-  Status = BuildTpmCrbBufHob (NsTpmCrbBufferBase, NsTpmCrbBufferSize);
+  Status = BuildMemRegionBufHob (NsTpmCrbBufferBase, NsTpmCrbBufferSize, &gNVIDIATpmCrbBufferGuid, (EFI_CACHEABLE | EFI_ALLOCATED));
   ASSERT_EFI_ERROR (Status);
   DEBUG ((DEBUG_INFO, "TpmCrbBufHob built\r\n"));
+
+  /*
+   * Build a PRM NS Buffer HOB (optional — only if manifest has prmns-memory)
+   */
+  if (!EFI_ERROR (PrmStatus)) {
+    Status = BuildMemRegionBufHob (NsPrmBufferBase, NsPrmBufferSize, &gNVIDIAPrmBufferGuid, (EFI_CACHEABLE | EFI_ALLOCATED));
+    ASSERT_EFI_ERROR (Status);
+    DEBUG ((DEBUG_INFO, "PrmNsBufHob built\r\n"));
+  }
 
   /*
    * Build a MMRAM Ranges HOB for the memory allocator library.
