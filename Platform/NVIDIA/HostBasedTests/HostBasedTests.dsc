@@ -361,6 +361,10 @@
   Silicon/NVIDIA/Library/PlatformIsSiliconLib/UnitTest/PlatformDepexLibUnitTestsHost.inf
 
   #
+  # FwPartitionDeviceLib: FwPartitionCheckOffsetAndBytes unit tests
+  #
+  Silicon/NVIDIA/Library/FwPartitionDeviceLib/UnitTest/FwPartitionCheckOffsetBytesUnitTestsHost.inf
+  #
   # BrBctUpdateDeviceLib Host Based UnitTest Support
   #
   Silicon/NVIDIA/Library/BrBctUpdateDeviceLib/UnitTest/BrBctUpdateDeviceLibUnitTestsHost.inf

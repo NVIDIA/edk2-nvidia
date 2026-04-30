@@ -1122,11 +1122,11 @@ FwPartitionCheckOffsetAndBytes (
   IN  UINTN   Bytes
   )
 {
-  // Check offset and bytes separately to avoid overflow
-  if ((Offset > MaxOffset) ||
-      (Bytes > MaxOffset) ||
-      (Offset + Bytes > MaxOffset))
-  {
+  if (Offset > MaxOffset) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  if ((UINT64)Bytes > (MaxOffset - Offset)) {
     return EFI_INVALID_PARAMETER;
   }
 

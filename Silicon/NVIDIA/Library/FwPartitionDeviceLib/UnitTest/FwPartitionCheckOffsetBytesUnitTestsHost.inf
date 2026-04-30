@@ -1,0 +1,37 @@
+## @file
+# Host-based unit tests for FwPartitionCheckOffsetAndBytes.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = FwPartitionCheckOffsetBytesUnitTestsHost
+  FILE_GUID      = 3c7a4b2e-9d15-4f82-b361-8a4c9e2f05d7
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  FwPartitionCheckOffsetBytesUnitTests.c
+  ../FwPartitionDeviceLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  BootChainInfoLib
+  DebugLib
+  GptLib
+  MemoryAllocationLib
+  PrintLib
+  StandaloneMmOpteeLib
+  UnitTestLib
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdGptIsPerBootChain
