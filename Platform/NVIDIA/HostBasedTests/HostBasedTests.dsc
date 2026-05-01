@@ -86,6 +86,14 @@
   }
 
   #
+  # GicParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/Gic/UnitTest/GicParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+
+  #
   # VirtioMmioParser Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/ConfigurationManagerData/VirtioMmioInfo/UnitTest/VirtioMmioParserUnitTestsHost.inf {

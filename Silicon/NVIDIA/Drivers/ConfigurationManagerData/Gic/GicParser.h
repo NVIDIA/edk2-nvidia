@@ -1,7 +1,7 @@
 /** @file
   GIC parser.
 
-  SPDX-FileCopyrightText: Copyright (c) 2023-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -270,6 +270,21 @@ EFIAPI
 GicMsiFrameParser (
   IN  CONST HW_INFO_PARSER_HANDLE  ParserHandle,
   IN        INT32                  FdtBranch
+  );
+
+/** Registers all Gic parsers (constructor entry point).
+
+  @param [in]  ImageHandle  The firmware allocated handle for the EFI image.
+  @param [in]  SystemTable  A pointer to the EFI System Table.
+
+  @retval EFI_SUCCESS             The function completed successfully.
+  @retval EFI_ABORTED             An error occurred.
+**/
+EFI_STATUS
+EFIAPI
+RegisterGicParsers (
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE  *SystemTable
   );
 
 #endif // GIC_PARSER_H_
