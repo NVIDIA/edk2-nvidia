@@ -477,6 +477,18 @@
   }
 
   #
+  # ApmtParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/ApmtParser/UnitTest/ApmtParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+    <PcdsFixedAtBuild>
+      gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x00000002
+      gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorId|0x00000000
+      gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemId|"NVIDIA"
+  }
+
+  #
   # SerialPortInfoParser Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/ConfigurationManagerData/SerialPortInfo/UnitTest/SerialPortInfoParserUnitTestsHost.inf {
