@@ -86,6 +86,14 @@
   }
 
   #
+  # TelemetryTH500InfoParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/TelemetryTH500Info/UnitTest/TelemetryTH500InfoParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+
+  #
   # FvbDxe Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/FvbDxe/UnitTest/FvbDxeUnitTestsHost.inf {
