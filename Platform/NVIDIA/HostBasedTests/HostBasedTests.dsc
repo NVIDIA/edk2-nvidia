@@ -78,6 +78,14 @@
   Silicon/NVIDIA/Library/BootConfigProtocolLib/UnitTest/BootConfigProtocolLibUnitTests.inf
 
   #
+  # SdhciInfoParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/SdhciInfo/UnitTest/SdhciInfoParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+
+  #
   # FvbDxe Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/FvbDxe/UnitTest/FvbDxeUnitTestsHost.inf {
