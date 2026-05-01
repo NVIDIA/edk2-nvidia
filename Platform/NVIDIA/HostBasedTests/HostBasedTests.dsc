@@ -86,6 +86,16 @@
   }
 
   #
+  # VirtioMmioParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/VirtioMmioInfo/UnitTest/VirtioMmioParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+    <PcdsFixedAtBuild>
+      gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x00000002
+  }
+
+  #
   # TelemetryTH500InfoParser Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/ConfigurationManagerData/TelemetryTH500Info/UnitTest/TelemetryTH500InfoParserUnitTestsHost.inf {
