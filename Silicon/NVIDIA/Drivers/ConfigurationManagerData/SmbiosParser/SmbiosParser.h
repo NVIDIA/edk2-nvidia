@@ -1,7 +1,7 @@
 /** @file
   SMBIOS TableList Parser.
 
-  SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -17,6 +17,13 @@
   @retval !(EFI_SUCCESS)    Other errors
 
 **/
+
+EFI_STATUS
+EFIAPI
+SmbiosParser (
+  IN  CONST HW_INFO_PARSER_HANDLE  ParserHandle,
+  IN        INT32                  FdtBranch
+  );
 
 EFI_STATUS
 EFIAPI
