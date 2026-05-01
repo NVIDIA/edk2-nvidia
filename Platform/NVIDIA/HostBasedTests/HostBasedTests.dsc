@@ -589,6 +589,16 @@
   }
 
   #
+  # UsbInfoParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/UsbInfo/UnitTest/UsbInfoParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+    <PcdsFixedAtBuild>
+      gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x00000002
+  }
+
+  #
   # PSC FW Host Based UnitTest Support
   #
   Silicon/NVIDIA/Library/PscFwLib/UnitTest/PscFwLibUnitTestsHost.inf {
