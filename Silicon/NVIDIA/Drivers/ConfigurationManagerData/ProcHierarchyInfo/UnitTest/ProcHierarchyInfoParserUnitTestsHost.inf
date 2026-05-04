@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for ProcHierarchyInfoParser.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = ProcHierarchyInfoParserUnitTestsHost
+  FILE_GUID      = a9b3c6d7-4e5f-4012-b345-9c2b8a7f6301
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  ProcHierarchyInfoParserUnitTests.c
+  ProcHierarchyInfoParserHost.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  UnitTestLib
+
+[Pcd]
+  gArmTokenSpaceGuid.PcdGicInterruptInterfaceBase
+  gNVIDIATokenSpaceGuid.PcdArmArchVirtMaintenanceIntrNum
+  gNVIDIATokenSpaceGuid.PcdSpeOverflowIntrNum
