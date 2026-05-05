@@ -703,6 +703,16 @@
   #
   Silicon/NVIDIA/Drivers/ErotQspiDxe/UnitTest/ErotQspiStmmUnitTestsHost.inf
 
+  #
+  # Variable lock Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/VarCheckLockAllDxe/UnitTest/VarCheckLockAllDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+
 
 [PcdsDynamicDefault]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableSize|0x00010000
