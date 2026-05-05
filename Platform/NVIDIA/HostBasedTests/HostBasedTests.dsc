@@ -623,6 +623,19 @@
   Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
 
   #
+  # BMC GPIO signal Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/GpioBootCompleteDxe/UnitTest/GpioBootCompleteDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/GpioPowerOffDxe/UnitTest/GpioPowerOffDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+
+  #
   # SMBIOS transfer Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/SmbiosBmcTransfer/UnitTest/SmbiosBmcTransferUnitTestsHost.inf {
