@@ -623,6 +623,24 @@
   Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
 
   #
+  # SMBIOS transfer Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/SmbiosBmcTransfer/UnitTest/SmbiosBmcTransferUnitTestsHost.inf {
+    <LibraryClasses>
+      BaseCryptLib|CryptoPkg/Library/BaseCryptLibNull/BaseCryptLibNull.inf
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+    <BuildOptions>
+      GCC:*_*_*_DLINK_FLAGS = -Wl,--wrap=Sha256HashAll
+  }
+  Silicon/NVIDIA/Drivers/SmbiosHmcTransfer/UnitTest/SmbiosHmcTransferUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+
+  #
   # MM communication Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/MmCommunicateFfaDxe/UnitTest/MmCommunicateFfaDxeUnitTestsHost.inf {

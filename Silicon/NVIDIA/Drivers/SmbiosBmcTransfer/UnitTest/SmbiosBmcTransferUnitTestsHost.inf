@@ -1,0 +1,50 @@
+## @file
+# Host-based unit tests for SmbiosBmcTransfer.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = SmbiosBmcTransferUnitTestsHost
+  FILE_GUID      = 957d8e1c-4499-4e51-accb-2a0f2e6b785f
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  SmbiosBmcTransferUnitTests.c
+
+[Packages]
+  CryptoPkg/CryptoPkg.dec
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  IpmiFeaturePkg/IpmiFeaturePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseCryptLib
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  ReportStatusCodeLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiLib
+  UefiRuntimeServicesTableLib
+
+[Guids]
+  gEfiEventReadyToBootGuid
+  gEfiSmbios3TableGuid
+  gNVIDIAPublicVariableGuid
+
+[Protocols]
+  gNVIDIAIpmiBlobTransferProtocolGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdBmcSmbiosBlobTransferId
