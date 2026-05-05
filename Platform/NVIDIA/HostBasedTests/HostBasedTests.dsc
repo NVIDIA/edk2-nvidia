@@ -669,6 +669,14 @@
   }
 
   #
+  # IPMI transport Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/IpmiNullDxe/UnitTest/IpmiNullDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+
+  #
   # MM communication Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/MmCommunicateFfaDxe/UnitTest/MmCommunicateFfaDxeUnitTestsHost.inf {
