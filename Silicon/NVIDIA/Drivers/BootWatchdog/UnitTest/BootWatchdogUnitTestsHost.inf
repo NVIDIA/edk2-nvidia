@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for BootWatchdog.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = BootWatchdogUnitTestsHost
+  FILE_GUID      = 9b6f7244-82df-4226-a1c2-cbca469c1066
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  BootWatchdogUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiWatchdogTimerArchProtocolGuid
+
+[Pcd]
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel
+  gNVIDIATokenSpaceGuid.PcdBootWatchdogTime

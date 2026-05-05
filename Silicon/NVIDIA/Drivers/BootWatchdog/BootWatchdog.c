@@ -39,14 +39,17 @@ WatchDogTimerReady (
   INTN          NodeOffset;
   CONST UINT32  *Property;
   INT32         PropertyLen;
+  BOOLEAN       CloseNotifyEvent;
+  UINT32        DebugPrintErrorLevel;
   UINT32        WatchdogPrintLevelEnableMask;
 
   WatchdogTimout               = MAX_UINT32;
   WatchdogPrintLevelEnableMask = PcdGet32 (PcdDebugPrintErrorLevel);
+  CloseNotifyEvent             = TRUE;
   Status                       = DtPlatformLoadDtb (&DtbBase, &DtbSize);
   if (!EFI_ERROR (Status)) {
     NodeOffset = FdtPathOffset (DtbBase, "/firmware/uefi");
-    if (NodeOffset > 0) {
+    if (NodeOffset >= 0) {
       Property = NULL;
       Property = (CONST UINT32 *)FdtGetProp (DtbBase, NodeOffset, "override-boot-watchdog-seconds", &PropertyLen);
       if ((Property != NULL) && (PropertyLen == sizeof (UINT32))) {
@@ -64,16 +67,49 @@ WatchDogTimerReady (
     WatchdogTimout = PcdGet16 (PcdBootWatchdogTime) * 60;
   }
 
-  // Disable watch dog if there are levels enabled in the current status that are not set in the mask.
-  // This is done as extra bits may cause extra boot time that might exceed watchdog timeout.
-  if ((GetDebugPrintErrorLevel () & ~WatchdogPrintLevelEnableMask) != 0) {
-    DEBUG ((DEBUG_ERROR, "%a: watchdog disabled as extra debug is enabled\r\n", __FUNCTION__));
+  DebugPrintErrorLevel = GetDebugPrintErrorLevel ();
+
+  // Disable watchdog if active debug levels exceed the configured mask.
+  if ((DebugPrintErrorLevel & ~WatchdogPrintLevelEnableMask) != 0) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: watchdog disabled for debug level 0x%08x, mask 0x%08x\r\n",
+      __FUNCTION__,
+      DebugPrintErrorLevel,
+      WatchdogPrintLevelEnableMask
+      ));
     WatchdogTimout = 0;
   }
 
   Status = gBS->SetWatchdogTimer (WatchdogTimout, 0x0001, 0, NULL);
   if (!EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: %d minute boot watchdog installed\r\n", __FUNCTION__, WatchdogTimout / 60));
+    if (WatchdogTimout == 0) {
+      DEBUG ((DEBUG_ERROR, "%a: boot watchdog disabled\r\n", __FUNCTION__));
+    } else if ((WatchdogTimout % 60) != 0) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: %u second boot watchdog installed\r\n",
+        __FUNCTION__,
+        (UINT32)WatchdogTimout
+        ));
+    } else {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: %u minute boot watchdog installed\r\n",
+        __FUNCTION__,
+        (UINT32)(WatchdogTimout / 60)
+        ));
+    }
+  } else if (Status == EFI_NOT_AVAILABLE_YET) {
+    // The notify event can run before the watchdog arch protocol is installed.
+    // Keep it registered for the protocol-install signal.
+    DEBUG ((DEBUG_INFO, "%a: watchdog timer not available yet\r\n", __FUNCTION__));
+    CloseNotifyEvent = FALSE;
+  } else {
+    DEBUG ((DEBUG_ERROR, "%a: SetWatchdogTimer failed: %r\r\n", __FUNCTION__, Status));
+  }
+
+  if (CloseNotifyEvent) {
     gBS->CloseEvent (Event);
   }
 }

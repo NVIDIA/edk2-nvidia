@@ -18,6 +18,15 @@
 [Components]
 
   #
+  # BootWatchdog Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/BootWatchdog/UnitTest/BootWatchdogUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+
+  #
   # Security, TPM, and provisioning Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/RcmDxe/UnitTest/RcmDxeUnitTestsHost.inf {
