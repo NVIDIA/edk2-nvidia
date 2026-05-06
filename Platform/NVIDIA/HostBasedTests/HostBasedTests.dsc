@@ -278,6 +278,15 @@
   Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/UnitTest/DeviceDiscoveryDriverLibUnitTestsHost.inf
 
   #
+  # Redfish host interface Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/RedfishHostInterfaceControlDxe/UnitTest/RedfishHostInterfaceControlDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+
+  #
   # HiiConfigHelperLib Host Based UnitTest Support
   #
   Silicon/NVIDIA/Library/HiiConfigHelperLib/UnitTest/HiiConfigHelperLibUnitTestsHost.inf
