@@ -304,6 +304,11 @@
   Silicon/NVIDIA/Drivers/NvidiaCapsuleRuntimeDxe/UnitTest/NvidiaCapsuleRuntimeDxeUnitTestsHost.inf
 
   #
+  # FW partition MM Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/FwPartitionMmDxe/UnitTest/FwPartitionMmCommUnitTestsHost.inf
+
+  #
   # Boot helper library Host Based UnitTest Support
   #
   Silicon/NVIDIA/Library/BootChainInfoLib/UnitTest/BootChainInfoLibUnitTestsHost.inf {

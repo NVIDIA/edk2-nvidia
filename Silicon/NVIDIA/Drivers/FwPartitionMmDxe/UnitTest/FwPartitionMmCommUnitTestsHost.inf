@@ -1,0 +1,36 @@
+## @file
+# Host-based unit tests for FwPartitionMmComm.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = FwPartitionMmCommUnitTestsHost
+  FILE_GUID      = 26e31f92-8180-4794-872e-cfdc613c3c02
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  FwPartitionMmCommUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  ReportStatusCodeLib
+  UnitTestLib
+
+[Protocols]
+  gNVIDIAFwPartitionMmHandlerGuid

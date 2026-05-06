@@ -9,7 +9,10 @@
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
+#include <Uefi.h>
+
 #include "FwPartitionMmDxe.h"
+#include <Library/UefiRuntimeLib.h>
 
 EFI_STATUS
 EFIAPI
@@ -139,7 +142,13 @@ MmSendInitialize  (
     return Status;
   }
 
-  ASSERT (InitPayload != NULL);
+  if (InitPayload == NULL) {
+    if (!EfiAtRuntime ()) {
+      ASSERT (InitPayload != NULL);
+    }
+
+    return EFI_DEVICE_ERROR;
+  }
 
   ZeroMem (InitPayload, sizeof (*InitPayload));
   InitPayload->ActiveBootChain            = ActiveBootChain;
@@ -186,7 +195,13 @@ MmSendGetPartitions  (
     return Status;
   }
 
-  ASSERT (GetPartitionsPayload != NULL);
+  if (GetPartitionsPayload == NULL) {
+    if (!EfiAtRuntime ()) {
+      ASSERT (GetPartitionsPayload != NULL);
+    }
+
+    return EFI_DEVICE_ERROR;
+  }
 
   ZeroMem (GetPartitionsPayload, sizeof (*GetPartitionsPayload));
   GetPartitionsPayload->MaxCount = MaxCount;
@@ -202,7 +217,14 @@ MmSendGetPartitions  (
     return Status;
   }
 
-  NV_ASSERT_RETURN ((GetPartitionsPayload->Count <= MaxCount), return EFI_INVALID_PARAMETER, "%a: bad Count=%u/%u\n", __FUNCTION__, GetPartitionsPayload->Count, MaxCount);
+  if (GetPartitionsPayload->Count > MaxCount) {
+    if (!EfiAtRuntime ()) {
+      ASSERT (GetPartitionsPayload->Count <= MaxCount);
+    }
+
+    DEBUG ((DEBUG_ERROR, "%a: bad Count=%u/%u\n", __FUNCTION__, GetPartitionsPayload->Count, MaxCount));
+    return EFI_INVALID_PARAMETER;
+  }
 
   *BrBctEraseBlockSize = GetPartitionsPayload->BrBctEraseBlockSize;
   *Count               = GetPartitionsPayload->Count;
@@ -239,7 +261,13 @@ MmSendReadData (
     return Status;
   }
 
-  ASSERT (ReadDataPayload != NULL);
+  if (ReadDataPayload == NULL) {
+    if (!EfiAtRuntime ()) {
+      ASSERT (ReadDataPayload != NULL);
+    }
+
+    return EFI_DEVICE_ERROR;
+  }
 
   ZeroMem (ReadDataPayload, sizeof (*ReadDataPayload));
   Status = StrnCpyS (
@@ -302,7 +330,13 @@ MmSendWriteData (
     return Status;
   }
 
-  ASSERT (WriteDataPayload != NULL);
+  if (WriteDataPayload == NULL) {
+    if (!EfiAtRuntime ()) {
+      ASSERT (WriteDataPayload != NULL);
+    }
+
+    return EFI_DEVICE_ERROR;
+  }
 
   ZeroMem (WriteDataPayload, sizeof (*WriteDataPayload));
   Status = StrnCpyS (
