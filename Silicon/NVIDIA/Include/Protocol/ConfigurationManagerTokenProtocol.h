@@ -2,7 +2,7 @@
 *
 *  Configuration Manager Token Protocol definition.
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2023-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -23,7 +23,8 @@ typedef struct PlatformRepositoryInfo                        EDKII_PLATFORM_REPO
 
 // Allocate a TokenMap with tokens for a new entry
 typedef
-  EFI_STATUS(*NVIDIA_CONFIGURATION_MANAGER_TOKEN_ALLOCATE)(
+EFI_STATUS
+(EFIAPI *NVIDIA_CONFIGURATION_MANAGER_TOKEN_ALLOCATE)(
   NVIDIA_CONFIGURATION_MANAGER_TOKEN_PROTOCOL  *This,
   UINT32                                       TokenCount,
   CM_OBJECT_TOKEN                              **TokenMap
@@ -31,7 +32,8 @@ typedef
 
 // Sanity check the TokenMaps in the repository
 typedef
-  EFI_STATUS(*NVIDIA_CONFIGURATION_MANAGER_TOKEN_SANITY_CHECK)(
+EFI_STATUS
+(EFIAPI *NVIDIA_CONFIGURATION_MANAGER_TOKEN_SANITY_CHECK)(
   NVIDIA_CONFIGURATION_MANAGER_TOKEN_PROTOCOL  *This,
   EDKII_PLATFORM_REPOSITORY_INFO               *Repo
   );

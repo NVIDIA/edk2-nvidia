@@ -278,6 +278,23 @@
   Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/UnitTest/DeviceDiscoveryDriverLibUnitTestsHost.inf
 
   #
+  # Configuration Manager orchestration Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/DtOnlyPlatformDxe/UnitTest/DtOnlyPlatformDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|MdePkg/Library/UefiRuntimeServicesTableLib/UefiRuntimeServicesTableLib.inf
+  }
+  Silicon/NVIDIA/Drivers/ConfigurationManager/UnitTest/ConfigurationManagerDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/ConfigurationManagerTokenDxe/UnitTest/ConfigurationManagerTokenDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+
+  #
   # BootArchInfoParser Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/ConfigurationManagerData/BootArchInfo/UnitTest/BootArchInfoParserUnitTestsHost.inf {

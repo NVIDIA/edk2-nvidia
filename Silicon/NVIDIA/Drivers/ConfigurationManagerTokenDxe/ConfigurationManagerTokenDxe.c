@@ -2,7 +2,7 @@
 *
 *  Configuration Manager Token Protocol implementation.
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2023-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -62,8 +62,14 @@ ConfigManagerAllocateTokens (
   Private = NVIDIA_CONFIGURATION_MANAGER_TOKEN_PROTOCOL_PRIVATE_DATA_FROM_PROTOCOL (This);
 
   for (Index = 0; Index < TokenCount; Index++) {
-    if ((Private->NextToken + Index) == CM_NULL_TOKEN) {
-      DEBUG ((DEBUG_ERROR, "%a: Requested to add %u tokens, but adding %u new tokens to the existing tokens would overflow CM_NULL_TOKEN\n", __FUNCTION__, TokenCount, Index));
+    if ((Index > (MAX_UINT32 - Private->NextToken)) || ((Private->NextToken + Index) == CM_NULL_TOKEN)) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Requested to add %u tokens, but token %u would overflow\n",
+        __FUNCTION__,
+        TokenCount,
+        Index
+        ));
       return EFI_OUT_OF_RESOURCES;
     }
   }
@@ -224,6 +230,7 @@ ConfigurationManagerTokenProtocolInit (
                   );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Got %r installing protocol\n", __FUNCTION__, Status));
+    FreePool (Private);
   }
 
   return Status;
