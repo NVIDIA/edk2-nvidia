@@ -1,0 +1,57 @@
+## @file
+# Host-based unit tests for BpmpI2cDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = BpmpI2cDxeUnitTestsHost
+  FILE_GUID      = 287a7dec-15b9-49a7-9a18-12d9416945b7
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  BpmpI2cDxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  Crc8Lib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  PrintLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiLib
+
+[Guids]
+  gNVIDIAI2cMaxim20024
+  gNVIDIAI2cMaxim77620
+  gNVIDIAI2cMaxim77851
+  gNVIDIAI2cPca9535
+  gNVIDIAI2cTca9539
+  gNVIDIAI2cUnknown
+  gNVIDIAI2cVrsPseq
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiI2cBusConfigurationManagementProtocolGuid
+  gEfiI2cEnumerateProtocolGuid
+  gEfiI2cMasterProtocolGuid
+  gNVIDIABpmpIpcProtocolGuid
+  gNVIDIADeviceTreeNodeProtocolGuid
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -Wno-incompatible-pointer-types

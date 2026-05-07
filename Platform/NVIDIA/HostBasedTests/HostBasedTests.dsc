@@ -133,6 +133,14 @@
   }
 
   #
+  # BPMP I2C, GPIO, and UART boot-service Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/BpmpI2c/UnitTest/BpmpI2cDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/TegraGpio/UnitTest/TegraGpioUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/I2cExpanderGpio/UnitTest/I2cExpanderGpioUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/TegraUartDxe/UnitTest/TegraUartDxeUnitTestsHost.inf
+
+  #
   # AndroidBootDxe Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/AndroidBootDxe/UnitTest/AndroidBootDxeUnitTest.inf {
