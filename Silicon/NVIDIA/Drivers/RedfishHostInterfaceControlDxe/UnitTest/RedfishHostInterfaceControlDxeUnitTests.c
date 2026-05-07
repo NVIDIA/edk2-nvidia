@@ -395,6 +395,50 @@ TestAfterProvisioningClosesWhenSmbiosMissing (
 STATIC
 UNIT_TEST_STATUS
 EFIAPI
+TestAfterProvisioningClosesWhenType42Missing (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  mEvent                 = mAfterProvisioningEvent;
+  mSmbiosRecordCount     = 1;
+  mSmbiosRecords[0].Type = SMBIOS_TYPE_BIOS_INFORMATION;
+
+  RedfishAfterProvisioning (mAfterProvisioningEvent, NULL);
+  UT_ASSERT_EQUAL (mLocateSmbiosCallCount, 1);
+  UT_ASSERT_EQUAL (mSmbiosGetNextCallCount, 2);
+  UT_ASSERT_EQUAL (mSmbiosRemoveCallCount, 0);
+  UT_ASSERT_EQUAL (mCloseEventCallCount, 1);
+  UT_ASSERT_EQUAL (mEvent, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+EFIAPI
+TestAfterProvisioningClosesWhenRemoveFails (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  mEvent                   = mAfterProvisioningEvent;
+  mSmbiosRecordCount       = 1;
+  mSmbiosRecords[0].Type   = SMBIOS_TYPE_MANAGEMENT_CONTROLLER_HOST_INTERFACE;
+  mSmbiosRecords[0].Length = sizeof (EFI_SMBIOS_TABLE_HEADER);
+  mSmbiosRecords[0].Handle = 1;
+  mSmbiosRemoveStatus      = EFI_DEVICE_ERROR;
+
+  RedfishAfterProvisioning (mAfterProvisioningEvent, NULL);
+  UT_ASSERT_EQUAL (mSmbiosRemoveCallCount, 1);
+  UT_ASSERT_EQUAL (mRemovedSmbiosHandle, 1);
+  UT_ASSERT_EQUAL (mCloseEventCallCount, 1);
+  UT_ASSERT_EQUAL (mEvent, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+EFIAPI
 TestReadyToBootReportsMissingUsbNic (
   IN UNIT_TEST_CONTEXT  Context
   )
@@ -417,6 +461,33 @@ TestReadyToBootReportsMissingUsbNic (
     REDFISH_HOST_INTERFACE_MISSING,
     sizeof (REDFISH_HOST_INTERFACE_MISSING)
     );
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+EFIAPI
+TestEntryLogsRegistrationFailures (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  mAfterProvisioningStatus = EFI_OUT_OF_RESOURCES;
+  UT_ASSERT_NOT_EFI_ERROR (
+    RedfishHostInterfaceControlEntryPoint (NULL, NULL)
+    );
+  UT_ASSERT_EQUAL (mAfterProvisioningCallCount, 1);
+  UT_ASSERT_EQUAL (mEvent, NULL);
+  UT_ASSERT_EQUAL (mReadyToBootCallCount, 1);
+
+  ResetTestState ();
+  mReadyToBootStatus = EFI_DEVICE_ERROR;
+  UT_ASSERT_NOT_EFI_ERROR (
+    RedfishHostInterfaceControlEntryPoint (NULL, NULL)
+    );
+  UT_ASSERT_EQUAL (mAfterProvisioningCallCount, 1);
+  UT_ASSERT_EQUAL (mEvent, mAfterProvisioningEvent);
+  UT_ASSERT_EQUAL (mReadyToBootCallCount, 1);
 
   return UNIT_TEST_PASSED;
 }
@@ -524,6 +595,24 @@ UefiTestMain (
     );
   AddTestCase (
     Suite,
+    "Close after-provisioning event when SMBIOS Type42 is missing",
+    "MissingType42",
+    TestAfterProvisioningClosesWhenType42Missing,
+    TestSetup,
+    TestTeardown,
+    NULL
+    );
+  AddTestCase (
+    Suite,
+    "Close after-provisioning event when SMBIOS remove fails",
+    "RemoveType42Failure",
+    TestAfterProvisioningClosesWhenRemoveFails,
+    TestSetup,
+    TestTeardown,
+    NULL
+    );
+  AddTestCase (
+    Suite,
     "Report a missing USB NIC at ReadyToBoot",
     "MissingUsbNic",
     TestReadyToBootReportsMissingUsbNic,
@@ -536,6 +625,15 @@ UefiTestMain (
     "Skip missing-interface report when USB NIC exists",
     "UsbNicExists",
     TestReadyToBootSkipsReportWhenUsbNicExists,
+    TestSetup,
+    TestTeardown,
+    NULL
+    );
+  AddTestCase (
+    Suite,
+    "Tolerate Redfish host interface event registration failures",
+    "EntryRegistrationFailures",
+    TestEntryLogsRegistrationFailures,
     TestSetup,
     TestTeardown,
     NULL

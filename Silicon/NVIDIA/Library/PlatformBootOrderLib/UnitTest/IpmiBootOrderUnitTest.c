@@ -28,6 +28,7 @@
 #include <Library/IpmiCommandLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/PrintLib.h>
+#include <HostBasedTestStubLib/PcdStubLib.h>
 #include "../InternalPlatformBootOrderIpmiLib.h"
 
 #define UNIT_TEST_NAME     "IPMI Boot Order Test"
@@ -1066,6 +1067,771 @@ IBO_IpmiRequest (
   return IBO_CheckResults (Context);
 }
 
+STATIC
+VOID
+InitBootInfoAckResponse (
+  IN OUT IPMI_GET_BOOT_OPTIONS_RESPONSE  *Response,
+  IN     BOOLEAN                         HandledByBios
+  )
+{
+  Response->CompletionCode                         = IPMI_COMP_CODE_NORMAL;
+  Response->ParameterVersion.Bits.ParameterVersion = 1;
+  Response->ParameterValid.Bits.ParameterValid     = 0;
+  Response->ParameterValid.Bits.ParameterSelector  = IPMI_BOOT_OPTIONS_PARAMETER_BOOT_INFO_ACK;
+  Response->ParameterData[0]                       = 0;
+  Response->ParameterData[1]                       = HandledByBios ? BOOT_OPTION_HANDLED_BY_BIOS : 0;
+}
+
+STATIC
+VOID
+InitBootFlagsResponse (
+  IN OUT IPMI_GET_BOOT_OPTIONS_RESPONSE  *Response,
+  IN     BOOLEAN                         CmosClear
+  )
+{
+  IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5  *BootFlags;
+
+  Response->CompletionCode                         = IPMI_COMP_CODE_NORMAL;
+  Response->ParameterVersion.Bits.ParameterVersion = 1;
+  Response->ParameterValid.Bits.ParameterValid     = 0;
+  Response->ParameterValid.Bits.ParameterSelector  = IPMI_BOOT_OPTIONS_PARAMETER_BOOT_FLAGS;
+
+  BootFlags                           = (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5 *)&Response->ParameterData[0];
+  BootFlags->Data1.Bits.BootFlagValid = 1;
+  BootFlags->Data2.Bits.CmosClear     = CmosClear ? 1 : 0;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_P4UnsupportedReturnsWithoutProcessing (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                      Status;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP4Response;
+  UINTN                           P4ResponseSize;
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_UNSUPPORTED
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  FreePool (GetP4Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_InvalidP4ResponseReturnsWithoutProcessing (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                      Status;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP4Response;
+  UINTN                           P4ResponseSize;
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  InitBootInfoAckResponse (GetP4Response, FALSE);
+  GetP4Response->CompletionCode = 0xC1;
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  FreePool (GetP4Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_P5FailureReturnsWithoutProcessing (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                      Status;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP4Response;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP5Response;
+  UINTN                           P4ResponseSize;
+  UINTN                           P5ResponseSize;
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  P5ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  GetP5Response = AllocateZeroPool (P5ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  UT_ASSERT_NOT_NULL (GetP5Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+  InitBootFlagsResponse (GetP5Response, FALSE);
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP5Response,
+             P5ResponseSize,
+             EFI_DEVICE_ERROR
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  FreePool (GetP4Response);
+  FreePool (GetP5Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_InvalidBootFlagIsAcknowledged (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                      Status;
+  IPMI_SET_BOOT_OPTIONS_RESPONSE  SetResponse;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP4Response;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP5Response;
+  IPMI_BOOT_OPTIONS_PARAMETERS    *BootFlags;
+  UINTN                           P4ResponseSize;
+  UINTN                           P5ResponseSize;
+
+  UefiPcdClear ();
+  MockLibPcdGet8 (_PCD_TOKEN_PcdIpmiNetworkBootMode, 1);
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  P5ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  GetP5Response = AllocateZeroPool (P5ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  UT_ASSERT_NOT_NULL (GetP5Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+  InitBootFlagsResponse (GetP5Response, FALSE);
+  BootFlags                                 = (IPMI_BOOT_OPTIONS_PARAMETERS *)&GetP5Response->ParameterData[0];
+  BootFlags->Parm5.Data1.Bits.BootFlagValid = 0;
+  SetResponse.CompletionCode                = IPMI_COMP_CODE_NORMAL;
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP5Response,
+             P5ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  UefiPcdClear ();
+  FreePool (GetP4Response);
+  FreePool (GetP5Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_AcknowledgeFailuresStillCleanup (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                      Status;
+  IPMI_SET_BOOT_OPTIONS_RESPONSE  SetResponse;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP4Response;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP5Response;
+  UINTN                           P4ResponseSize;
+  UINTN                           P5ResponseSize;
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  P5ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  GetP5Response = AllocateZeroPool (P5ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  UT_ASSERT_NOT_NULL (GetP5Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+  InitBootFlagsResponse (GetP5Response, FALSE);
+  SetResponse.CompletionCode = IPMI_COMP_CODE_NORMAL;
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_DEVICE_ERROR
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_DEVICE_ERROR
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP5Response,
+             P5ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  FreePool (GetP4Response);
+  FreePool (GetP5Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_CmosClearBlockedWhenVariablesLocked (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                      Status;
+  IPMI_SET_BOOT_OPTIONS_RESPONSE  SetResponse;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP4Response;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE  *GetP5Response;
+  UINTN                           P4ResponseSize;
+  UINTN                           P5ResponseSize;
+
+  UefiPcdClear ();
+  MockLibPcdGet8 (_PCD_TOKEN_PcdLockAllVariables, 1);
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  P5ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  GetP5Response = AllocateZeroPool (P5ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  UT_ASSERT_NOT_NULL (GetP5Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+  InitBootFlagsResponse (GetP5Response, TRUE);
+  SetResponse.CompletionCode = IPMI_COMP_CODE_NORMAL;
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_DEVICE_ERROR
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP5Response,
+             P5ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  UefiPcdClear ();
+  FreePool (GetP4Response);
+  FreePool (GetP5Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_PersistentBiosSetupSetFailureStillBootsUi (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                              Status;
+  IPMI_SET_BOOT_OPTIONS_RESPONSE          SetResponse;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE          *GetP4Response;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE          *GetP5Response;
+  IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5  *BootFlags;
+  UINTN                                   P4ResponseSize;
+  UINTN                                   P5ResponseSize;
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  P5ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  GetP5Response = AllocateZeroPool (P5ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  UT_ASSERT_NOT_NULL (GetP5Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+  InitBootFlagsResponse (GetP5Response, FALSE);
+  BootFlags                                = (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5 *)&GetP5Response->ParameterData[0];
+  BootFlags->Data1.Bits.PersistentOptions  = 1;
+  BootFlags->Data2.Bits.BootDeviceSelector = IPMI_BOOT_DEVICE_SELECTOR_BIOS_SETUP;
+  SetResponse.CompletionCode               = IPMI_COMP_CODE_NORMAL;
+  ExpectedOsIndications                    = EFI_OS_INDICATIONS_BOOT_TO_FW_UI;
+
+  MockUefiSetVariable (
+    BOOT_TO_UIAPP_VARIABLE_NAME,
+    &gNVIDIATokenSpaceGuid,
+    EFI_DEVICE_ERROR
+    );
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP5Response,
+             P5ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  FreePool (GetP4Response);
+  FreePool (GetP5Response);
+
+  return IBO_CheckResults (Context);
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_ValidUsbRequestWithoutBootOrderIsAcknowledged (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                              Status;
+  IPMI_SET_BOOT_OPTIONS_RESPONSE          SetResponse;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE          *GetP4Response;
+  IPMI_GET_BOOT_OPTIONS_RESPONSE          *GetP5Response;
+  IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5  *BootFlags;
+  UINTN                                   P4ResponseSize;
+  UINTN                                   P5ResponseSize;
+
+  P4ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_4);
+  P5ResponseSize = sizeof (IPMI_GET_BOOT_OPTIONS_RESPONSE) +
+                   sizeof (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5);
+  GetP4Response = AllocateZeroPool (P4ResponseSize);
+  GetP5Response = AllocateZeroPool (P5ResponseSize);
+  UT_ASSERT_NOT_NULL (GetP4Response);
+  UT_ASSERT_NOT_NULL (GetP5Response);
+  InitBootInfoAckResponse (GetP4Response, TRUE);
+  InitBootFlagsResponse (GetP5Response, FALSE);
+  BootFlags                                = (IPMI_BOOT_OPTIONS_RESPONSE_PARAMETER_5 *)&GetP5Response->ParameterData[0];
+  BootFlags->Data2.Bits.BootDeviceSelector = IPMI_BOOT_DEVICE_SELECTOR_FLOPPY;
+  SetResponse.CompletionCode               = IPMI_COMP_CODE_NORMAL;
+
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)&SetResponse,
+             sizeof (SetResponse),
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP5Response,
+             P5ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  Status = MockIpmiSubmitCommand (
+             (UINT8 *)GetP4Response,
+             P4ResponseSize,
+             EFI_SUCCESS
+             );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  CheckIPMIForBootOrderUpdates ();
+  ProcessIPMIBootOrderUpdates ();
+  FreePool (GetP4Response);
+  FreePool (GetP5Response);
+
+  return IBO_CheckResults (Context);
+}
+
+STATIC
+VOID
+ClearRestoreVariables (
+  VOID
+  )
+{
+  gRT->SetVariable (
+         EFI_BOOT_ORDER_VARIABLE_NAME,
+         &gEfiGlobalVariableGuid,
+         EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+         0,
+         NULL
+         );
+  gRT->SetVariable (
+         L"BootCurrent",
+         &gEfiGlobalVariableGuid,
+         EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+         0,
+         NULL
+         );
+  gRT->SetVariable (
+         SAVED_BOOT_ORDER_VARIABLE_NAME,
+         &gNVIDIATokenSpaceGuid,
+         EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+         0,
+         NULL
+         );
+  gRT->SetVariable (
+         SAVED_BOOT_ORDER_FLAGS_VARIABLE_NAME,
+         &gNVIDIATokenSpaceGuid,
+         EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+         0,
+         NULL
+         );
+}
+
+STATIC
+UNIT_TEST_STATUS
+SetRestoreVariable (
+  IN CHAR16    *Name,
+  IN EFI_GUID  *Guid,
+  IN UINT32    Attributes,
+  IN UINTN     DataSize,
+  IN VOID      *Data
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = gRT->SetVariable (
+                  Name,
+                  Guid,
+                  Attributes,
+                  DataSize,
+                  Data
+                  );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+SetRestoreBootOrderState (
+  IN UINT16  *BootOrder,
+  IN UINTN   BootOrderCount,
+  IN UINT16  *SavedBootOrder,
+  IN UINTN   SavedBootOrderCount
+  )
+{
+  UNIT_TEST_STATUS  Status;
+
+  if (BootOrder != NULL) {
+    Status = SetRestoreVariable (
+               EFI_BOOT_ORDER_VARIABLE_NAME,
+               &gEfiGlobalVariableGuid,
+               EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+               BootOrderCount * sizeof (BootOrder[0]),
+               BootOrder
+               );
+    if (Status != UNIT_TEST_PASSED) {
+      return Status;
+    }
+  }
+
+  if (SavedBootOrder != NULL) {
+    Status = SetRestoreVariable (
+               SAVED_BOOT_ORDER_VARIABLE_NAME,
+               &gNVIDIATokenSpaceGuid,
+               EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+               SavedBootOrderCount * sizeof (SavedBootOrder[0]),
+               SavedBootOrder
+               );
+    if (Status != UNIT_TEST_PASSED) {
+      return Status;
+    }
+  }
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+AssertSavedBootOrderDeleted (
+  VOID
+  )
+{
+  EFI_STATUS  Status;
+  UINTN       Size;
+
+  Size   = 0;
+  Status = gRT->GetVariable (
+                  SAVED_BOOT_ORDER_VARIABLE_NAME,
+                  &gNVIDIATokenSpaceGuid,
+                  NULL,
+                  &Size,
+                  NULL
+                  );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+CreateRestoreEvent (
+  OUT EFI_EVENT  *Event
+  )
+{
+  EFI_STATUS  Status;
+
+  MockUefiCreateEventEx (&gEfiEventReadyToBootGuid, Event, EFI_SUCCESS);
+  Status = gBS->CreateEventEx (
+                  EVT_NOTIFY_SIGNAL,
+                  TPL_CALLBACK,
+                  NULL,
+                  NULL,
+                  &gEfiEventReadyToBootGuid,
+                  Event
+                  );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreNoSavedBootOrder (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  ClearRestoreVariables ();
+
+  RestoreBootOrder (NULL, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreDeletesWhenBootOrderMissing (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  UINT16  SavedBootOrder[] = { 1, 2 };
+
+  ClearRestoreVariables ();
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreBootOrderState (NULL, 0, SavedBootOrder, ARRAY_SIZE (SavedBootOrder)),
+    UNIT_TEST_PASSED
+    );
+
+  RestoreBootOrder (NULL, NULL);
+
+  return AssertSavedBootOrderDeleted ();
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreDeletesMismatchedBootOrder (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  UINT16  BootOrder[]      = { 2 };
+  UINT16  SavedBootOrder[] = { 1, 2 };
+
+  ClearRestoreVariables ();
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreBootOrderState (
+      BootOrder,
+      ARRAY_SIZE (BootOrder),
+      SavedBootOrder,
+      ARRAY_SIZE (SavedBootOrder)
+      ),
+    UNIT_TEST_PASSED
+    );
+
+  RestoreBootOrder (NULL, NULL);
+
+  return AssertSavedBootOrderDeleted ();
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreDeletesWhenFirstBootMissing (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  UINT16  BootOrder[]      = { 3, 1 };
+  UINT16  SavedBootOrder[] = { 1, 2 };
+
+  ClearRestoreVariables ();
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreBootOrderState (
+      BootOrder,
+      ARRAY_SIZE (BootOrder),
+      SavedBootOrder,
+      ARRAY_SIZE (SavedBootOrder)
+      ),
+    UNIT_TEST_PASSED
+    );
+
+  RestoreBootOrder (NULL, NULL);
+
+  return AssertSavedBootOrderDeleted ();
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreDeletesUnexpectedReorder (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  UINT16  BootOrder[]      = { 2, 3, 1 };
+  UINT16  SavedBootOrder[] = { 1, 2, 3 };
+
+  ClearRestoreVariables ();
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreBootOrderState (
+      BootOrder,
+      ARRAY_SIZE (BootOrder),
+      SavedBootOrder,
+      ARRAY_SIZE (SavedBootOrder)
+      ),
+    UNIT_TEST_PASSED
+    );
+
+  RestoreBootOrder (NULL, NULL);
+
+  return AssertSavedBootOrderDeleted ();
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreEventRequiresBootCurrent (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_EVENT  Event;
+  UINT16     BootOrder[]      = { 2, 1 };
+  UINT16     SavedBootOrder[] = { 1, 2 };
+
+  ClearRestoreVariables ();
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreBootOrderState (
+      BootOrder,
+      ARRAY_SIZE (BootOrder),
+      SavedBootOrder,
+      ARRAY_SIZE (SavedBootOrder)
+      ),
+    UNIT_TEST_PASSED
+    );
+  UT_ASSERT_STATUS_EQUAL (CreateRestoreEvent (&Event), UNIT_TEST_PASSED);
+
+  RestoreBootOrder (Event, NULL);
+
+  return AssertSavedBootOrderDeleted ();
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+IBO_RestoreEventSkipsWrongBootCurrent (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_EVENT  Event;
+  UINT16     BootCurrent;
+  UINT16     BootOrder[]      = { 2, 1 };
+  UINT16     SavedBootOrder[] = { 1, 2 };
+
+  ClearRestoreVariables ();
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreBootOrderState (
+      BootOrder,
+      ARRAY_SIZE (BootOrder),
+      SavedBootOrder,
+      ARRAY_SIZE (SavedBootOrder)
+      ),
+    UNIT_TEST_PASSED
+    );
+  BootCurrent = 1;
+  UT_ASSERT_STATUS_EQUAL (
+    SetRestoreVariable (
+      L"BootCurrent",
+      &gEfiGlobalVariableGuid,
+      EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+      sizeof (BootCurrent),
+      &BootCurrent
+      ),
+    UNIT_TEST_PASSED
+    );
+  UT_ASSERT_STATUS_EQUAL (CreateRestoreEvent (&Event), UNIT_TEST_PASSED);
+
+  RestoreBootOrder (Event, NULL);
+
+  return AssertSavedBootOrderDeleted ();
+}
+
 #define ADD_IPMI_TEST(TEST_SUITE, TEST_SETUP, TEST_CONTEXT) \
   Status = AddTestCase (TEST_SUITE, #TEST_SETUP " with " #TEST_CONTEXT, #TEST_SETUP "_" #TEST_CONTEXT, IBO_IpmiRequest, TEST_SETUP, IBO_Cleanup, &TEST_CONTEXT);
 
@@ -1307,6 +2073,21 @@ SetupAndRunUnitTests (
 
   // Invalid change requests
   ADD_IPMI_TEST (EmptyBootOrder, IBO_EmptyBootOrderSetup, INVALID_PXE_0);
+  Status = AddTestCase (EmptyBootOrder, "P4 unsupported returns without processing", "P4Unsupported", IBO_P4UnsupportedReturnsWithoutProcessing, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Invalid P4 response returns without processing", "InvalidP4", IBO_InvalidP4ResponseReturnsWithoutProcessing, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "P5 failure returns without processing", "P5Failure", IBO_P5FailureReturnsWithoutProcessing, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Invalid boot flag is acknowledged", "InvalidBootFlag", IBO_InvalidBootFlagIsAcknowledged, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Acknowledge failures still cleanup", "AckFailures", IBO_AcknowledgeFailuresStillCleanup, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "CMOS clear blocked when variables locked", "CmosClearLocked", IBO_CmosClearBlockedWhenVariablesLocked, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Persistent BIOS setup set failure still boots UI", "PersistentBiosSetFailure", IBO_PersistentBiosSetupSetFailureStillBootsUi, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Valid USB request without BootOrder is acknowledged", "UsbWithoutBootOrder", IBO_ValidUsbRequestWithoutBootOrderIsAcknowledged, IBO_EmptyBootOrderSetup, IBO_Cleanup, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore returns when SavedBootOrder is missing", "RestoreNoSaved", IBO_RestoreNoSavedBootOrder, NULL, NULL, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore deletes saved state when BootOrder is missing", "RestoreNoBootOrder", IBO_RestoreDeletesWhenBootOrderMissing, NULL, NULL, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore deletes saved state for size mismatch", "RestoreSizeMismatch", IBO_RestoreDeletesMismatchedBootOrder, NULL, NULL, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore deletes saved state when first boot is missing", "RestoreMissingFirst", IBO_RestoreDeletesWhenFirstBootMissing, NULL, NULL, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore deletes saved state for unexpected reorder", "RestoreUnexpectedReorder", IBO_RestoreDeletesUnexpectedReorder, NULL, NULL, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore event requires BootCurrent", "RestoreNoBootCurrent", IBO_RestoreEventRequiresBootCurrent, NULL, NULL, NULL);
+  Status = AddTestCase (EmptyBootOrder, "Restore event skips wrong BootCurrent", "RestoreWrongBootCurrent", IBO_RestoreEventSkipsWrongBootCurrent, NULL, NULL, NULL);
 
   //
   // Populate the Single Boot Order Unit Test Suite.

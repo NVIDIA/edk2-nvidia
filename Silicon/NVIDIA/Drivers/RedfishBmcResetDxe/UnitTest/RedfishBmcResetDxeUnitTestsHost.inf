@@ -1,0 +1,41 @@
+## @file
+# Host-based unit tests for RedfishBmcResetDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = RedfishBmcResetDxeUnitTestsHost
+  FILE_GUID      = c6ed0f55-76d2-49fb-86d0-719a3d5f3ad6
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  RedfishBmcResetDxeUnitTests.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  NetworkPkg/NetworkPkg.dec
+  RedfishPkg/RedfishPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiLib
+
+[Protocols]
+  gEdkIIRedfishConfigHandlerProtocolGuid
+  gEfiRestExProtocolGuid
+  gEfiRestExServiceBindingProtocolGuid
+  gEfiSmbiosProtocolGuid
+  gNvidiaBmcResetProtocolGuid

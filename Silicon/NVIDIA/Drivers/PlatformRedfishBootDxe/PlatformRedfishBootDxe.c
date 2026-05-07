@@ -421,6 +421,7 @@ PlatformRedfishBootExtractConfig (
                                   Results,
                                   Progress
                                   );
+    (VOID)Status;
 
     //
     // Set Progress string to the original request string.
@@ -688,6 +689,7 @@ JsonObjectFind (
 
 **/
 EFI_STATUS
+EFIAPI
 PlatformRedfishBootAddendumData (
   IN     EDKII_REDFISH_RESOURCE_ADDENDUM_PROTOCOL  *This,
   IN     REDFISH_RESOURCE_SCHEMA_INFO              *SchemaInfo,
@@ -802,6 +804,7 @@ ON_RELEASE:
 
 **/
 EFI_STATUS
+EFIAPI
 PlatformRedfishBootOemData (
   IN   EDKII_REDFISH_RESOURCE_ADDENDUM_PROTOCOL  *This,
   IN   REDFISH_RESOURCE_SCHEMA_INFO              *SchemaInfo,

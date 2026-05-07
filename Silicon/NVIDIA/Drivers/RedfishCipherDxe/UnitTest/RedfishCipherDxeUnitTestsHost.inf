@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for RedfishCipherDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = RedfishCipherDxeUnitTestsHost
+  FILE_GUID      = a0bd5f28-98ad-4cc4-b7f5-2faf722dbbc0
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  RedfishCipherDxeUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  NetworkPkg/NetworkPkg.dec
+  RedfishClientPkg/RedfishClientPkg.dec
+  RedfishPkg/RedfishPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+
+[Guids]
+  gEdkiiHttpTlsCipherListGuid
+  gEfiRedfishClientFeatureReadyToProvisioningGuid

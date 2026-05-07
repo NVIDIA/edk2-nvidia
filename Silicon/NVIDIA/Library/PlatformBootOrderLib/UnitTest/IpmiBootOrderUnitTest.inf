@@ -38,3 +38,7 @@
 
 [Guids]
   gEfiGlobalVariableGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdIpmiNetworkBootMode
+  gNVIDIATokenSpaceGuid.PcdLockAllVariables

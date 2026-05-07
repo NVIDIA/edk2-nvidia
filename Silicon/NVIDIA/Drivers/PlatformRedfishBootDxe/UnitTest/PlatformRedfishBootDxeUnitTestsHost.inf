@@ -1,0 +1,50 @@
+## @file
+# Host-based unit tests for PlatformRedfishBootDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = PlatformRedfishBootDxeUnitTestsHost
+  FILE_GUID      = 3f898fad-7f51-4231-996b-05d3e418b252
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  PlatformRedfishBootDxeUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  RedfishClientPkg/RedfishClientPkg.dec
+  RedfishPkg/RedfishPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  UnitTestLib
+
+[Protocols]
+  gEdkIIRedfishResourceAddendumProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiHiiConfigAccessProtocolGuid
+
+[Guids]
+  gEfiGlobalVariableGuid
+  gEfiIfrTianoGuid
+  gPlatformRedfishBootFormsetGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdMaximumBootOptions
+  gNVIDIATokenSpaceGuid.PcdSingleBootSupport

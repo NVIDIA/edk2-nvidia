@@ -3,7 +3,7 @@
   This file defines unit tests to verify various return response scenearios
   of OEM IPMI commands for Redfish Interface.
 
-  SPDX-FileCopyrightText: Copyright (c) 2023-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -12,6 +12,11 @@
 
 #define UNIT_TEST_NAME     "Redfish Host Interface Ipmi Commands Test"
 #define UNIT_TEST_VERSION  "1.0"
+
+typedef struct {
+  SMBIOS_TABLE_TYPE38    Type38;
+  UINT8                  EndOfRecord[2];
+} TEST_SMBIOS_TYPE38_RECORD;
 
 IPMI_GET_USB_DESCRIPTION_RESPONSE_DATA           *ResponseResultsUsbDesc      = NULL;
 IPMI_GET_USB_SERIAL_NUMBER_RESPONSE_DATA         *ResponseResultsSerNum       = NULL;
@@ -28,6 +33,186 @@ IPMI_GET_LAN_CONFIGURATION_PARAMETERS_RESPONSE   *ResponseResultsVlanId       = 
 
 // Initialize it and use it only for unit testing purposes
 static UINT8  TestChannel = 3;
+
+extern UINT8            Channel;
+extern EFI_MAC_ADDRESS  mBmcMacAddress;
+extern BOOLEAN          mBmcMacReady;
+extern EFI_HANDLE       mImageHandle;
+
+EFI_STATUS
+GetMacAddressInformation (
+  OUT EFI_MAC_ADDRESS  *MacAddress
+  );
+
+EFI_STATUS
+GetType38Handle (
+  OUT SMBIOS_HANDLE  *CBHandle
+  );
+
+VOID
+CheckRedfishIpProtocolData (
+  IN REDFISH_OVER_IP_PROTOCOL_DATA  *RedfishProtocolData
+  );
+
+VOID
+EFIAPI
+EfiUsbNicProtocolIsReady (
+  IN  EFI_EVENT  Event,
+  IN  VOID       *Context
+  );
+
+STATIC EFI_SYSTEM_TABLE              mHostInterfaceSystemTable;
+STATIC EFI_CONFIGURATION_TABLE       mHostInterfaceConfigurationTable;
+STATIC SMBIOS_TABLE_ENTRY_POINT      mSmbiosTableEntryPoint;
+STATIC TEST_SMBIOS_TYPE38_RECORD     mType38Record;
+STATIC NVIDIA_USB_NIC_INFO_PROTOCOL  mUsbNicInfoProtocol;
+STATIC EFI_MAC_ADDRESS               mUsbNicMacAddress;
+STATIC EFI_STATUS                    mUsbNicGetMacStatus;
+STATIC EFI_STATUS                    mInstallProtocolStatus;
+STATIC UINTN                         mInstallProtocolCallCount;
+STATIC EFI_HANDLE                    mInstalledProtocolHandle;
+STATIC EFI_GUID                      *mInstalledProtocolGuid;
+STATIC EFI_INTERFACE_TYPE            mInstalledInterfaceType;
+STATIC VOID                          *mInstalledInterface;
+STATIC EFI_EVENT                     mTestEvent;
+
+STATIC
+VOID
+ResetHostInterfaceLibState (
+  VOID
+  )
+{
+  ZeroMem (&mHostInterfaceSystemTable, sizeof (mHostInterfaceSystemTable));
+  ZeroMem (&mHostInterfaceConfigurationTable, sizeof (mHostInterfaceConfigurationTable));
+  ZeroMem (&mSmbiosTableEntryPoint, sizeof (mSmbiosTableEntryPoint));
+  ZeroMem (&mType38Record, sizeof (mType38Record));
+  ZeroMem (&mBmcMacAddress, sizeof (mBmcMacAddress));
+  ZeroMem (&mUsbNicMacAddress, sizeof (mUsbNicMacAddress));
+
+  Channel                   = 0;
+  mBmcMacReady              = FALSE;
+  mImageHandle              = NULL;
+  mUsbNicGetMacStatus       = EFI_SUCCESS;
+  mInstallProtocolStatus    = EFI_SUCCESS;
+  mInstallProtocolCallCount = 0;
+  mInstalledProtocolHandle  = NULL;
+  mInstalledProtocolGuid    = NULL;
+  mInstalledInterfaceType   = 0;
+  mInstalledInterface       = NULL;
+  mTestEvent                = NULL;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+UnitTestGetMacAddress (
+  IN  NVIDIA_USB_NIC_INFO_PROTOCOL  *This,
+  OUT EFI_MAC_ADDRESS               *MacAddress
+  )
+{
+  if (EFI_ERROR (mUsbNicGetMacStatus)) {
+    return mUsbNicGetMacStatus;
+  }
+
+  CopyMem (MacAddress, &mUsbNicMacAddress, sizeof (*MacAddress));
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+UnitTestInstallProtocolInterface (
+  IN OUT EFI_HANDLE          *Handle,
+  IN     EFI_GUID            *Protocol,
+  IN     EFI_INTERFACE_TYPE  InterfaceType,
+  IN     VOID                *Interface
+  )
+{
+  mInstallProtocolCallCount++;
+  mInstalledProtocolGuid  = Protocol;
+  mInstalledInterfaceType = InterfaceType;
+  mInstalledInterface     = Interface;
+
+  if (!EFI_ERROR (mInstallProtocolStatus)) {
+    mInstalledProtocolHandle = *Handle;
+  }
+
+  return mInstallProtocolStatus;
+}
+
+STATIC
+VOID
+HostInterfaceLibTestSetup (
+  VOID
+  )
+{
+  ResetHostInterfaceLibState ();
+  UefiBootServicesTableInit ();
+
+  mHostInterfaceSystemTable.NumberOfTableEntries = 0;
+  mHostInterfaceSystemTable.ConfigurationTable   = NULL;
+  gST                                            = &mHostInterfaceSystemTable;
+
+  gBS->InstallProtocolInterface = UnitTestInstallProtocolInterface;
+}
+
+STATIC
+VOID
+HostInterfaceLibTestTeardown (
+  VOID
+  )
+{
+  UefiBootServicesTableDeinit ();
+  ResetHostInterfaceLibState ();
+}
+
+STATIC
+UNIT_TEST_STATUS
+EFIAPI
+HostInterfaceLibTestSetupWrapper (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  HostInterfaceLibTestSetup ();
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+VOID
+EFIAPI
+HostInterfaceLibTestTeardownWrapper (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  HostInterfaceLibTestTeardown ();
+}
+
+STATIC
+VOID
+InstallTestSmbiosType38Table (
+  IN BOOLEAN        IncludeType38,
+  IN SMBIOS_HANDLE  Type38Handle
+  )
+{
+  ZeroMem (&mSmbiosTableEntryPoint, sizeof (mSmbiosTableEntryPoint));
+  ZeroMem (&mType38Record, sizeof (mType38Record));
+
+  mType38Record.Type38.Hdr.Type      = IncludeType38 ? 38 : 0;
+  mType38Record.Type38.Hdr.Length    = sizeof (SMBIOS_TABLE_TYPE38);
+  mType38Record.Type38.Hdr.Handle    = Type38Handle;
+  mType38Record.Type38.InterfaceType = IPMIDeviceInfoInterfaceTypeSSIF;
+
+  mSmbiosTableEntryPoint.TableAddress =
+    (UINT32)(UINTN)&mType38Record;
+  mSmbiosTableEntryPoint.TableLength =
+    sizeof (mType38Record);
+
+  mHostInterfaceConfigurationTable.VendorGuid    = gEfiSmbiosTableGuid;
+  mHostInterfaceConfigurationTable.VendorTable   = &mSmbiosTableEntryPoint;
+  mHostInterfaceSystemTable.NumberOfTableEntries = 1;
+  mHostInterfaceSystemTable.ConfigurationTable   =
+    &mHostInterfaceConfigurationTable;
+}
 
 IPMI_GET_USB_DESCRIPTION_RESPONSE_DATA  ValidResponseUsbDesc = {
   0x00,           // CompletionCode - Normal
@@ -236,6 +421,24 @@ UINT8  ValidResponseIpAddrFormat[] = {
   0x01             // ParameterData
 };
 
+UINT8  ValidResponseIpv4AddrFormat[] = {
+  0x00,                         // CompletionCode - Normal
+  0x00,                         // Parameter Revision
+  IPMI_RESPONSE_IPV4_SUPPORTED  // ParameterData
+};
+
+UINT8  ValidResponseIpv6AddrFormat[] = {
+  0x00,                         // CompletionCode - Normal
+  0x00,                         // Parameter Revision
+  IPMI_RESPONSE_IPV6_SUPPORTED  // ParameterData
+};
+
+UINT8  ValidResponseBothAddrFormat[] = {
+  0x00,                                   // CompletionCode - Normal
+  0x00,                                   // Parameter Revision
+  IPMI_RESPONSE_BOTH_IPV4_IPV6_SUPPORTED  // ParameterData
+};
+
 UINT8  InvalidCompletionIpAddrFormat[] = {
   0xC3,            // CompletionCode - Normal
   0x00,            // Parameter Revision
@@ -251,6 +454,93 @@ UINT8  DeviceFailureIpAddrFormat[] = {
 UINT8  IpSize     = sizeof (ValidResponseIPAddr);
 UINT8  MacSize    = sizeof (ValidResponseMacAddr);
 UINT8  VlanIdSize = sizeof (ValidResponseVLanId);
+
+STATIC
+VOID
+QueueDeviceDescriptorResponses (
+  IN EFI_STATUS  ChannelStatus
+  )
+{
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseChnlNum, sizeof (ValidResponseChnlNum), ChannelStatus);
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseUsbDesc, sizeof (ValidResponseUsbDesc), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseUsbDesc, sizeof (ValidResponseUsbDesc), EFI_SUCCESS);
+}
+
+STATIC
+VOID
+QueueProtocolDataResponses (
+  IN EFI_STATUS  IpAddressStatus
+  )
+{
+  if (EFI_ERROR (IpAddressStatus)) {
+    MockIpmiSubmitCommand ((UINT8 *)DeviceFailureIPAddr, IpSize, IpAddressStatus);
+    MockIpmiSubmitCommand (
+      (UINT8 *)ValidResponseIpv4AddrFormat,
+      sizeof (ValidResponseIpv4AddrFormat),
+      EFI_SUCCESS
+      );
+    MockIpmiSubmitCommand (
+      (UINT8 *)ValidResponseIpDiscType,
+      sizeof (ValidResponseIpDiscType),
+      EFI_SUCCESS
+      );
+    MockIpmiSubmitCommand ((UINT8 *)&ValidResponseUuid, sizeof (ValidResponseUuid), EFI_SUCCESS);
+    return;
+  }
+
+  MockIpmiSubmitCommand (
+    (UINT8 *)&ValidResponseHostname,
+    sizeof (ValidResponseHostname),
+    EFI_SUCCESS
+    );
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseVLanId, VlanIdSize, EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseIpPort, sizeof (ValidResponseIpPort), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseIPMask, IpSize, EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseIPAddr, IpSize, IpAddressStatus);
+  MockIpmiSubmitCommand (
+    (UINT8 *)ValidResponseIpv4AddrFormat,
+    sizeof (ValidResponseIpv4AddrFormat),
+    EFI_SUCCESS
+    );
+  MockIpmiSubmitCommand (
+    (UINT8 *)ValidResponseIpDiscType,
+    sizeof (ValidResponseIpDiscType),
+    EFI_SUCCESS
+    );
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseUuid, sizeof (ValidResponseUuid), EFI_SUCCESS);
+}
+
+STATIC
+VOID
+QueueProtocolDataFallbackResponses (
+  VOID
+  )
+{
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseHostname, sizeof (ValidResponseHostname), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)DeviceFailureVLanId, VlanIdSize, EFI_DEVICE_ERROR);
+  MockIpmiSubmitCommand ((UINT8 *)&DeviceFailureIpPort, sizeof (DeviceFailureIpPort), EFI_DEVICE_ERROR);
+  MockIpmiSubmitCommand ((UINT8 *)DeviceFailureIPMask, IpSize, EFI_DEVICE_ERROR);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseIPAddr, IpSize, EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)DeviceFailureIpAddrFormat, sizeof (DeviceFailureIpAddrFormat), EFI_DEVICE_ERROR);
+  MockIpmiSubmitCommand ((UINT8 *)DeviceFailureIpDiscType, sizeof (DeviceFailureIpDiscType), EFI_DEVICE_ERROR);
+  MockIpmiSubmitCommand ((UINT8 *)&DeviceFailureUuid, sizeof (DeviceFailureUuid), EFI_DEVICE_ERROR);
+}
+
+STATIC
+VOID
+QueueProtocolDataAddressFormatResponses (
+  IN UINT8  *AddressFormatResponse
+  )
+{
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseHostname, sizeof (ValidResponseHostname), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseVLanId, VlanIdSize, EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseIpPort, sizeof (ValidResponseIpPort), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseIPMask, IpSize, EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseIPAddr, IpSize, EFI_SUCCESS);
+  MockIpmiSubmitCommand (AddressFormatResponse, sizeof (ValidResponseIpv4AddrFormat), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)ValidResponseIpDiscType, sizeof (ValidResponseIpDiscType), EFI_SUCCESS);
+  MockIpmiSubmitCommand ((UINT8 *)&ValidResponseUuid, sizeof (ValidResponseUuid), EFI_SUCCESS);
+}
 
 /**
   A simple unit test to test the GetRfhiUsbDescription function code
@@ -1694,6 +1984,680 @@ Uuid_ValidData (
   return UNIT_TEST_PASSED;
 }
 
+UNIT_TEST_STATUS
+EFIAPI
+DeviceDescriptor_ChannelFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS              Status;
+  UINT8                   DeviceType;
+  REDFISH_INTERFACE_DATA  *DeviceDescriptor;
+
+  DeviceType       = 0;
+  DeviceDescriptor = NULL;
+
+  QueueDeviceDescriptorResponses (EFI_DEVICE_ERROR);
+
+  Status = RedfishPlatformHostInterfaceDeviceDescriptor (
+             &DeviceType,
+             &DeviceDescriptor
+             );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_DEVICE_ERROR);
+  UT_ASSERT_EQUAL (DeviceDescriptor, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+DeviceDescriptor_ValidData (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                          Status;
+  UINT8                               DeviceType;
+  REDFISH_INTERFACE_DATA              *DeviceDescriptor;
+  USB_INTERFACE_DEVICE_DESCRIPTOR_V2  *UsbDescriptor;
+
+  DeviceType       = 0;
+  DeviceDescriptor = NULL;
+
+  mBmcMacAddress.Addr[0] = 0x10;
+  mBmcMacAddress.Addr[1] = 0x11;
+  mBmcMacAddress.Addr[2] = 0x12;
+  mBmcMacAddress.Addr[3] = 0x13;
+  mBmcMacAddress.Addr[4] = 0x14;
+  mBmcMacAddress.Addr[5] = 0x15;
+
+  QueueDeviceDescriptorResponses (EFI_SUCCESS);
+
+  Status = RedfishPlatformHostInterfaceDeviceDescriptor (
+             &DeviceType,
+             &DeviceDescriptor
+             );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (DeviceDescriptor);
+  UT_ASSERT_EQUAL (DeviceType, REDFISH_HOST_INTERFACE_DEVICE_TYPE_USB_V2);
+  UT_ASSERT_EQUAL (DeviceDescriptor->DeviceType, REDFISH_HOST_INTERFACE_DEVICE_TYPE_USB_V2);
+
+  UsbDescriptor = &DeviceDescriptor->DeviceDescriptor.UsbDeviceV2;
+  UT_ASSERT_EQUAL (UsbDescriptor->Length, sizeof (USB_INTERFACE_DEVICE_DESCRIPTOR_V2) + 1);
+  UT_ASSERT_EQUAL (UsbDescriptor->IdVendor, 0x2030);
+  UT_ASSERT_EQUAL (UsbDescriptor->IdProduct, 0x2030);
+  UT_ASSERT_MEM_EQUAL (
+    UsbDescriptor->MacAddress,
+    mBmcMacAddress.Addr,
+    sizeof (UsbDescriptor->MacAddress)
+    );
+  UT_ASSERT_EQUAL (UsbDescriptor->Characteristics, 1);
+  UT_ASSERT_EQUAL (UsbDescriptor->CredentialBootstrappingHandle, 0);
+
+  FreePool (DeviceDescriptor);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+DeviceDescriptor_ZeroMacAndType38Handle (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                          Status;
+  UINT8                               DeviceType;
+  REDFISH_INTERFACE_DATA              *DeviceDescriptor;
+  USB_INTERFACE_DEVICE_DESCRIPTOR_V2  *UsbDescriptor;
+
+  DeviceType       = 0;
+  DeviceDescriptor = NULL;
+
+  InstallTestSmbiosType38Table (TRUE, 0x1234);
+  QueueDeviceDescriptorResponses (EFI_SUCCESS);
+
+  Status = RedfishPlatformHostInterfaceDeviceDescriptor (
+             &DeviceType,
+             &DeviceDescriptor
+             );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (DeviceDescriptor);
+
+  UsbDescriptor = &DeviceDescriptor->DeviceDescriptor.UsbDeviceV2;
+  UT_ASSERT_MEM_EQUAL (
+    UsbDescriptor->MacAddress,
+    mBmcMacAddress.Addr,
+    sizeof (UsbDescriptor->MacAddress)
+    );
+  UT_ASSERT_EQUAL (UsbDescriptor->CredentialBootstrappingHandle, 0x1234);
+
+  FreePool (DeviceDescriptor);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+Type38Handle_NotFound (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS     Status;
+  SMBIOS_HANDLE  Handle;
+
+  Handle = 0xFFFF;
+  InstallTestSmbiosType38Table (FALSE, 0x1234);
+
+  Status = GetType38Handle (&Handle);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+  UT_ASSERT_EQUAL (Handle, 0xFFFF);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+ProtocolData_NonZeroIndex (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                         Status;
+  MC_HOST_INTERFACE_PROTOCOL_RECORD  *ProtocolRecord;
+
+  ProtocolRecord = NULL;
+
+  Status = RedfishPlatformHostInterfaceProtocolData (&ProtocolRecord, 1);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+  UT_ASSERT_EQUAL (ProtocolRecord, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+ProtocolData_ValidIpv4Data (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                         Status;
+  MC_HOST_INTERFACE_PROTOCOL_RECORD  *ProtocolRecord;
+  REDFISH_OVER_IP_PROTOCOL_DATA      *ProtocolData;
+  UINT8                              ExpectedHostIpAddress[16];
+
+  ProtocolRecord = NULL;
+  Channel        = TestChannel;
+
+  QueueProtocolDataResponses (EFI_SUCCESS);
+
+  Status = RedfishPlatformHostInterfaceProtocolData (&ProtocolRecord, 0);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (ProtocolRecord);
+  UT_ASSERT_EQUAL (ProtocolRecord->ProtocolType, MCHostInterfaceProtocolTypeRedfishOverIP);
+
+  ProtocolData = (REDFISH_OVER_IP_PROTOCOL_DATA *)ProtocolRecord->ProtocolTypeData;
+  UT_ASSERT_EQUAL (
+    ProtocolData->HostIpAssignmentType,
+    ValidResponseIpDiscType[2]
+    );
+  UT_ASSERT_EQUAL (
+    ProtocolData->HostIpAddressFormat,
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_IP4
+    );
+  UT_ASSERT_EQUAL (
+    ProtocolData->RedfishServiceIpAddressFormat,
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_IP4
+    );
+  UT_ASSERT_EQUAL (ProtocolData->RedfishServiceIpPort, 443);
+  UT_ASSERT_EQUAL (ProtocolData->RedfishServiceVlanId, 0);
+  UT_ASSERT_EQUAL (
+    ProtocolData->RedfishServiceHostnameLength,
+    AsciiStrLen (ValidResponseHostname.Hostname) + 1
+    );
+  UT_ASSERT_MEM_EQUAL (
+    ProtocolData->RedfishServiceHostname,
+    ValidResponseHostname.Hostname,
+    ProtocolData->RedfishServiceHostnameLength
+    );
+  UT_ASSERT_MEM_EQUAL (
+    ProtocolData->RedfishServiceIpAddress,
+    &ValidResponseIPAddr[2],
+    sizeof (ProtocolData->RedfishServiceIpAddress)
+    );
+  UT_ASSERT_MEM_EQUAL (
+    ProtocolData->RedfishServiceIpMask,
+    &ValidResponseIPMask[2],
+    sizeof (ProtocolData->RedfishServiceIpMask)
+    );
+
+  CopyMem (ExpectedHostIpAddress, &ValidResponseIPAddr[2], sizeof (ExpectedHostIpAddress));
+  ExpectedHostIpAddress[3]++;
+  UT_ASSERT_MEM_EQUAL (
+    ProtocolData->HostIpAddress,
+    ExpectedHostIpAddress,
+    sizeof (ExpectedHostIpAddress)
+    );
+
+  FreePool (ProtocolRecord);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+ProtocolData_IpAddressFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                         Status;
+  MC_HOST_INTERFACE_PROTOCOL_RECORD  *ProtocolRecord;
+
+  ProtocolRecord = NULL;
+  Channel        = TestChannel;
+
+  QueueProtocolDataResponses (EFI_DEVICE_ERROR);
+
+  Status = RedfishPlatformHostInterfaceProtocolData (&ProtocolRecord, 0);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_DEVICE_ERROR);
+  UT_ASSERT_EQUAL (ProtocolRecord, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+ProtocolData_UsesFallbackDefaults (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                         Status;
+  MC_HOST_INTERFACE_PROTOCOL_RECORD  *ProtocolRecord;
+  REDFISH_OVER_IP_PROTOCOL_DATA      *ProtocolData;
+  EFI_GUID                           ZeroGuid;
+
+  ProtocolRecord = NULL;
+  Channel        = TestChannel;
+  ZeroMem (&ZeroGuid, sizeof (ZeroGuid));
+
+  QueueProtocolDataFallbackResponses ();
+
+  Status = RedfishPlatformHostInterfaceProtocolData (&ProtocolRecord, 0);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (ProtocolRecord);
+
+  ProtocolData = (REDFISH_OVER_IP_PROTOCOL_DATA *)ProtocolRecord->ProtocolTypeData;
+  UT_ASSERT_MEM_EQUAL (&ProtocolData->ServiceUuid, &ZeroGuid, sizeof (ZeroGuid));
+  UT_ASSERT_EQUAL (ProtocolData->HostIpAssignmentType, 0);
+  UT_ASSERT_EQUAL (
+    ProtocolData->HostIpAddressFormat,
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_UNKNOWN
+    );
+  UT_ASSERT_EQUAL (ProtocolData->RedfishServiceIpPort, 443);
+  UT_ASSERT_EQUAL (ProtocolData->RedfishServiceVlanId, 0);
+
+  FreePool (ProtocolRecord);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+ProtocolData_AddressFormatVariants (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS                         Status;
+  MC_HOST_INTERFACE_PROTOCOL_RECORD  *ProtocolRecord;
+  REDFISH_OVER_IP_PROTOCOL_DATA      *ProtocolData;
+
+  ProtocolRecord = NULL;
+  Channel        = TestChannel;
+
+  QueueProtocolDataAddressFormatResponses (ValidResponseIpv6AddrFormat);
+  Status = RedfishPlatformHostInterfaceProtocolData (&ProtocolRecord, 0);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (ProtocolRecord);
+  ProtocolData = (REDFISH_OVER_IP_PROTOCOL_DATA *)ProtocolRecord->ProtocolTypeData;
+  UT_ASSERT_EQUAL (
+    ProtocolData->HostIpAddressFormat,
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_IP6
+    );
+  FreePool (ProtocolRecord);
+
+  ProtocolRecord = NULL;
+  QueueProtocolDataAddressFormatResponses (ValidResponseBothAddrFormat);
+  Status = RedfishPlatformHostInterfaceProtocolData (&ProtocolRecord, 0);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (ProtocolRecord);
+  ProtocolData = (REDFISH_OVER_IP_PROTOCOL_DATA *)ProtocolRecord->ProtocolTypeData;
+  UT_ASSERT_EQUAL (
+    ProtocolData->HostIpAddressFormat,
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_IP4
+    );
+  FreePool (ProtocolRecord);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+CheckRedfishIpProtocolData_InvalidIpReports (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  REDFISH_OVER_IP_PROTOCOL_DATA  ProtocolData;
+
+  ZeroMem (&ProtocolData, sizeof (ProtocolData));
+  ProtocolData.RedfishServiceIpAddressFormat =
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_IP4;
+
+  CheckRedfishIpProtocolData (&ProtocolData);
+
+  ZeroMem (&ProtocolData, sizeof (ProtocolData));
+  ProtocolData.RedfishServiceIpAddressFormat =
+    REDFISH_HOST_INTERFACE_HOST_IP_ADDRESS_FORMAT_IP6;
+
+  CheckRedfishIpProtocolData (&ProtocolData);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+SerialNumber_ValidData (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  CHAR8       *SerialNumber;
+
+  SerialNumber = NULL;
+
+  CopyMem (ResponseResultsSerNum, &ValidResponseSerialNum, sizeof (ValidResponseSerialNum));
+  MockIpmiSubmitCommand (
+    (UINT8 *)ResponseResultsSerNum,
+    sizeof (ValidResponseSerialNum),
+    EFI_SUCCESS
+    );
+
+  Status = RedfishPlatformHostInterfaceSerialNumber (&SerialNumber);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (SerialNumber);
+  UT_ASSERT_EQUAL (AsciiStrCmp (SerialNumber, ValidResponseSerialNum.SerialNumber), 0);
+
+  FreePool (SerialNumber);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+SerialNumber_IpmiFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  CHAR8       *SerialNumber;
+
+  SerialNumber = NULL;
+
+  CopyMem (ResponseResultsSerNum, &DeviceFailureSerialNum, sizeof (DeviceFailureSerialNum));
+  MockIpmiSubmitCommand (
+    (UINT8 *)ResponseResultsSerNum,
+    sizeof (DeviceFailureSerialNum),
+    EFI_DEVICE_ERROR
+    );
+
+  Status = RedfishPlatformHostInterfaceSerialNumber (&SerialNumber);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_DEVICE_ERROR);
+  UT_ASSERT_EQUAL (SerialNumber, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+Notification_InvalidParameter (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = RedfishPlatformHostInterfaceNotification (NULL);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+Notification_ValidData (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  EFI_GUID    *InformationReadinessGuid;
+
+  InformationReadinessGuid = NULL;
+  mBmcMacReady             = FALSE;
+
+  Status = RedfishPlatformHostInterfaceNotification (&InformationReadinessGuid);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_NOT_NULL (InformationReadinessGuid);
+  UT_ASSERT_TRUE (
+    CompareGuid (
+      InformationReadinessGuid,
+      &gNVIDIAHostInterfaceReadyProtocolGuid
+      )
+    );
+
+  FreePool (InformationReadinessGuid);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+Notification_AlreadyStarted (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  EFI_GUID    *InformationReadinessGuid;
+
+  InformationReadinessGuid = NULL;
+  mBmcMacReady             = TRUE;
+
+  Status = RedfishPlatformHostInterfaceNotification (&InformationReadinessGuid);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_ALREADY_STARTED);
+  UT_ASSERT_EQUAL (InformationReadinessGuid, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+GetMacAddress_InvalidParameter (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = GetMacAddressInformation (NULL);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+GetMacAddress_LocateProtocolFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS       Status;
+  EFI_MAC_ADDRESS  MacAddress;
+
+  MockUefiLocateProtocol (
+    &gNVIDIAUsbNicInfoProtocolGuid,
+    NULL,
+    EFI_NOT_FOUND
+    );
+
+  Status = GetMacAddressInformation (&MacAddress);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+GetMacAddress_GetMacFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS       Status;
+  EFI_MAC_ADDRESS  MacAddress;
+
+  mUsbNicInfoProtocol.GetMacAddress = UnitTestGetMacAddress;
+  mUsbNicGetMacStatus               = EFI_DEVICE_ERROR;
+
+  MockUefiLocateProtocol (
+    &gNVIDIAUsbNicInfoProtocolGuid,
+    &mUsbNicInfoProtocol,
+    EFI_SUCCESS
+    );
+
+  Status = GetMacAddressInformation (&MacAddress);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_DEVICE_ERROR);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+GetMacAddress_ValidData (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS       Status;
+  EFI_MAC_ADDRESS  MacAddress;
+
+  mUsbNicInfoProtocol.GetMacAddress = UnitTestGetMacAddress;
+  mUsbNicMacAddress.Addr[0]         = 0x20;
+  mUsbNicMacAddress.Addr[1]         = 0x21;
+  mUsbNicMacAddress.Addr[2]         = 0x22;
+  mUsbNicMacAddress.Addr[3]         = 0x23;
+  mUsbNicMacAddress.Addr[4]         = 0x24;
+  mUsbNicMacAddress.Addr[5]         = 0x25;
+
+  MockUefiLocateProtocol (
+    &gNVIDIAUsbNicInfoProtocolGuid,
+    &mUsbNicInfoProtocol,
+    EFI_SUCCESS
+    );
+
+  Status = GetMacAddressInformation (&MacAddress);
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_MEM_EQUAL (&MacAddress, &mUsbNicMacAddress, sizeof (MacAddress));
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+UsbNicProtocolReady_LocateFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  MockUefiLocateProtocol (
+    &gNVIDIAUsbNicInfoProtocolGuid,
+    NULL,
+    EFI_NOT_FOUND
+    );
+
+  EfiUsbNicProtocolIsReady (NULL, NULL);
+
+  UT_ASSERT_FALSE (mBmcMacReady);
+  UT_ASSERT_EQUAL (mInstallProtocolCallCount, 0);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+UsbNicProtocolReady_ValidData (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  mImageHandle                      = (EFI_HANDLE)(UINTN)0x1234;
+  mUsbNicInfoProtocol.GetMacAddress = UnitTestGetMacAddress;
+  mUsbNicMacAddress.Addr[0]         = 0x30;
+  mUsbNicMacAddress.Addr[1]         = 0x31;
+  mUsbNicMacAddress.Addr[2]         = 0x32;
+  mUsbNicMacAddress.Addr[3]         = 0x33;
+  mUsbNicMacAddress.Addr[4]         = 0x34;
+  mUsbNicMacAddress.Addr[5]         = 0x35;
+
+  MockUefiLocateProtocol (
+    &gNVIDIAUsbNicInfoProtocolGuid,
+    &mUsbNicInfoProtocol,
+    EFI_SUCCESS
+    );
+  MockUefiCreateEventEx (
+    &gNVIDIAHostInterfaceReadyProtocolGuid,
+    &mTestEvent,
+    EFI_SUCCESS
+    );
+
+  Status = gBS->CreateEventEx (
+                  0,
+                  TPL_CALLBACK,
+                  NULL,
+                  NULL,
+                  &gNVIDIAHostInterfaceReadyProtocolGuid,
+                  &mTestEvent
+                  );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  EfiUsbNicProtocolIsReady (mTestEvent, NULL);
+
+  UT_ASSERT_TRUE (mBmcMacReady);
+  UT_ASSERT_MEM_EQUAL (&mBmcMacAddress, &mUsbNicMacAddress, sizeof (mBmcMacAddress));
+  UT_ASSERT_EQUAL (mInstallProtocolCallCount, 1);
+  UT_ASSERT_EQUAL (mInstalledProtocolHandle, mImageHandle);
+  UT_ASSERT_EQUAL (mInstalledProtocolGuid, &gNVIDIAHostInterfaceReadyProtocolGuid);
+  UT_ASSERT_EQUAL (mInstalledInterfaceType, EFI_NATIVE_INTERFACE);
+  UT_ASSERT_EQUAL (mInstalledInterface, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+UsbNicProtocolReady_InstallFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  mImageHandle                      = (EFI_HANDLE)(UINTN)0x1234;
+  mUsbNicInfoProtocol.GetMacAddress = UnitTestGetMacAddress;
+  mUsbNicMacAddress.Addr[0]         = 0x40;
+  mUsbNicMacAddress.Addr[1]         = 0x41;
+  mUsbNicMacAddress.Addr[2]         = 0x42;
+  mUsbNicMacAddress.Addr[3]         = 0x43;
+  mUsbNicMacAddress.Addr[4]         = 0x44;
+  mUsbNicMacAddress.Addr[5]         = 0x45;
+  mInstallProtocolStatus            = EFI_DEVICE_ERROR;
+
+  MockUefiLocateProtocol (
+    &gNVIDIAUsbNicInfoProtocolGuid,
+    &mUsbNicInfoProtocol,
+    EFI_SUCCESS
+    );
+  MockUefiCreateEventEx (
+    &gNVIDIAHostInterfaceReadyProtocolGuid,
+    &mTestEvent,
+    EFI_SUCCESS
+    );
+
+  Status = gBS->CreateEventEx (
+                  0,
+                  TPL_CALLBACK,
+                  NULL,
+                  NULL,
+                  &gNVIDIAHostInterfaceReadyProtocolGuid,
+                  &mTestEvent
+                  );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  EfiUsbNicProtocolIsReady (mTestEvent, NULL);
+
+  UT_ASSERT_TRUE (mBmcMacReady);
+  UT_ASSERT_EQUAL (mInstallProtocolCallCount, 1);
+  UT_ASSERT_EQUAL (mInstalledProtocolHandle, NULL);
+
+  return UNIT_TEST_PASSED;
+}
+
 /**
   Initialize the unit test framework, suite, and unit tests for the
   sample unit tests and run the unit tests.
@@ -1797,6 +2761,34 @@ SetupAndRunUnitTests (
   Status = AddTestCase (RedfishHI, "IPMI response fails, Redfish Service UUID", "IpmiFailure", Uuid_IpmiFailure, NULL, NULL, NULL);
   Status = AddTestCase (RedfishHI, "If Ipmi completion is bad, should gracefully fail, Redfish Service UUID", "BadCompletion", Uuid_BadCompletion, NULL, NULL, NULL);
   Status = AddTestCase (RedfishHI, "Valid data, this should return EFI_SUCCESS, Redfish Service UUID", "ValidData", Uuid_ValidData, NULL, NULL, NULL);
+
+  Status = AddTestCase (RedfishHI, "Device descriptor fails when channel lookup fails", "ChannelFailure", DeviceDescriptor_ChannelFailure, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "Device descriptor returns USB v2 data", "ValidData", DeviceDescriptor_ValidData, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "Device descriptor reports zero MAC and type 38 handle", "ZeroMacType38", DeviceDescriptor_ZeroMacAndType38Handle, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "Type 38 handle lookup returns not found", "Type38NotFound", Type38Handle_NotFound, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+
+  Status = AddTestCase (RedfishHI, "Protocol data rejects non-zero indexes", "NonZeroIndex", ProtocolData_NonZeroIndex, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Protocol data returns IPv4 Redfish host data", "ValidIpv4Data", ProtocolData_ValidIpv4Data, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Protocol data fails when IP address lookup fails", "IpAddressFailure", ProtocolData_IpAddressFailure, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Protocol data uses defaults for optional IPMI failures", "FallbackDefaults", ProtocolData_UsesFallbackDefaults, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Protocol data handles IPv6 and dual-stack formats", "AddressFormatVariants", ProtocolData_AddressFormatVariants, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Protocol data reports invalid IP values", "InvalidIpReports", CheckRedfishIpProtocolData_InvalidIpReports, NULL, NULL, NULL);
+
+  Status = AddTestCase (RedfishHI, "Serial number returns Redfish USB serial data", "ValidData", SerialNumber_ValidData, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Serial number propagates IPMI failure", "IpmiFailure", SerialNumber_IpmiFailure, NULL, NULL, NULL);
+
+  Status = AddTestCase (RedfishHI, "Notification rejects NULL output", "InvalidParameter", Notification_InvalidParameter, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Notification returns readiness GUID", "ValidData", Notification_ValidData, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishHI, "Notification reports ready MAC as started", "AlreadyStarted", Notification_AlreadyStarted, NULL, NULL, NULL);
+
+  Status = AddTestCase (RedfishHI, "MAC lookup rejects NULL output", "InvalidParameter", GetMacAddress_InvalidParameter, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "MAC lookup returns locate failure", "LocateProtocolFailure", GetMacAddress_LocateProtocolFailure, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "MAC lookup returns protocol failure", "GetMacFailure", GetMacAddress_GetMacFailure, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "MAC lookup returns USB NIC MAC", "ValidData", GetMacAddress_ValidData, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+
+  Status = AddTestCase (RedfishHI, "USB NIC notify handles locate failure", "LocateFailure", UsbNicProtocolReady_LocateFailure, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "USB NIC notify installs readiness protocol", "ValidData", UsbNicProtocolReady_ValidData, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
+  Status = AddTestCase (RedfishHI, "USB NIC notify keeps MAC ready on install failure", "InstallFailure", UsbNicProtocolReady_InstallFailure, HostInterfaceLibTestSetupWrapper, HostInterfaceLibTestTeardownWrapper, NULL);
 
   // Execute the tests.
   Status = RunAllTestSuites (Framework);

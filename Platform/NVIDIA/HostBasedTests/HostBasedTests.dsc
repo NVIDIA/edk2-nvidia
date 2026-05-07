@@ -278,6 +278,41 @@
   Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/UnitTest/DeviceDiscoveryDriverLibUnitTestsHost.inf
 
   #
+  # Redfish and BMC Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/RedfishCipherDxe/UnitTest/RedfishCipherDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/PlatformRedfishOverrideDxe/UnitTest/PlatformRedfishOverrideDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/RedfishBmcResetDxe/UnitTest/RedfishBmcResetDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/PlatformRedfishBiosDxe/UnitTest/PlatformRedfishBiosDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/PlatformRedfishBootDxe/UnitTest/PlatformRedfishBootDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/RedfishFirmwareInfoDxe/UnitTest/RedfishFirmwareInfoDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/RedfishChassisInfoCollectorDxe/UnitTest/RedfishChassisInfoCollectorDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/RedfishHttpBootConfigDxe/UnitTest/RedfishHttpBootConfigDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+
+  #
   # Redfish host interface Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/RedfishHostInterfaceControlDxe/UnitTest/RedfishHostInterfaceControlDxeUnitTestsHost.inf {

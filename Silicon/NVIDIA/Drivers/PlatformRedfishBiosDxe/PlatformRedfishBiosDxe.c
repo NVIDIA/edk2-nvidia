@@ -5,7 +5,7 @@
   required data during Redfish operation and support BIOS configuration on
   Redfish service.
 
-  Copyright (c) 2022-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -544,6 +544,7 @@ RELEASE:
 
 **/
 EFI_STATUS
+EFIAPI
 PlatformRedfishBiosAddendumData (
   IN     EDKII_REDFISH_RESOURCE_ADDENDUM_PROTOCOL  *This,
   IN     REDFISH_RESOURCE_SCHEMA_INFO              *SchemaInfo,
@@ -669,6 +670,7 @@ PlatformRedfishBiosAddendumData (
 
 **/
 EFI_STATUS
+EFIAPI
 PlatformRedfishBiosOemData (
   IN   EDKII_REDFISH_RESOURCE_ADDENDUM_PROTOCOL  *This,
   IN   REDFISH_RESOURCE_SCHEMA_INFO              *SchemaInfo,

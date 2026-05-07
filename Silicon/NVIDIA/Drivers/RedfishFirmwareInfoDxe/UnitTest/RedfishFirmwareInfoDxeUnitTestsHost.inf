@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for RedfishFirmwareInfoDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = RedfishFirmwareInfoDxeUnitTestsHost
+  FILE_GUID      = 459a1e14-d007-49e5-8c6e-41f560d23a1c
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  RedfishFirmwareInfoDxeUnitTests.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  RedfishClientPkg/RedfishClientPkg.dec
+  RedfishPkg/RedfishPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  UnitTestLib
+
+[Protocols]
+  gEfiFirmwareManagementProtocolGuid
+
+[Pcd]
+  gEfiRedfishClientPkgTokenSpaceGuid.PcdMaxRedfishSchemaStringSize
+  gEfiRedfishClientPkgTokenSpaceGuid.PcdMaxRedfishSchemaVersionSize

@@ -2,7 +2,7 @@
 *
 *  Copyright (c) 2022, NVIDIA CORPORATION. All rights reserved.
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2022 NVIDIA CORPORATION & AFFILIATES
+*  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
 **/
@@ -291,6 +291,29 @@ UINT8  ValidGetCountResponse[] = {
   0x01, 0x00, 0x00, 0x00, // Data
 };
 #define VALID_GET_COUNT_RESPONSE_SIZE  10 * sizeof(UINT8)
+#define BLOB_RESPONSE_DATA_OFFSET      6
+
+STATIC
+VOID
+BuildValidBlobResponse (
+  OUT UINT8   *Response,
+  OUT UINT32  *ResponseSize,
+  IN  UINT8   *Data,
+  IN  UINT32  DataSize
+  )
+{
+  UINT16  Crc;
+
+  Crc         = CalculateCrc16 (Data, DataSize);
+  Response[0] = 0x00;
+  Response[1] = 0xCF;
+  Response[2] = 0xC2;
+  Response[3] = 0x00;
+  CopyMem (&Response[4], &Crc, sizeof (Crc));
+  CopyMem (&Response[BLOB_RESPONSE_DATA_OFFSET], Data, DataSize);
+
+  *ResponseSize = BLOB_RESPONSE_DATA_OFFSET + DataSize;
+}
 
 /**
   @param[in]  Context    [Optional] An optional parameter that enables:
@@ -331,6 +354,39 @@ SendIpmiValidCountResponse (
   FreePool (MockResponseResults);
   FreePool (ResponseDataSize);
   FreePool (ResponseData);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+SendIpmiTransportError (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  UINT8       ResponseData[sizeof (UINT32)];
+  UINT32      ResponseDataSize;
+  EFI_STATUS  Status;
+
+  ResponseDataSize = sizeof (ResponseData);
+
+  Status = MockIpmiSubmitCommand (
+             NoDataResponse,
+             NO_DATA_RESPONSE_SIZE,
+             EFI_DEVICE_ERROR
+             );
+  if (EFI_ERROR (Status)) {
+    return UNIT_TEST_ERROR_TEST_FAILED;
+  }
+
+  Status = IpmiBlobTransferSendIpmi (
+             IpmiBlobTransferSubcommandGetCount,
+             NULL,
+             0,
+             ResponseData,
+             &ResponseDataSize
+             );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_DEVICE_ERROR);
   return UNIT_TEST_PASSED;
 }
 
@@ -536,6 +592,119 @@ OpenValidResponse (
   UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
   UT_ASSERT_EQUAL (SessionId, 3);
   FreePool (MockResponseResults);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+OpenUnsupportedGetCount (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  UINT16      SessionId;
+
+  SessionId = 0;
+  Status    = MockIpmiSubmitCommand (
+                NoDataResponse,
+                NO_DATA_RESPONSE_SIZE,
+                EFI_UNSUPPORTED
+                );
+  if (EFI_ERROR (Status)) {
+    return UNIT_TEST_ERROR_TEST_FAILED;
+  }
+
+  Status = IpmiBlobTransferOpen (
+             "/smbios",
+             BLOB_TRANSFER_STAT_OPEN_R,
+             &SessionId
+             );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_UNSUPPORTED);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+OpenZeroBlobCount (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       CountData[sizeof (UINT32)];
+  UINT8       Response[BLOB_RESPONSE_DATA_OFFSET + sizeof (CountData)];
+  UINT32      ResponseSize;
+  UINT16      SessionId;
+
+  ZeroMem (CountData, sizeof (CountData));
+  BuildValidBlobResponse (
+    Response,
+    &ResponseSize,
+    CountData,
+    sizeof (CountData)
+    );
+
+  SessionId = 0;
+  Status    = MockIpmiSubmitCommand (Response, ResponseSize, EFI_SUCCESS);
+  if (EFI_ERROR (Status)) {
+    return UNIT_TEST_ERROR_TEST_FAILED;
+  }
+
+  Status = IpmiBlobTransferOpen (
+             "/smbios",
+             BLOB_TRANSFER_STAT_OPEN_R,
+             &SessionId
+             );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+OpenMissingBlob (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       OtherBlob[] = "/other";
+  UINT8       EnumerateResponse[BLOB_RESPONSE_DATA_OFFSET + sizeof (OtherBlob)];
+  UINT32      EnumerateResponseSize;
+  UINT16      SessionId;
+
+  BuildValidBlobResponse (
+    EnumerateResponse,
+    &EnumerateResponseSize,
+    OtherBlob,
+    sizeof (OtherBlob)
+    );
+
+  Status = MockIpmiSubmitCommand (
+             EnumerateResponse,
+             EnumerateResponseSize,
+             EFI_SUCCESS
+             );
+  if (EFI_ERROR (Status)) {
+    return UNIT_TEST_ERROR_TEST_FAILED;
+  }
+
+  Status = MockIpmiSubmitCommand (
+             ValidGetCountResponse,
+             VALID_GET_COUNT_RESPONSE_SIZE,
+             EFI_SUCCESS
+             );
+  if (EFI_ERROR (Status)) {
+    return UNIT_TEST_ERROR_TEST_FAILED;
+  }
+
+  SessionId = 0;
+  Status    = IpmiBlobTransferOpen (
+                "/smbios",
+                BLOB_TRANSFER_STAT_OPEN_R,
+                &SessionId
+                );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
   return UNIT_TEST_PASSED;
 }
 
@@ -1054,6 +1223,7 @@ SetupAndRunUnitTests (
   Status = AddTestCase (IpmiBlobTransfer, "Send IPMI returns successfully with bad OEN", "SendIpmiBadOenResponse", SendIpmiBadOenResponse, NULL, NULL, NULL);
   Status = AddTestCase (IpmiBlobTransfer, "Send IPMI returns successfully with bad CRC", "SendIpmiBadCrcResponse", SendIpmiBadCrcResponse, NULL, NULL, NULL);
   Status = AddTestCase (IpmiBlobTransfer, "Send IPMI returns with valid GetCount data", "SendIpmiValidCountResponse", SendIpmiValidCountResponse, NULL, NULL, NULL);
+  Status = AddTestCase (IpmiBlobTransfer, "Send IPMI returns transport error", "SendIpmiTransportError", SendIpmiTransportError, NULL, NULL, NULL);
   // IpmiBlobTransferGetCount
   Status = AddTestCase (IpmiBlobTransfer, "GetCount call with valid data", "GetCountValidCountResponse", GetCountValidCountResponse, NULL, NULL, NULL);
   // IpmiBlobTransferEnumerate
@@ -1061,6 +1231,9 @@ SetupAndRunUnitTests (
   Status = AddTestCase (IpmiBlobTransfer, "Enumerate call with invalid output buffer", "EnumerateInvalidBuffer", EnumerateInvalidBuffer, NULL, NULL, NULL);
   // IpmiBlobTransferOpen
   Status = AddTestCase (IpmiBlobTransfer, "Open call with valid data", "OpenValidResponse", OpenValidResponse, NULL, NULL, NULL);
+  Status = AddTestCase (IpmiBlobTransfer, "Open returns unsupported when GetCount is unsupported", "OpenUnsupportedGetCount", OpenUnsupportedGetCount, NULL, NULL, NULL);
+  Status = AddTestCase (IpmiBlobTransfer, "Open returns not found when no blobs exist", "OpenZeroBlobCount", OpenZeroBlobCount, NULL, NULL, NULL);
+  Status = AddTestCase (IpmiBlobTransfer, "Open returns not found when requested blob is absent", "OpenMissingBlob", OpenMissingBlob, NULL, NULL, NULL);
   // IpmiBlobTransferRead
   Status = AddTestCase (IpmiBlobTransfer, "Read call with valid data", "ReadValidResponse", ReadValidResponse, NULL, NULL, NULL);
   Status = AddTestCase (IpmiBlobTransfer, "Read call with invalid buffer", "ReadInvalidBuffer", ReadInvalidBuffer, NULL, NULL, NULL);

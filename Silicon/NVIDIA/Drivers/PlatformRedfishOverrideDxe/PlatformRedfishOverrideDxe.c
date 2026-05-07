@@ -1,7 +1,7 @@
 /** @file
   Platform driver to provide Redfish override protocol.
 
-  SPDX-FileCopyrightText: Copyright (c) 2023 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -21,6 +21,7 @@
 
 **/
 EFI_STATUS
+EFIAPI
 PlatformRedfishNotifyPhase (
   IN EDKII_REDFISH_OVERRIDE_PROTOCOL  *This,
   IN EDKII_REDFISH_PHASE_TYPE         PhaseType

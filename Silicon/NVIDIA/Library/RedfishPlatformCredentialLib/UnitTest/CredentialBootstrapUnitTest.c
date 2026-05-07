@@ -1,7 +1,7 @@
 /** @file
   Unit tests of the Redfish bootstrap credential library.
 
-  Copyright (c) 2022-2023 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -36,6 +36,15 @@ IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE  InvalidCompletion = {
     0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42 }, // Password
 };
 
+IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE  DisabledBootstrap = {
+  0x80, // CompletionCode = bootstrap credential service disabled
+  0x52, // GroupExtensionId
+  { 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,
+    0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41 }, // Username
+  { 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42,
+    0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42 }, // Password
+};
+
 IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE  InvalidGroup = {
   0x00, // CompletionCode
   0x53, // Invalid GroupExtensionId
@@ -44,6 +53,41 @@ IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE  InvalidGroup = {
   { 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42,
     0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42 }, // Password
 };
+
+extern BOOLEAN  mRedfishServiceStopped;
+
+EFI_STATUS
+GetBootstrapAccountCredentialsFromVariable (
+  IN OUT CHAR8  *BootstrapUsername,
+  IN OUT CHAR8  *BootstrapPassword
+  );
+
+STATIC
+VOID
+RCBS_ResetServiceState (
+  VOID
+  )
+{
+  mRedfishServiceStopped = FALSE;
+}
+
+STATIC
+VOID
+RCBS_SetValidResponse (
+  IN IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE  *Response
+  )
+{
+  CopyMem (
+    ResponseResults,
+    Response,
+    sizeof (IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE)
+    );
+  MockIpmiSubmitCommand (
+    (UINT8 *)ResponseResults,
+    sizeof (IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE),
+    EFI_SUCCESS
+    );
+}
 
 IPMI_BOOTSTRAP_CREDENTIALS_RESULT_RESPONSE  DeviceFailure = {
   0xFF, // CompletionCode
@@ -483,6 +527,264 @@ RCBS_EntryIpmiFails (
   return UNIT_TEST_PASSED;
 }
 
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_GetBootstrapInvalidParameter (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CHAR8       Username[USERNAME_MAX_SIZE];
+  CHAR8       Password[PASSWORD_MAX_SIZE];
+  EFI_STATUS  Status;
+
+  Status = GetBootstrapAccountCredentials (FALSE, NULL, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = GetBootstrapAccountCredentials (FALSE, Username, NULL);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_GetBootstrapDisabled (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CHAR8       Username[USERNAME_MAX_SIZE];
+  CHAR8       Password[PASSWORD_MAX_SIZE];
+  EFI_STATUS  Status;
+
+  RCBS_SetValidResponse (&DisabledBootstrap);
+
+  Status = GetBootstrapAccountCredentials (FALSE, Username, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_ACCESS_DENIED);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_DisableBootstrapWithoutOutput (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  RCBS_SetValidResponse (&ValidResponse);
+
+  Status = GetBootstrapAccountCredentials (TRUE, NULL, NULL);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_GetVariableInvalidParameter (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CHAR8       Username[USERNAME_MAX_SIZE];
+  CHAR8       Password[PASSWORD_MAX_SIZE];
+  EFI_STATUS  Status;
+
+  Status = GetBootstrapAccountCredentialsFromVariable (NULL, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = GetBootstrapAccountCredentialsFromVariable (Username, NULL);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_SetVariableInvalidParameter (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  Status = SetBootstrapAccountCredentialsToVariable (NULL, PASSWORD_STRING, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = SetBootstrapAccountCredentialsToVariable (EMPTY_STRING, PASSWORD_STRING, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = SetBootstrapAccountCredentialsToVariable (USERNAME_STRING, NULL, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = SetBootstrapAccountCredentialsToVariable (USERNAME_STRING, EMPTY_STRING, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_VariableSaveReadAndDelete (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CHAR8       Username[USERNAME_MAX_SIZE];
+  CHAR8       Password[PASSWORD_MAX_SIZE];
+  EFI_STATUS  Status;
+
+  UefiRuntimeServicesTableInit (FALSE);
+
+  Status = SetBootstrapAccountCredentialsToVariable (USERNAME_SHORT, PASSWORD_SHORT, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  Status = SetBootstrapAccountCredentialsToVariable (USERNAME_STRING, PASSWORD_STRING, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  ZeroMem (Username, sizeof (Username));
+  ZeroMem (Password, sizeof (Password));
+  Status = GetBootstrapAccountCredentialsFromVariable (Username, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_EQUAL (AsciiStrCmp (Username, USERNAME_STRING), 0);
+  UT_ASSERT_EQUAL (AsciiStrCmp (Password, PASSWORD_STRING), 0);
+
+  Status = SetBootstrapAccountCredentialsToVariable (NULL, NULL, TRUE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  Status = GetBootstrapAccountCredentialsFromVariable (Username, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+
+  UefiRuntimeServicesTableDeinit (FALSE);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_GetVariableCorruptSize (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  UINT8       Data;
+  CHAR8       Username[USERNAME_MAX_SIZE];
+  CHAR8       Password[PASSWORD_MAX_SIZE];
+  EFI_STATUS  Status;
+
+  UefiRuntimeServicesTableInit (FALSE);
+
+  Data   = 0;
+  Status = gRT->SetVariable (
+                  CREDENTIAL_VARIABLE_NAME,
+                  &gEfiRedfishVariableGuid,
+                  EFI_VARIABLE_BOOTSERVICE_ACCESS,
+                  sizeof (Data),
+                  &Data
+                  );
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  Status = GetBootstrapAccountCredentialsFromVariable (Username, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+
+  UefiRuntimeServicesTableDeinit (FALSE);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_GetAuthInfoInvalidParameter (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CHAR8                      *Username;
+  CHAR8                      *Password;
+  EDKII_REDFISH_AUTH_METHOD  AuthMethod;
+  EDKII_REDFISH_AUTH_METHOD  *AuthMethodPtr;
+  EFI_STATUS                 Status;
+
+  AuthMethodPtr = &AuthMethod;
+  Username      = NULL;
+  Password      = NULL;
+
+  Status = LibCredentialGetAuthInfo (NULL, NULL, &Username, &Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = LibCredentialGetAuthInfo (NULL, AuthMethodPtr, NULL, &Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  Status = LibCredentialGetAuthInfo (NULL, AuthMethodPtr, &Username, NULL);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_StopServiceReasons (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+
+  RCBS_ResetServiceState ();
+
+  Status = LibStopRedfishService (NULL, ServiceStopTypeNone);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+  UT_ASSERT_FALSE (mRedfishServiceStopped);
+
+  Status = LibStopRedfishService (NULL, ServiceStopTypeMax);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
+  UT_ASSERT_FALSE (mRedfishServiceStopped);
+
+  Status = LibStopRedfishService (NULL, ServiceStopTypeSecureBootDisabled);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_UNSUPPORTED);
+  UT_ASSERT_FALSE (mRedfishServiceStopped);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_StopServiceDeletesVariable (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CHAR8       Username[USERNAME_MAX_SIZE];
+  CHAR8       Password[PASSWORD_MAX_SIZE];
+  EFI_STATUS  Status;
+
+  RCBS_ResetServiceState ();
+  UefiRuntimeServicesTableInit (FALSE);
+
+  Status = SetBootstrapAccountCredentialsToVariable (USERNAME_STRING, PASSWORD_STRING, FALSE);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+
+  Status = LibStopRedfishService (NULL, ServiceStopTypeExitBootService);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_TRUE (mRedfishServiceStopped);
+
+  Status = GetBootstrapAccountCredentialsFromVariable (Username, Password);
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_NOT_FOUND);
+
+  UefiRuntimeServicesTableDeinit (FALSE);
+  RCBS_ResetServiceState ();
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+RCBS_EndOfDxeNotifyDoesNotStopService (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  RCBS_ResetServiceState ();
+
+  LibCredentialEndOfDxeNotify (NULL);
+  UT_ASSERT_FALSE (mRedfishServiceStopped);
+
+  return UNIT_TEST_PASSED;
+}
+
 /**
   Initialize the unit test framework, suite, and unit tests for the
   sample unit tests and run the unit tests.
@@ -533,6 +835,17 @@ SetupAndRunUnitTests (
   Status = AddTestCase (RedfishCB, "LibCredentialGetAuthInfo test: Credentials successfully retrieved", "CredsRetrieved", RCBS_CredentialsSuccessfullyRetrieved, NULL, NULL, NULL);
   Status = AddTestCase (RedfishCB, "LibCredentialGetAuthInfo test: IPMI fails", "EntryIpmiFails", RCBS_EntryIpmiFails, NULL, NULL, NULL);
   Status = AddTestCase (RedfishCB, "LibCredentialGetAuthInfo test: Credential service was stopped", "CredsStop", RCBS_CredentialsServiceStopped, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Get bootstrap credential rejects NULL output", "GetBootstrapInvalidParameter", RCBS_GetBootstrapInvalidParameter, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Get bootstrap credential handles disabled BMC support", "GetBootstrapDisabled", RCBS_GetBootstrapDisabled, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Disable bootstrap accepts no output buffers", "DisableBootstrapWithoutOutput", RCBS_DisableBootstrapWithoutOutput, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Credential variable get rejects NULL output", "GetVariableInvalidParameter", RCBS_GetVariableInvalidParameter, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Credential variable set rejects empty data", "SetVariableInvalidParameter", RCBS_SetVariableInvalidParameter, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Credential variable can be saved, read, and deleted", "VariableSaveReadAndDelete", RCBS_VariableSaveReadAndDelete, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Credential variable rejects corrupt size", "GetVariableCorruptSize", RCBS_GetVariableCorruptSize, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "GetAuthInfo rejects NULL output parameters", "GetAuthInfoInvalidParameter", RCBS_GetAuthInfoInvalidParameter, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Stop service rejects invalid and unsupported reasons", "StopServiceReasons", RCBS_StopServiceReasons, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "Stop service deletes cached credentials", "StopServiceDeletesVariable", RCBS_StopServiceDeletesVariable, NULL, NULL, NULL);
+  Status = AddTestCase (RedfishCB, "EndOfDxe notification leaves service running", "EndOfDxeNotifyDoesNotStopService", RCBS_EndOfDxeNotifyDoesNotStopService, NULL, NULL, NULL);
 
   //
   // Execute the tests.

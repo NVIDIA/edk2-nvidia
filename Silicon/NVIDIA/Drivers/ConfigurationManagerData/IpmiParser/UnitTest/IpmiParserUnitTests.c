@@ -3,16 +3,8 @@
   Host-based unit tests for IpmiParser().
 
   Tests cover the directly reachable branches of the top-level IpmiParser
-  function:
-
-    1. DeviceTreeGetCompatibleNodeCount returns an error ->
-         IpmiParser propagates that error.
-    2. DeviceTreeGetCompatibleNodeCount succeeds with one node,
-       but NvAddMultipleCmObjWithTokens fails ->
-         IpmiParser propagates EFI_ABORTED.
-
-  DeviceTreeGetNextCompatibleNode is stubbed to return EFI_NOT_FOUND so
-  the SSIF node-iteration loop is skipped in both test cases.
+  function, including SSIF node discovery, slave-address extraction, CM
+  descriptor publication, error propagation, and the installed guard.
 
   SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -45,9 +37,51 @@
 // Configurable stubs.
 // ---------------------------------------------------------------------------
 
-static EFI_STATUS  mCountStatus        = EFI_NOT_FOUND;
-static UINT32      mNodeCount          = 0;
-static EFI_STATUS  mNvAddObjWithStatus = EFI_SUCCESS;
+static EFI_STATUS                  mCountStatus        = EFI_NOT_FOUND;
+static UINT32                      mNodeCount          = 0;
+static EFI_STATUS                  mNvAddObjWithStatus = EFI_SUCCESS;
+static EFI_STATUS                  mPropertyStatus     = EFI_SUCCESS;
+static INT32                       mNodeOffsets[2];
+static UINT32                      mSlaveAddresses[2];
+static UINT32                      mNextNodeIndex;
+static UINT32                      mNvAddObjCallCount;
+static UINT32                      mAllocatedTokenCount;
+static UINT32                      mLastCmObjCount;
+static UINT32                      mLastCmObjSize;
+static UINT32                      mLastCmObjId;
+static CM_OBJECT_TOKEN             *mLastTokenMap;
+static CM_SMBIOS_IPMI_DEVICE_INFO  *mLastIpmiInfo;
+
+extern BOOLEAN  mIpmiDevCmInstalled;
+
+STATIC
+VOID
+ResetTestState (
+  VOID
+  )
+{
+  if (mLastIpmiInfo != NULL) {
+    FreePool (mLastIpmiInfo);
+  }
+
+  mCountStatus         = EFI_NOT_FOUND;
+  mNodeCount           = 0;
+  mNvAddObjWithStatus  = EFI_SUCCESS;
+  mPropertyStatus      = EFI_SUCCESS;
+  mNodeOffsets[0]      = 10;
+  mNodeOffsets[1]      = 20;
+  mSlaveAddresses[0]   = 0x20;
+  mSlaveAddresses[1]   = 0x30;
+  mNextNodeIndex       = 0;
+  mNvAddObjCallCount   = 0;
+  mAllocatedTokenCount = 0;
+  mLastCmObjCount      = 0;
+  mLastCmObjSize       = 0;
+  mLastCmObjId         = 0;
+  mLastTokenMap        = NULL;
+  mLastIpmiInfo        = NULL;
+  mIpmiDevCmInstalled  = FALSE;
+}
 
 EFI_STATUS
 EFIAPI
@@ -67,6 +101,12 @@ DeviceTreeGetNextCompatibleNode (
   IN OUT        INT32  *NodeOffset
   )
 {
+  if (mNextNodeIndex < mNodeCount) {
+    *NodeOffset = mNodeOffsets[mNextNodeIndex];
+    mNextNodeIndex++;
+    return EFI_SUCCESS;
+  }
+
   return EFI_NOT_FOUND;
 }
 
@@ -78,6 +118,19 @@ DeviceTreeGetNodePropertyValue32 (
   OUT UINT32       *PropertyValue
   )
 {
+  UINT32  Index;
+
+  if (EFI_ERROR (mPropertyStatus)) {
+    return mPropertyStatus;
+  }
+
+  for (Index = 0; Index < mNodeCount; Index++) {
+    if (NodeOffset == mNodeOffsets[Index]) {
+      *PropertyValue = mSlaveAddresses[Index];
+      return EFI_SUCCESS;
+    }
+  }
+
   return EFI_NOT_FOUND;
 }
 
@@ -89,8 +142,19 @@ NvAllocateCmTokens (
   OUT       CM_OBJECT_TOKEN        **TokenMapPtr
   )
 {
+  UINT32  Index;
+
   *TokenMapPtr = AllocateZeroPool (Count * sizeof (CM_OBJECT_TOKEN));
-  return (*TokenMapPtr != NULL) ? EFI_SUCCESS : EFI_OUT_OF_RESOURCES;
+  if (*TokenMapPtr == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  mAllocatedTokenCount = Count;
+  for (Index = 0; Index < Count; Index++) {
+    (*TokenMapPtr)[Index] = (CM_OBJECT_TOKEN)(0x1000 + Index);
+  }
+
+  return EFI_SUCCESS;
 }
 
 EFI_STATUS
@@ -102,6 +166,13 @@ NvAddMultipleCmObjWithTokens (
   IN        CM_OBJECT_TOKEN        Token
   )
 {
+  mNvAddObjCallCount++;
+  mLastCmObjCount = CmObjDesc->Count;
+  mLastCmObjSize  = CmObjDesc->Size;
+  mLastCmObjId    = CmObjDesc->ObjectId;
+  mLastTokenMap   = ElementTokenMap;
+  mLastIpmiInfo   = CmObjDesc->Data;
+
   return mNvAddObjWithStatus;
 }
 
@@ -130,13 +201,76 @@ TestIpmi_CountFails (
   IN UNIT_TEST_CONTEXT  Context
   )
 {
+  ResetTestState ();
+
   mCountStatus = EFI_DEVICE_ERROR;
   mNodeCount   = 0;
   UT_ASSERT_STATUS_EQUAL (
     IpmiParser (&mHandleSentinel, 0),
     EFI_DEVICE_ERROR
     );
-  mCountStatus = EFI_NOT_FOUND;
+  UT_ASSERT_EQUAL (mNvAddObjCallCount, 0);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+TestIpmi_AddsSsifDevices (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  CM_SMBIOS_IPMI_DEVICE_INFO  *Info;
+
+  ResetTestState ();
+
+  mCountStatus = EFI_SUCCESS;
+  mNodeCount   = 2;
+
+  UT_ASSERT_STATUS_EQUAL (IpmiParser (&mHandleSentinel, 0), EFI_SUCCESS);
+  UT_ASSERT_TRUE (mIpmiDevCmInstalled);
+  UT_ASSERT_EQUAL (mNvAddObjCallCount, 1);
+  UT_ASSERT_EQUAL (mAllocatedTokenCount, 2);
+  UT_ASSERT_EQUAL (mLastCmObjCount, 2);
+  UT_ASSERT_EQUAL (mLastCmObjSize, sizeof (CM_SMBIOS_IPMI_DEVICE_INFO) * 2);
+  UT_ASSERT_EQUAL (
+    mLastCmObjId,
+    CREATE_CM_SMBIOS_OBJECT_ID (ESmbiosObjIpmiDeviceInfo)
+    );
+
+  Info = mLastIpmiInfo;
+  UT_ASSERT_NOT_NULL (Info);
+  UT_ASSERT_EQUAL (Info[0].IpmiIntfType, IPMIDeviceInfoInterfaceTypeSSIF);
+  UT_ASSERT_EQUAL (Info[0].IpmiSpecRevision, 0x20);
+  UT_ASSERT_EQUAL (Info[0].IpmiI2CSlaveAddress, 0x20);
+  UT_ASSERT_EQUAL (Info[0].IpmiBaseAddress, 0x20);
+  UT_ASSERT_EQUAL (Info[0].IpmiUid, 0);
+  UT_ASSERT_EQUAL (Info[0].IpmiDeviceInfoToken, 0x1000);
+  UT_ASSERT_EQUAL (Info[1].IpmiIntfType, IPMIDeviceInfoInterfaceTypeSSIF);
+  UT_ASSERT_EQUAL (Info[1].IpmiSpecRevision, 0x20);
+  UT_ASSERT_EQUAL (Info[1].IpmiI2CSlaveAddress, 0x30);
+  UT_ASSERT_EQUAL (Info[1].IpmiBaseAddress, 0x30);
+  UT_ASSERT_EQUAL (Info[1].IpmiUid, 1);
+  UT_ASSERT_EQUAL (Info[1].IpmiDeviceInfoToken, 0x1001);
+
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+TestIpmi_PropertyFailure (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  ResetTestState ();
+
+  mCountStatus    = EFI_SUCCESS;
+  mNodeCount      = 1;
+  mPropertyStatus = EFI_NOT_FOUND;
+
+  UT_ASSERT_STATUS_EQUAL (IpmiParser (&mHandleSentinel, 0), EFI_NOT_FOUND);
+  UT_ASSERT_FALSE (mIpmiDevCmInstalled);
+  UT_ASSERT_EQUAL (mNvAddObjCallCount, 0);
+
   return UNIT_TEST_PASSED;
 }
 
@@ -146,6 +280,8 @@ TestIpmi_AddObjectFails (
   IN UNIT_TEST_CONTEXT  Context
   )
 {
+  ResetTestState ();
+
   mCountStatus        = EFI_SUCCESS;
   mNodeCount          = 1;
   mNvAddObjWithStatus = EFI_ABORTED;
@@ -153,9 +289,25 @@ TestIpmi_AddObjectFails (
     IpmiParser (&mHandleSentinel, 0),
     EFI_ABORTED
     );
-  mCountStatus        = EFI_NOT_FOUND;
-  mNodeCount          = 0;
-  mNvAddObjWithStatus = EFI_SUCCESS;
+  UT_ASSERT_FALSE (mIpmiDevCmInstalled);
+  UT_ASSERT_EQUAL (mNvAddObjCallCount, 1);
+  return UNIT_TEST_PASSED;
+}
+
+UNIT_TEST_STATUS
+EFIAPI
+TestIpmi_AlreadyInstalled (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  ResetTestState ();
+
+  mIpmiDevCmInstalled = TRUE;
+  mCountStatus        = EFI_DEVICE_ERROR;
+
+  UT_ASSERT_STATUS_EQUAL (IpmiParser (&mHandleSentinel, 0), EFI_SUCCESS);
+  UT_ASSERT_EQUAL (mNvAddObjCallCount, 0);
+
   return UNIT_TEST_PASSED;
 }
 
@@ -197,7 +349,10 @@ UefiTestMain (
   }
 
   AddTestCase (Suite, "Count failure propagated", "CountFail", TestIpmi_CountFails, NULL, NULL, NULL);
+  AddTestCase (Suite, "SSIF devices added", "SsifDevices", TestIpmi_AddsSsifDevices, NULL, NULL, NULL);
+  AddTestCase (Suite, "Property failure propagated", "PropertyFail", TestIpmi_PropertyFailure, NULL, NULL, NULL);
   AddTestCase (Suite, "AddObject failure propagated", "AddObjectFail", TestIpmi_AddObjectFails, NULL, NULL, NULL);
+  AddTestCase (Suite, "Already installed returns success", "AlreadyInstalled", TestIpmi_AlreadyInstalled, NULL, NULL, NULL);
 
   Status = RunAllTestSuites (Framework);
 
