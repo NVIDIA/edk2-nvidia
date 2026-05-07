@@ -1,0 +1,36 @@
+## @file
+# Host-based unit tests for ServerPowerControlDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = ServerPowerControlDxeUnitTestsHost
+  FILE_GUID      = 1f3fa9c9-1636-4d56-9c68-30cf556ae3f5
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  ServerPowerControlDxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gNVIDIABpmpIpcProtocolGuid
+  gServerPowerControlProtocolGuid

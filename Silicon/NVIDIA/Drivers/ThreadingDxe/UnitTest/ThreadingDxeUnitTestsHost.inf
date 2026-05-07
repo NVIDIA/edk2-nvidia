@@ -1,0 +1,42 @@
+## @file
+# Host-based unit tests for ThreadingDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = ThreadingDxeUnitTestsHost
+  FILE_GUID      = 20b9f6fa-d5e9-46e0-8097-b70ebd0180d7
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  ThreadingDxeUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  SynchronizationLib
+  TimerLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiMpServiceProtocolGuid
+  gEfiThreadingProtocolGuid
+  gEfiTimerArchProtocolGuid
+
+[BuildOptions]
+  GCC:*_*_*_DLINK_FLAGS = -Wl,--wrap=MicroSecondDelay

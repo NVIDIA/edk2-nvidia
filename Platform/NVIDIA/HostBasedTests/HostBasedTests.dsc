@@ -18,6 +18,36 @@
 [Components]
 
   #
+  # Platform service driver Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/TegraControllerEnableDxe/UnitTest/TegraControllerEnableDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/CpuFreqMonitor/UnitTest/CpuFreqMonitorDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/SystemInfoDxe/UnitTest/SystemInfoDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/EFuseDxe/UnitTest/EFuseDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/TegraPinControlDxe/UnitTest/TegraPinControlDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/ServerPowerControlDxe/UnitTest/ServerPowerControlDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/ThreadingDxe/UnitTest/ThreadingDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      SynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
+      TimerLib|MdePkg/Library/BaseTimerLibNullTemplate/BaseTimerLibNullTemplate.inf
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+    <BuildOptions>
+      GCC:*_*_*_DLINK_FLAGS = -Wl,--wrap=MicroSecondDelay
+  }
+  Silicon/NVIDIA/Drivers/UphyConfigurationDxe/UnitTest/UphyConfigurationDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+
+  #
+  # RegulatorDxe Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/RegulatorDxe/UnitTest/RegulatorDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+
+  #
   # BootChainDxe Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/BootChainDxe/UnitTest/BootChainDxeUnitTestsHost.inf {

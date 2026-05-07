@@ -5,7 +5,7 @@
  *      Author: mrabeda
  *
  *  Copyright (c) 2019, Intel Corporation. All rights reserved.<BR>
- *  Copyright (c) 2023-2024, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ *  SPDX-FileCopyrightText: Copyright (c) 2023-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  *
  *  SPDX-License-Identifier: BSD-2-Clause-Patent
  *
@@ -182,6 +182,7 @@ ThreadingQueueNextThread (
 // first one from the queue on the same CPU that finished thread execution.
 //
 VOID
+EFIAPI
 ThreadingGenericOnThreadExit (
   EFI_EVENT  Event,
   VOID       *Arg
@@ -223,6 +224,7 @@ ThreadingGenericOnThreadExit (
 // Updates thread structure and calls thread procedure
 //
 VOID
+EFIAPI
 ThreadingGenericProcedure (
   VOID  *Arg
   )
@@ -423,6 +425,7 @@ ON_ERROR:
 // run this thread on that CPU.
 //
 EFI_STATUS
+EFIAPI
 ThreadingSpawnThread (
   IN  EFI_THREADING_PROCEDURE  ThreadProcedure,
   IN  VOID                     *ThreadArgument,
@@ -690,6 +693,7 @@ ThreadingInitCores (
 // data for spawning and running threads.
 //
 EFI_STATUS
+EFIAPI
 ThreadingDriverEntryPoint (
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE  *SystemTable

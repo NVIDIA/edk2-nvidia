@@ -1,0 +1,49 @@
+## @file
+# Host-based unit tests for RegulatorDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = RegulatorDxeUnitTestsHost
+  FILE_GUID      = 97b9317b-4889-457e-be2b-f8c846175cc2
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  RegulatorDxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Guids]
+  gNVIDIAI2cMaxim77620
+  gNVIDIAI2cMaxim20024
+  gNVIDIAI2cMaxim77851
+  gNVIDIAI2cNcp81599
+
+[Protocols]
+  gEmbeddedGpioProtocolGuid
+  gEfiI2cIoProtocolGuid
+  gNVIDIAAllRegulatorsPresentProtocolGuid
+  gNVIDIAFixedRegulatorsPresentProtocolGuid
+  gNVIDIAPmicRegulatorsPresentProtocolGuid
+  gNVIDIARegulatorProtocolGuid
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -Wno-incompatible-pointer-types

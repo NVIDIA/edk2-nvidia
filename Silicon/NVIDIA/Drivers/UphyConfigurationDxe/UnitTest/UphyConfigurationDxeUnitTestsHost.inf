@@ -1,0 +1,45 @@
+## @file
+# Host-based unit tests for UphyConfigurationDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = UphyConfigurationDxeUnitTestsHost
+  FILE_GUID      = 51260b11-f2b0-419f-923e-ef9986e6bd38
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  UphyConfigurationDxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  HobLib
+  MemoryAllocationLib
+  PcdLib
+  TegraPlatformInfoLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdTegraMaxSockets
+
+[Protocols]
+  gEmbeddedGpioProtocolGuid
+  gNVIDIAUphyConfigurationCompleteGuid
+
+[Guids]
+  gNVIDIATH500MB1DataGuid

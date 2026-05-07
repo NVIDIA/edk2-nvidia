@@ -1,0 +1,43 @@
+## @file
+# Host-based unit tests for TegraPinControlDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = TegraPinControlDxeUnitTestsHost
+  FILE_GUID      = 4b2181bb-c725-4251-8bf0-3b161c4a1977
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  TegraPinControlDxeUnitTests.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Guids]
+  gNVIDIANonDiscoverableNVIDIADpAuxDeviceGuid
+
+[Protocols]
+  gNVIDIAPinControlProtocolGuid
+  gNVIDIASubPinControlProtocolGuid
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -Wno-incompatible-pointer-types

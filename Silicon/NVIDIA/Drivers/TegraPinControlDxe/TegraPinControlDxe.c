@@ -48,6 +48,7 @@ NVIDIA_DEVICE_DISCOVERY_CONFIG  gDeviceDiscoverDriverConfig = {
 
 STATIC
 EFI_STATUS
+EFIAPI
 DpAuxPinControlEnable (
   IN  NVIDIA_PIN_CONTROL_PROTOCOL  *This,
   IN  UINT32                       PinControlId
@@ -68,6 +69,7 @@ DpAuxPinControlEnable (
 
 STATIC
 EFI_STATUS
+EFIAPI
 PinControlEnable (
   IN  NVIDIA_PIN_CONTROL_PROTOCOL  *This,
   IN  UINT32                       PinControlId

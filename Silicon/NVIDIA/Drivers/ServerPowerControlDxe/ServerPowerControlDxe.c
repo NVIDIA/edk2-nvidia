@@ -161,6 +161,7 @@ ConfigurePowerControl (
         (DataLen != sizeof (UINT32)))
     {
       DEBUG ((DEBUG_ERROR, "%a: Failed to get bpmp information from power control dtb node.\n", __func__));
+      Status = EFI_NOT_FOUND;
       goto ErrorExit;
     }
 
@@ -278,6 +279,7 @@ ServerPowerControlDxeInitialize (
         (DataLen != sizeof (UINT32)))
     {
       DEBUG ((DEBUG_ERROR, "%a: Failed to get bpmp information from power control dtb node.\n", __func__));
+      Status = EFI_NOT_FOUND;
       goto ErrorExit;
     }
 

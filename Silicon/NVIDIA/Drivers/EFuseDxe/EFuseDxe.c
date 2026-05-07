@@ -51,6 +51,7 @@ NVIDIA_DEVICE_DISCOVERY_CONFIG  gDeviceDiscoverDriverConfig = {
 **/
 STATIC
 EFI_STATUS
+EFIAPI
 EfuseReadRegister (
   IN  NVIDIA_EFUSE_PROTOCOL  *This,
   IN  UINT32                 RegisterOffset,
@@ -88,6 +89,7 @@ EfuseReadRegister (
 **/
 STATIC
 EFI_STATUS
+EFIAPI
 EfuseWriteRegister (
   IN     NVIDIA_EFUSE_PROTOCOL  *This,
   IN     UINT32                 RegisterOffset,
