@@ -1,0 +1,34 @@
+## @file
+# Host-based unit tests for CapsuleUpdatePolicyDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = CapsuleUpdatePolicyDxeUnitTestsHost
+  FILE_GUID      = 1364dee1-d6ae-4fb0-9b7a-767e1bd3f298
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  CapsuleUpdatePolicyDxeUnitTests.c
+
+[Packages]
+  FmpDevicePkg/FmpDevicePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Protocols]
+  gNVIDIACapsuleUpdatePolicyProtocolGuid

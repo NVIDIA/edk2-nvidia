@@ -295,6 +295,15 @@
   }
 
   #
+  # Firmware storage Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/CapsuleUpdatePolicyDxe/UnitTest/CapsuleUpdatePolicyDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/FwPartitionBlockIoDxe/UnitTest/FwPartitionBlockIoDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/FwPartitionNorFlashDxe/UnitTest/FwPartitionNorFlashDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/FwImageDxe/UnitTest/FwImageDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/NvidiaCapsuleRuntimeDxe/UnitTest/NvidiaCapsuleRuntimeDxeUnitTestsHost.inf
+
+  #
   # Boot helper library Host Based UnitTest Support
   #
   Silicon/NVIDIA/Library/BootChainInfoLib/UnitTest/BootChainInfoLibUnitTestsHost.inf {

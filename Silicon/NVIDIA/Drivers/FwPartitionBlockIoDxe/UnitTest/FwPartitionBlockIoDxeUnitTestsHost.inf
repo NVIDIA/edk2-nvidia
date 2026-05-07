@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for FwPartitionBlockIoDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = FwPartitionBlockIoDxeUnitTestsHost
+  FILE_GUID      = 5a800290-a05c-4531-973d-630d843dc179
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  FwPartitionBlockIoDxeUnitTests.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Protocols]
+  gEfiBlockIoProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gNVIDIABrBctUpdateProtocolGuid
+  gNVIDIAFwPartitionProtocolGuid
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid
+  gNVIDIAPlatformResourceDataGuid

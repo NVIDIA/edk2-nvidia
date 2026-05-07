@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for FwPartitionNorFlashDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = FwPartitionNorFlashDxeUnitTestsHost
+  FILE_GUID      = ad33ad27-e5f9-4da1-8a52-f0645acd66f9
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  FwPartitionNorFlashDxeUnitTests.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gNVIDIABrBctUpdateProtocolGuid
+  gNVIDIAFwPartitionProtocolGuid
+  gNVIDIANorFlashProtocolGuid
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid
+  gNVIDIAPlatformResourceDataGuid
