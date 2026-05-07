@@ -1,0 +1,45 @@
+## @file
+# Host-based unit tests for BpmpScmiDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = BpmpScmiDxeUnitTestsHost
+  FILE_GUID      = 4a139771-9987-4cfb-b48c-c9e5c93c7862
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  BpmpScmiDxeUnitTests.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gArmScmiClockProtocolGuid
+  gArmScmiClock2ProtocolGuid
+  gNVIDIABpmpIpcProtocolGuid
+  gNVIDIAClockParentsProtocolGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdTegraMaxSockets
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -Wno-incompatible-pointer-types

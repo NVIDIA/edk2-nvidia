@@ -1,7 +1,7 @@
 #/** @file
 #
 #  Copyright (c) 2017-2018, Arm Limited. All rights reserved.
-#  Copyright (c) 2018-2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-FileCopyrightText: Copyright (c) 2018-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -32,11 +32,15 @@
   ArmLib
   DebugLib
   IoLib
+  NvidiaDriverModelProtocolLib
+  MemoryAllocationLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
-  MemoryAllocationLib
 
 [Protocols]
+  gEfiComponentNameProtocolGuid
+  gEfiComponentName2ProtocolGuid
+  gEfiDriverHealthProtocolGuid
   gArmScmiClockProtocolGuid
   gArmScmiClock2ProtocolGuid
   gNVIDIABpmpIpcProtocolGuid

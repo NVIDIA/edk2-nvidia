@@ -1,7 +1,7 @@
 /** @file
 
   Copyright (c) 2017-2018, Arm Limited. All rights reserved.
-  Copyright (c) 2018, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2018-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -13,6 +13,7 @@
 #include <Base.h>
 #include <Library/DebugLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/NvidiaDriverModelProtocolLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Protocol/ArmScmiClockProtocol.h>
 
@@ -50,10 +51,21 @@ BpmpScmiDxeEntryPoint (
   {
     Status = Protocols[ProtocolIndex](&ImageHandle);
     if (EFI_ERROR (Status)) {
+      NvidiaSetDriverHealthStatusFromEfiStatus (Status);
       ASSERT_EFI_ERROR (Status);
       return Status;
     }
   }
 
-  return EFI_SUCCESS;
+  Status = NvidiaInstallComponentName2AndDriverHealth (
+             ImageHandle,
+             L"NVIDIA BPMP SCMI Driver",
+             NULL,
+             NULL
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return NvidiaSetDriverHealthStatus (EfiDriverHealthStatusHealthy);
 }

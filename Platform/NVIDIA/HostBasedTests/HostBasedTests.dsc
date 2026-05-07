@@ -18,6 +18,14 @@
 [Components]
 
   #
+  # BpmpScmi Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/BpmpScmi/UnitTest/BpmpScmiDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+
+  #
   # BootWatchdog Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/BootWatchdog/UnitTest/BootWatchdogUnitTestsHost.inf {

@@ -15,6 +15,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/NvidiaDriverModelProtocolLib.h>
 #include <Library/PcdLib.h>
 #include <Protocol/ArmScmiClockProtocol.h>
 #include <Protocol/ArmScmiClock2Protocol.h>
@@ -31,6 +32,24 @@ STATIC SCMI_CLOCK_PROTOCOL  ScmiClockProtocol;
 // Instance of the SCMI clock management protocol.
 STATIC SCMI_CLOCK2_PROTOCOL  ScmiClock2Protocol;
 STATIC UINT32                BpmpPhandle = 0;
+
+STATIC
+VOID
+BpmpScmiSetHealthFromBpmpStatus (
+  IN EFI_STATUS  Status,
+  IN INT32       MessageError
+  )
+{
+  if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
+    return;
+  }
+
+  if (Status == EFI_UNSUPPORTED) {
+    return;
+  }
+
+  NvidiaSetDriverHealthStatusFromEfiStatus (Status);
+}
 
 /**
  * Update Bpmp Phandle based on Clock Id
@@ -106,6 +125,7 @@ ClockGetTotalClocks (
   PhandleCount = 0;
   Status       = mBpmpIpcProtocol->GetPhandles (mBpmpIpcProtocol, NULL, &PhandleCount);
   if (EFI_ERROR (Status) || (PhandleCount == 0)) {
+    NvidiaSetDriverHealthStatus (EfiDriverHealthStatusFailed);
     return EFI_NOT_FOUND;
   }
 
@@ -114,11 +134,13 @@ ClockGetTotalClocks (
   //
   Phandles = AllocatePool (PhandleCount * sizeof (UINT32));
   if (Phandles == NULL) {
+    NvidiaSetDriverHealthStatusFromEfiStatus (EFI_OUT_OF_RESOURCES);
     return EFI_OUT_OF_RESOURCES;
   }
 
   Status = mBpmpIpcProtocol->GetPhandles (mBpmpIpcProtocol, Phandles, &PhandleCount);
   if (EFI_ERROR (Status)) {
+    NvidiaSetDriverHealthStatusFromEfiStatus (Status);
     FreePool (Phandles);
     return Status;
   }
@@ -140,6 +162,7 @@ ClockGetTotalClocks (
                                sizeof (UINT32),
                                NULL
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, 0);
   if (!EFI_ERROR (Status)) {
     *TotalClocks = ((*TotalClocks) * PcdGet32 (PcdTegraMaxSockets)) + 1;
   }
@@ -203,6 +226,7 @@ ClockGetClockAttributes (
                                sizeof (UINT32),
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if (EFI_ERROR (Status)) {
     if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
       // Clock is not visible to the MRQ
@@ -228,6 +252,7 @@ ClockGetClockAttributes (
                                sizeof (BPMP_CLOCK_GET_ALL_INFO_RESPONSE),
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if (EFI_ERROR (Status)) {
     if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
       // Clock is not visible to the MRQ
@@ -332,6 +357,7 @@ ClockRateGet (
                                sizeof (UINT64),
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
     // Clock is not visible to the MRQ
     Status = EFI_NOT_FOUND;
@@ -467,6 +493,7 @@ ClockRateSet (
                                sizeof (UINT64),
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
     // Clock is not visible to the MRQ
     Status = EFI_NOT_FOUND;
@@ -548,6 +575,7 @@ ClockEnable (
                                0,
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
     // Clock is not visible to the MRQ
     Status = EFI_NOT_FOUND;
@@ -662,6 +690,7 @@ ClockParentsSetParent (
                                0,
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
     // Clock is not visible to the MRQ
     Status = EFI_NOT_FOUND;
@@ -717,6 +746,7 @@ ClockParentsGetParent (
                                sizeof (UINT32),
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
     // Clock is not visible to the MRQ
     Status = EFI_NOT_FOUND;
@@ -778,6 +808,7 @@ ClockParentsGetParents (
                                sizeof (BPMP_CLOCK_GET_ALL_INFO_RESPONSE),
                                &MessageError
                                );
+  BpmpScmiSetHealthFromBpmpStatus (Status, MessageError);
   if (EFI_ERROR (Status)) {
     if ((Status == EFI_PROTOCOL_ERROR) && (MessageError == BPMP_EINVAL)) {
       // Clock is not visible to the MRQ
