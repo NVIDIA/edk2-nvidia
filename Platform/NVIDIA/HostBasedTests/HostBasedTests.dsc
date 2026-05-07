@@ -278,6 +278,25 @@
   Silicon/NVIDIA/Library/DeviceDiscoveryDriverLib/UnitTest/DeviceDiscoveryDriverLibUnitTestsHost.inf
 
   #
+  # Platform init and ACPI orchestration Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/UnitTest/ConfigurationManagerDataDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+    <PcdsFixedAtBuild>
+      gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId|0x5453455430313454
+  }
+  Silicon/NVIDIA/Drivers/AmlGenerationDxe/UnitTest/AmlGenerationDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/AmlPatchDxe/UnitTest/AmlPatchDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+  }
+
+  #
   # Configuration Manager orchestration Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/DtOnlyPlatformDxe/UnitTest/DtOnlyPlatformDxeUnitTestsHost.inf {
