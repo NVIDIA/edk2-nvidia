@@ -1151,6 +1151,7 @@ FvbInitializeGpt (
   VOID                        *PartitionEntryArray;
   CONST EFI_PARTITION_ENTRY   *PartitionEntry;
   UINTN                       GptHeaderOffset;
+  UINTN                       PartitionTableSize;
 
   GptHeaderOffset = GptGetHeaderOffset (GetBootChainForGpt (), NorFlashAttributes->MemoryDensity, NorFlashAttributes->BlockSize);
 
@@ -1171,18 +1172,24 @@ FvbInitializeGpt (
     return EFI_DEVICE_ERROR;
   }
 
+  PartitionTableSize = GptPartitionTableSizeInBytes (&PartitionHeader);
+  if (PartitionTableSize > NVIDIA_GPT_PARTITION_TABLE_SIZE) {
+    DEBUG ((DEBUG_ERROR, "%a: GPT partition table size 0x%x exceeds region 0x%x\n", __FUNCTION__, PartitionTableSize, NVIDIA_GPT_PARTITION_TABLE_SIZE));
+    return EFI_DEVICE_ERROR;
+  }
+
   //
   // Read the partition Entries;
   //
-  PartitionEntryArray = AllocateZeroPool (GptPartitionTableSizeInBytes (&PartitionHeader));
+  PartitionEntryArray = AllocateZeroPool (PartitionTableSize);
   if (PartitionEntryArray == NULL) {
     return EFI_OUT_OF_RESOURCES;
   }
 
   Status = NorFlashProtocol->Read (
                                NorFlashProtocol,
-                               PartitionHeader.PartitionEntryLBA * GPT_PARTITION_BLOCK_SIZE,
-                               GptPartitionTableSizeInBytes (&PartitionHeader),
+                               GptPartitionTableLba (&PartitionHeader, NorFlashAttributes->MemoryDensity) * NVIDIA_GPT_BLOCK_SIZE,
+                               PartitionTableSize,
                                PartitionEntryArray
                                );
   if (EFI_ERROR (Status)) {

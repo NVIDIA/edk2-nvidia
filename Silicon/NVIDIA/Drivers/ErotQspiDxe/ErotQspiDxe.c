@@ -69,7 +69,7 @@ ErotQspiNodeHasErot (
 
   Property = FdtGetProp (DeviceTreeBase, SubNode, "reg", &Length);
   if ((Property != NULL) && (Length == sizeof (UINT32))) {
-    NodeChipSelect = (UINT8)Fdt32ToCpu (*(CONST UINT32 *)Property);
+    NodeChipSelect = Fdt32ToCpu (*(CONST UINT32 *)Property);
     if (NodeChipSelect < NumChipSelects) {
       *ChipSelect = (UINT8)NodeChipSelect;
       DEBUG ((DEBUG_INFO, "%a: %a has %a CS=%u\n", __FUNCTION__, QspiName, NodeName, *ChipSelect));
@@ -141,7 +141,9 @@ ErotQspiHasErot (
 
   SocketName = FdtGetName (DeviceTreeNode->DeviceTreeBase, SocketOffset, NULL);
   if ((AsciiStrnCmp (SocketName, SocketPrefix, AsciiStrLen (SocketPrefix)) != 0) ||
-      (AsciiStrLen (SocketName) != AsciiStrLen (SocketPrefix) + 1))
+      (AsciiStrLen (SocketName) != AsciiStrLen (SocketPrefix) + 1) ||
+      (SocketName[AsciiStrLen (SocketPrefix)] < '0') ||
+      (SocketName[AsciiStrLen (SocketPrefix)] > '9'))
   {
     DEBUG ((DEBUG_ERROR, "%a: bad socket %a\n", __FUNCTION__, SocketName));
     return FALSE;
@@ -212,7 +214,12 @@ ErotQspiDxeInitialize (
       goto Done;
     }
 
-    Qspi->GetNumChipSelects (Qspi, &NumChipSelects);
+    Status = Qspi->GetNumChipSelects (Qspi, &NumChipSelects);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: GetNumChipSelects for index %u failed: %r\n", __FUNCTION__, Index, Status));
+      goto Done;
+    }
+
     if (!ErotQspiHasErot (HandleBuffer[Index], NumChipSelects, &ChipSelect, &Socket)) {
       continue;
     }

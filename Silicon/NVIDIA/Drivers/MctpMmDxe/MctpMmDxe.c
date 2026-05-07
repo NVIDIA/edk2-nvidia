@@ -240,8 +240,9 @@ MctpMmAddDevices (
   Status = EFI_SUCCESS;
 
 Done:
+  FreePool (DeviceInfo);
+
   if (EFI_ERROR (Status)) {
-    FreePool (DeviceInfo);
     mNumDevices = 0;
     if (mPrivate != NULL) {
       FreePool (mPrivate);
@@ -337,7 +338,7 @@ MctpMmQspiNodeHasErot (
 
   Property = FdtGetProp (DeviceTreeBase, SubNode, "reg", &Length);
   if ((Property != NULL) && (Length == sizeof (UINT32))) {
-    NodeChipSelect = (UINT8)Fdt32ToCpu (*(CONST UINT32 *)Property);
+    NodeChipSelect = Fdt32ToCpu (*(CONST UINT32 *)Property);
     if (NodeChipSelect < NumChipSelects) {
       *ChipSelect = (UINT8)NodeChipSelect;
       DEBUG ((DEBUG_INFO, "%a: %a has %a CS=%u\n", __FUNCTION__, QspiName, NodeName, *ChipSelect));
@@ -538,6 +539,12 @@ Done:
     if (mPrivate != NULL) {
       FreePool (mPrivate);
       mPrivate = NULL;
+    }
+
+    if (mMctpMmCommBuffer != NULL) {
+      FreePool (mMctpMmCommBuffer);
+      mMctpMmCommBuffer         = NULL;
+      mMctpMmCommBufferPhysical = NULL;
     }
   }
 

@@ -301,6 +301,10 @@
   Silicon/NVIDIA/Drivers/FwPartitionBlockIoDxe/UnitTest/FwPartitionBlockIoDxeUnitTestsHost.inf
   Silicon/NVIDIA/Drivers/FwPartitionNorFlashDxe/UnitTest/FwPartitionNorFlashDxeUnitTestsHost.inf
   Silicon/NVIDIA/Drivers/FwImageDxe/UnitTest/FwImageDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/QspiControllerDxe/UnitTest/QspiControllerDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/FvbNorFlashDxe/UnitTest/FvbNorFlashDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/ErotQspiDxe/UnitTest/ErotQspiDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/MctpMmDxe/UnitTest/MctpMmDxeUnitTestsHost.inf
   Silicon/NVIDIA/Drivers/NvidiaCapsuleRuntimeDxe/UnitTest/NvidiaCapsuleRuntimeDxeUnitTestsHost.inf
 
   #

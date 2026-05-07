@@ -1,0 +1,42 @@
+## @file
+# Host-based unit tests for MctpMmDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = MctpMmDxeUnitTestsHost
+  FILE_GUID      = 74e7f0ed-e435-469c-a56f-1c6459a1f3cf
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  MctpMmDxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  PrintLib
+  ReportStatusCodeLib
+  UefiBootServicesTableLib
+  UnitTestLib
+
+[Protocols]
+  gEfiMmCommunication2ProtocolGuid
+  gNVIDIAMctpProtocolGuid
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid

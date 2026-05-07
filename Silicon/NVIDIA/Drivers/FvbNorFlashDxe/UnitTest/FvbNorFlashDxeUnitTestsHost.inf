@@ -1,0 +1,48 @@
+## @file
+# Host-based unit tests for FvbNorFlashDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = FvbNorFlashDxeUnitTestsHost
+  FILE_GUID      = 8f6f4359-3c7d-46e4-bf20-fb3b0e5c9df1
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  FvbNorFlashDxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiLib
+
+[Protocols]
+  gEfiFirmwareVolumeBlockProtocolGuid
+  gNVIDIANorFlashProtocolGuid
+  gNVIDIAVarIntGuid
+
+[Guids]
+  gEdkiiNvVarStoreFormattedGuid
+  gEdkiiWorkingBlockSignatureGuid
+  gEfiAuthenticatedVariableGuid
+  gEfiEventVirtualAddressChangeGuid
+  gEfiRtPropertiesTableGuid
+  gEfiSystemNvDataFvGuid
+  gEfiVariableGuid
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -I$(WORKSPACE)/Silicon/NVIDIA/Drivers/FvbNorFlashDxe

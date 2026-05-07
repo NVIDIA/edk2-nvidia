@@ -1,0 +1,47 @@
+## @file
+# Host-based unit tests for QspiControllerDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = QspiControllerDxeUnitTestsHost
+  FILE_GUID      = 7b8d8a41-3170-4c71-9311-5a7e22665dc7
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  QspiControllerDxeUnitTests.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gArmScmiClock2ProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiMmCommunication2ProtocolGuid
+  gNVIDIAClockNodeProtocolGuid
+  gNVIDIANonDiscoverableDeviceProtocolGuid
+  gNVIDIAQspiControllerProtocolGuid
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid
+  gNVIDIANonDiscoverableQspiDeviceGuid
+  gNVIDIANonDiscoverableSpiDeviceGuid

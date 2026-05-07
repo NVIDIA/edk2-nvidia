@@ -633,6 +633,7 @@ DeviceDiscoveryNotify (
         return Status;
       }
 
+      gBS->CloseEvent (Private->VirtualAddrChangeEvent);
       break;
     case DeviceDiscoveryDriverBindingStop:
       Status = gBS->HandleProtocol (
@@ -651,7 +652,7 @@ DeviceDiscoveryNotify (
                         &Private->QspiControllerProtocol,
                         NULL
                         );
-      if (!EFI_ERROR (Status)) {
+      if (EFI_ERROR (Status)) {
         return Status;
       }
 
