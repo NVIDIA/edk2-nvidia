@@ -3,7 +3,7 @@
   This driver sends event to BMC when there is user action to enable secure boot or
   disable secure. An event is also send to BMC when secure boot failure happens.
 
-  SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -426,7 +426,6 @@ SecureBootReportExecutionInfo (
   CHAR16                    *Name;
   CHAR8                     OemDesc[STATUS_CODE_DATA_MAX_LEN];
   UINTN                     NameSize;
-  BOOLEAN                   NameFound;
   EFI_DEVICE_PATH_PROTOCOL  *DevicePath;
   CHAR16                    *ImageInfo;
 
@@ -434,7 +433,6 @@ SecureBootReportExecutionInfo (
     return EFI_INVALID_PARAMETER;
   }
 
-  NameFound = FALSE;
   Name      = NULL;
   ImageInfo = NULL;
   NameSize  = 0;

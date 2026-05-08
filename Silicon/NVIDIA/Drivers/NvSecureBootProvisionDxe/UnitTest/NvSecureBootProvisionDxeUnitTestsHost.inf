@@ -1,0 +1,48 @@
+## @file
+#  Host-based unit tests for NvSecureBootProvisionDxe.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = NvSecureBootProvisionDxeUnitTestsHost
+  FILE_GUID                      = cc6cb1b5-d528-4b92-8847-3cda7db52f23
+  MODULE_TYPE                    = HOST_APPLICATION
+  VERSION_STRING                 = 1.0
+
+[Sources]
+  NvSecureBootProvisionDxeUnitTests.c
+
+[Packages]
+  CryptoPkg/CryptoPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  SecurityPkg/SecurityPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  PrintLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid
+
+[Guids]
+  gEfiCertPkcs7Guid
+  gEfiEndOfDxeEventGroupGuid
+  gEfiGlobalVariableGuid
+  gEfiImageSecurityDatabaseGuid
+  gEnrollFromDefaultKeysAppFileGuid
+  gNVIDIADefaultVarDoneGuid
+  gNVIDIAPublicVariableGuid
+  gNVIDIATokenSpaceGuid

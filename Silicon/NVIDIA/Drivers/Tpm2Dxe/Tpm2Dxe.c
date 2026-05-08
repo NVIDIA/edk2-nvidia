@@ -63,6 +63,7 @@ VENDOR_DEVICE_PATH  VendorDevicePath = {
   @retval Others                Data transmission failed.
 **/
 EFI_STATUS
+EFIAPI
 Tpm2Transfer (
   IN     NVIDIA_TPM2_PROTOCOL  *This,
   IN     BOOLEAN               ReadAccess,

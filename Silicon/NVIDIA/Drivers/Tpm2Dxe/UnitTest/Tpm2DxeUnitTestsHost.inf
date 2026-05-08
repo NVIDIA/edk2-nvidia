@@ -1,0 +1,46 @@
+## @file
+# Host-based unit tests for Tpm2Dxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = Tpm2DxeUnitTestsHost
+  FILE_GUID      = 052dd0f5-410c-40ab-a884-fdf3bac7ef06
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  Tpm2DxeUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  SecurityPkg/SecurityPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  PcdLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gNVIDIADeviceTreeNodeProtocolGuid
+  gNVIDIAQspiControllerProtocolGuid
+  gNVIDIATpm2ProtocolGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdTpmEnable
+  gNVIDIATokenSpaceGuid.PcdTpmPresent
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -Wno-incompatible-pointer-types

@@ -18,6 +18,22 @@
 [Components]
 
   #
+  # Security, TPM, and provisioning Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/RcmDxe/UnitTest/RcmDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/SecureBootBmcEvent/UnitTest/SecureBootBmcEventUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/Tpm2Dxe/UnitTest/Tpm2DxeUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+  Silicon/NVIDIA/Drivers/NvSecureBootProvisionDxe/UnitTest/NvSecureBootProvisionDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/Tcg2Config/UnitTest/Tcg2ConfigDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/UserAuthenticationDxeMm/UnitTest/UserAuthenticationMmUnitTestsHost.inf
+
+  #
   # Platform service driver Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/TegraControllerEnableDxe/UnitTest/TegraControllerEnableDxeUnitTestsHost.inf

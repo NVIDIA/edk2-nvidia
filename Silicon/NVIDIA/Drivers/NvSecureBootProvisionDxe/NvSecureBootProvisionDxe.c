@@ -513,7 +513,6 @@ AppendKeys (
   UINT8       *PayloadPtr;
   UINTN       PayloadSize;
   UINT32      Attributes;
-  UINTN       VarSize;
 
   PayloadPtr  = NULL;
   PayloadSize = 0;
@@ -569,7 +568,6 @@ AppendKeys (
         __FUNCTION__,
         SecDbToUpdate
         ));
-      VarSize = 0;
 
       /*
        * If we're here then we haven't processed the signed payload and we
@@ -776,6 +774,7 @@ ExitNvSecureBootProvisionEndOfDxe:
 **/
 STATIC
 VOID
+EFIAPI
 DefaultVarDriverReady (
   IN EFI_EVENT  Event,
   IN VOID       *Context
