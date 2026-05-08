@@ -633,6 +633,11 @@
   Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
 
   #
+  # PCIe controller Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/PciGenericControllerDxe/UnitTest/PcieGenericControllerDxeUnitTestsHost.inf
+
+  #
   # BMC GPIO signal Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/GpioBootCompleteDxe/UnitTest/GpioBootCompleteDxeUnitTestsHost.inf {
