@@ -137,6 +137,7 @@ ExitGetSBufferFidHandler:
  **/
 STATIC
 EFI_STATUS
+EFIAPI
 StandaloneMmGetBuffersMsgHandler (
   IN     EFI_HANDLE  DispatchHandle,
   IN     CONST VOID  *RegisterContext,

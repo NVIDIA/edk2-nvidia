@@ -1,0 +1,37 @@
+## @file
+# Host-based unit tests for PscMailboxStmm.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = PscMailboxStmmUnitTestsHost
+  FILE_GUID      = 8a04a91a-42ef-4547-b5de-c9b91d857c4f
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  PscMailboxStmmUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  PrintLib
+  UnitTestLib
+
+[Protocols]
+  gNVIDIAPscMailboxProtocolGuid
+  gNVIDIASocketIdProtocolGuid

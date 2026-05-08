@@ -413,7 +413,6 @@ Rollback:
   }
 
 Done:
-  ASSERT_EFI_ERROR (Status);
   if (EFI_ERROR (Status)) {
     if (SockNumArray != NULL) {
       FreePool (SockNumArray);

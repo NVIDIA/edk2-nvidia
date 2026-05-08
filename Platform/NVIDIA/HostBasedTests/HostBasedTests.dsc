@@ -570,6 +570,27 @@
   }
   Silicon/NVIDIA/Drivers/PscFwMmDxe/UnitTest/PscFwStandaloneMmUnitTestsHost.inf
 
+  #
+  # Standalone MM Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/UnitTest/PscMailboxStmmUnitTestsHost.inf
+  Silicon/NVIDIA/StandaloneMm/Drivers/StandaloneMmGetBuffers/UnitTest/StandaloneMmGetBuffersUnitTestsHost.inf
+  Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
+
+  #
+  # MM communication Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/MmCommunicateFfaDxe/UnitTest/MmCommunicateFfaDxeUnitTestsHost.inf {
+    <LibraryClasses>
+      UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
+      UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
+  }
+
+  #
+  # ERoT over QSPI in Standalone MM Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ErotQspiDxe/UnitTest/ErotQspiStmmUnitTestsHost.inf
+
 
 [PcdsDynamicDefault]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableSize|0x00010000

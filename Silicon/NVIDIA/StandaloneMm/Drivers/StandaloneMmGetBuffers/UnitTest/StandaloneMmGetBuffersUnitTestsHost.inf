@@ -1,0 +1,44 @@
+## @file
+# Host-based unit tests for StandaloneMmGetBuffers.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = StandaloneMmGetBuffersUnitTestsHost
+  FILE_GUID      = ddb7049f-48e4-4984-a428-2094e9571c0f
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  StandaloneMmGetBuffersUnitTests.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  PlatformResourceLib
+  ReportStatusCodeLib
+  StandaloneMmOpteeLib
+  UnitTestLib
+
+[Guids]
+  gEfiHobMemoryAllocModuleGuid
+  gEfiMmPeiMmramMemoryReserveGuid
+  gEfiStandaloneMmNonSecureBufferGuid
+  gNVIDIAPrmBufferGuid
+  gNVIDIAStandaloneMmBuffersGuid

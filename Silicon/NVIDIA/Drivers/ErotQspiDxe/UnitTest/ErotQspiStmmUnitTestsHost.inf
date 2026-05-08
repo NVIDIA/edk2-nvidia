@@ -1,0 +1,40 @@
+## @file
+# Host-based unit tests for ErotQspiStmm.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = ErotQspiStmmUnitTestsHost
+  FILE_GUID      = 0f3f69b1-c721-4cf9-a0ce-2e79ed19fce5
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  ErotQspiStmmUnitTests.c
+
+[Packages]
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  UnitTestLib
+
+[Protocols]
+  gEmbeddedGpioProtocolGuid
+  gNVIDIAMctpProtocolGuid
+  gNVIDIAQspiControllerProtocolGuid
+  gNVIDIASocketIdProtocolGuid

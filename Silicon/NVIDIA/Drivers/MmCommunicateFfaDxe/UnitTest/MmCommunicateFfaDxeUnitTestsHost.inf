@@ -1,0 +1,58 @@
+## @file
+# Host-based unit tests for MmCommunicateFfaDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = MmCommunicateFfaDxeUnitTestsHost
+  FILE_GUID      = 53d6908d-d592-47fd-aa8d-6b5482ef635b
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  MmCommunicateFfaDxeUnitTests.c
+
+[Packages]
+  ArmPkg/ArmPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  HobLib
+  MemoryAllocationLib
+  PcdLib
+  ReportStatusCodeLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gEfiMmCommunication2ProtocolGuid
+  gNVIDIAMmPrmCommunication2ProtocolGuid
+
+[Guids]
+  gEfiEndOfDxeEventGroupGuid
+  gEfiEventExitBootServicesGuid
+  gEfiEventReadyToBootGuid
+  gEfiRtPropertiesTableGuid
+
+[Pcd]
+  gArmTokenSpaceGuid.PcdMmBufferBase
+  gArmTokenSpaceGuid.PcdMmBufferSize
+  gNVIDIATokenSpaceGuid.PcdErstBufferBase
+  gNVIDIATokenSpaceGuid.PcdErstBufferSize
+  gNVIDIATokenSpaceGuid.PcdMmCommMaxRetries
+  gNVIDIATokenSpaceGuid.PcdMmCommRetryBackOffUs
+  gNVIDIATokenSpaceGuid.PcdTegraStmmEnabled
+  gNVIDIATokenSpaceGuid.PcdVariableRtProperties

@@ -2,7 +2,7 @@
 
   ERoT over Stmm QSPI driver
 
-  Copyright (c) 2022-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -50,6 +50,8 @@ ErotQspiStmmInitialize (
   TEGRA_PLATFORM_TYPE              PlatformType;
   EMBEDDED_GPIO                    *GpioProtocol;
   EROT_QSPI_GPIO                   ErotQspiGpio;
+  EFI_STATUS                       InstallStatus;
+  UINTN                            NumInstalled;
 
   PlatformType = GetPlatformTypeMm ();
   if (PlatformType == TEGRA_PLATFORM_VDK) {
@@ -122,7 +124,9 @@ ErotQspiStmmInitialize (
     goto Done;
   }
 
-  Private = mPrivate;
+  Private       = mPrivate;
+  InstallStatus = EFI_SUCCESS;
+  NumInstalled  = 0;
   for (Index = 0; Index < mNumErotQspis; Index++, Private++) {
     Status = gMmst->MmInstallProtocolInterface (
                       &Private->Handle,
@@ -133,8 +137,19 @@ ErotQspiStmmInitialize (
 
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: protocol install failed, index %u: %r\n", __FUNCTION__, Index, Status));
+      if (!EFI_ERROR (InstallStatus)) {
+        InstallStatus = Status;
+      }
+
       continue;
     }
+
+    NumInstalled++;
+  }
+
+  if (NumInstalled == 0) {
+    Status = InstallStatus;
+    goto Done;
   }
 
   DEBUG ((DEBUG_INFO, "%a: Found %u Erots\n", __FUNCTION__, mNumErotQspis));

@@ -1,0 +1,34 @@
+## @file
+# Host-based unit tests for StandaloneMmT410CoreHobLib.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = StandaloneMmT410CoreHobLibUnitTestsHost
+  FILE_GUID      = 33f94cd0-269b-4ead-9ebe-18c0ecc3486f
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  StandaloneMmT410CoreHobLibUnitTests.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  ReportStatusCodeLib
+  UnitTestLib
+
+[Guids]
+  gEfiHobMemoryAllocModuleGuid
