@@ -1,0 +1,51 @@
+## @file
+#  StandaloneMM driver: LFA Save/Restore producer for the UEFI variable
+#  subsystem.  Owns both the volatile-variable snapshot and the Variable
+#  Policy database snapshot under a single LFA_SAVE_RESTORE_PROTOCOL
+#  instance so the Restore order (variables -> policies -> lock) is
+#  controlled inside the callback rather than relying on framework
+#  iteration order.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = LfaVariableSubsystemMm
+  FILE_GUID                      = 7a3d4e2c-8b5f-4109-a268-93cef74852d1
+  MODULE_TYPE                    = MM_STANDALONE
+  VERSION_STRING                 = 1.0
+  PI_SPECIFICATION_VERSION       = 0x00010032
+  ENTRY_POINT                    = LfaVariableSubsystemMmEntry
+
+[Sources]
+  LfaVariableSubsystemMm.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MmServicesTableLib
+  StandaloneMmDriverEntryPoint
+
+[Protocols]
+  gEfiSmmVariableProtocolGuid                  ## CONSUMES
+  gLfaSaveRestoreProtocolGuid                  ## PRODUCES
+
+[Guids]
+  gLfaVariableSubsystemGuid                    ## CONSUMES
+  gVarCheckPolicyLibMmiHandlerGuid             ## CONSUMES  ## MMI handler ID
+
+[Depex]
+  TRUE
+
+#
+#  VALID_ARCHITECTURES           = AARCH64
+#

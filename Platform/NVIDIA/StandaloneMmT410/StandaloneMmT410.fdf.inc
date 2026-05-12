@@ -31,6 +31,10 @@
   #
   INF Silicon/NVIDIA/Drivers/NorFlashDxe/NorFlashStandaloneMmBlob.inf
 
+  # LFA producer for the variable subsystem (combined volatile vars + policy).
+  #
+  INF Silicon/NVIDIA/StandaloneMm/Drivers/LfaVariableSubsystem/LfaVariableSubsystemMm.inf
+
 
 ################################################################################
 #

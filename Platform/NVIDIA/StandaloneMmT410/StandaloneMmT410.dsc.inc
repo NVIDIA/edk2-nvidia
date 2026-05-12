@@ -142,6 +142,11 @@
   #
   Silicon/NVIDIA/Drivers/NorFlashDxe/NorFlashStandaloneMmBlob.inf
 
+  # LFA Save/Restore producer for the variable subsystem (volatile vars +
+  # Variable Policy database, combined under one LFA entry for ordered replay).
+  #
+  Silicon/NVIDIA/StandaloneMm/Drivers/LfaVariableSubsystem/LfaVariableSubsystemMm.inf
+
 [Components.AARCH64]
   ArmPkg/Drivers/StandaloneMmCpu/StandaloneMmCpu.inf
 
