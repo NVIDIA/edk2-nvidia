@@ -1,0 +1,41 @@
+## @file
+#  StandaloneMM Secure-Interrupt Dispatcher driver.
+#
+#  No Depex so MM Core dispatches this first.  Installs
+#  gStmmSecureInterruptProtocolGuid for consumer drivers and for the
+#  SP entry-point FFA_INTERRUPT loop.
+#
+#  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = StmmSecureInterruptDispatcherMm
+  FILE_GUID                      = 6f4c2a91-7e8d-4f0c-9b3a-2c5d8e1f6b04
+  MODULE_TYPE                    = MM_STANDALONE
+  VERSION_STRING                 = 1.0
+  PI_SPECIFICATION_VERSION       = 0x00010032
+  ENTRY_POINT                    = StmmSecureInterruptDispatcherMmInitialize
+
+[Sources]
+  StmmSecureInterruptDispatcherMm.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+
+[LibraryClasses]
+  StandaloneMmDriverEntryPoint
+  BaseMemoryLib
+  DebugLib
+  MmServicesTableLib
+
+[Protocols]
+  gStmmSecureInterruptProtocolGuid    ## PRODUCES
+
+[Depex]
+  TRUE

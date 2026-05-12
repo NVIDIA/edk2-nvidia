@@ -54,6 +54,7 @@
 #include <Protocol/MmCommunication.h>
 #include <Protocol/MmCommunication2.h>
 #include <Protocol/MmCommunication3.h>
+#include <Protocol/StmmSecureInterrupt.h>
 
 #include "FdtBoot.h"
 
@@ -1053,6 +1054,46 @@ DelegatedEventLoop (
     MmHandlerContext.CommProtocol = CommProtocol;
 
     if (CommProtocol == CommProtocolFfa) {
+      /*
+       * FFA_INTERRUPT: SPMC is delivering a physical secure interrupt
+       * that this SP claims via its manifest's `interrupts = <...>`
+       * property.  Hand the INTID (in arg2 per FF-A v1.1 Table 12.10)
+       * to the registry dispatcher, then reply FFA_WAIT so the SPMC
+       * drops priority and EOIs at the GIC.
+       */
+      if (EventCompleteSvcArgs->Arg0 == ARM_FID_FFA_INTERRUPT) {
+        STATIC STMM_SECURE_INTERRUPT_PROTOCOL  *IntrProto = NULL;
+
+        if (IntrProto == NULL) {
+          EFI_STATUS  IntrStatus;
+          IntrStatus = gMmCoreMmst.MmLocateProtocol (
+                                     &gStmmSecureInterruptProtocolGuid,
+                                     NULL,
+                                     (VOID **)&IntrProto
+                                     );
+          if (EFI_ERROR (IntrStatus)) {
+            DEBUG ((
+              DEBUG_WARN,
+              "StmmSecureIntr: dispatcher proto not available: %r\n",
+              IntrStatus
+              ));
+            IntrProto = NULL;
+          }
+        }
+
+        if (IntrProto != NULL) {
+          //
+          // Per FF-A v1.1 Table 12.10, INTID is the low 32 bits of Arg2;
+          // upper bits may carry vCPU index on multi-vCPU SPs.
+          //
+          IntrProto->Dispatch (IntrProto, (UINT32)EventCompleteSvcArgs->Arg2);
+        }
+
+        ZeroMem (EventCompleteSvcArgs, sizeof (ARM_SVC_ARGS));
+        EventCompleteSvcArgs->Arg0 = ARM_FID_FFA_WAIT;
+        continue;
+      }
+
       /*
        * Register Convention for FF-A
        *   Arg0: ARM_FID_FFA_MSG_SEND_DIRECT_REQ/REQ2

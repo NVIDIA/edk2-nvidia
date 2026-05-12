@@ -16,6 +16,10 @@
   INF Silicon/NVIDIA/StandaloneMm/Drivers/StandaloneMmGetBuffers/StandaloneMmGetBuffers.inf
 
   #
+  # Secure-interrupt dispatcher (no Depex, runs first)
+  #
+  INF Silicon/NVIDIA/StandaloneMm/Drivers/StmmSecureInterruptDispatcher/StmmSecureInterruptDispatcherMm.inf
+
   # PSC Mailbox Driver
   #
   INF Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/PscMailboxStmm.inf

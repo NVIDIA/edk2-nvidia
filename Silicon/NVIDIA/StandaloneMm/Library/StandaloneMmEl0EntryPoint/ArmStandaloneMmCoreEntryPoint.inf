@@ -66,6 +66,7 @@
   gEdkiiPiMmCpuDriverEpProtocolGuid
   gEfiMmCommunication2ProtocolGuid
   gEfiMmCommunication3ProtocolGuid
+  gStmmSecureInterruptProtocolGuid              ## CONSUMES
 
 [Pcd]
   gArmTokenSpaceGuid.PcdStMmStackSize
