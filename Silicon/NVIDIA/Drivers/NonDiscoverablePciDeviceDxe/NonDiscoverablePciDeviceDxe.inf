@@ -3,7 +3,7 @@
 #  PCI I/O driver for non-discoverable devices.
 #
 #  Copyright (C) 2016, Linaro Ltd.
-#  SPDX-FileCopyrightText: Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-FileCopyrightText: Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -33,6 +33,7 @@
   DebugLib
   DxeServicesTableLib
   MemoryAllocationLib
+  NvidiaDriverModelProtocolLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiLib
@@ -42,6 +43,9 @@
   gNVIDIANonDiscoverableT264DisplayDeviceGuid
 
 [Protocols]
+  gEfiComponentNameProtocolGuid                  ## BY_START
+  gEfiComponentName2ProtocolGuid                 ## BY_START
+  gEfiDriverHealthProtocolGuid                   ## BY_START
   gEfiPciIoProtocolGuid                         ## BY_START
   gEdkiiNonDiscoverableDeviceProtocolGuid       ## TO_START
   gEfiCpuArchProtocolGuid                       ## CONSUMES

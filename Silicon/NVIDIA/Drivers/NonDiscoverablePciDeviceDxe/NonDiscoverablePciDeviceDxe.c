@@ -1,13 +1,15 @@
 /** @file
 
   Copyright (C) 2016, Linaro Ltd. All rights reserved.<BR>
-  SPDX-FileCopyrightText: Copyright (c) 2021-2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2021-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
 
 #include "NonDiscoverablePciDeviceIo.h"
+
+#include <Library/NvidiaDriverModelProtocolLib.h>
 
 #include <Protocol/DriverBinding.h>
 
@@ -145,11 +147,13 @@ NonDiscoverablePciDeviceStart (
 
   ASSERT (mUniqueIdCounter < MAX_NON_DISCOVERABLE_PCI_DEVICE_ID);
   if (mUniqueIdCounter >= MAX_NON_DISCOVERABLE_PCI_DEVICE_ID) {
+    NvidiaSetDriverHealthStatus (EfiDriverHealthStatusFailed);
     return EFI_OUT_OF_RESOURCES;
   }
 
   Dev = AllocateZeroPool (sizeof *Dev);
   if (Dev == NULL) {
+    NvidiaSetDriverHealthStatus (EfiDriverHealthStatusFailed);
     return EFI_OUT_OF_RESOURCES;
   }
 
@@ -187,6 +191,7 @@ NonDiscoverablePciDeviceStart (
 
   Dev->UniqueId = mUniqueIdCounter++;
 
+  NvidiaSetDriverHealthStatus (EfiDriverHealthStatusHealthy);
   return EFI_SUCCESS;
 
 CloseProtocol:
@@ -200,6 +205,7 @@ CloseProtocol:
 FreeDev:
   FreePool (Dev);
 
+  NvidiaSetDriverHealthStatusFromEfiStatus (Status);
   return Status;
 }
 
@@ -252,6 +258,7 @@ NonDiscoverablePciDeviceStop (
                   &Dev->PciIo
                   );
   if (EFI_ERROR (Status)) {
+    NvidiaSetDriverHealthStatusFromEfiStatus (Status);
     return Status;
   }
 
@@ -264,6 +271,7 @@ NonDiscoverablePciDeviceStop (
 
   FreePool (Dev);
 
+  NvidiaSetDriverHealthStatus (EfiDriverHealthStatusHealthy);
   return EFI_SUCCESS;
 }
 
@@ -303,12 +311,21 @@ NonDiscoverablePciDeviceDxeEntryPoint (
   Status = gBS->LocateProtocol (&gEfiCpuArchProtocolGuid, NULL, (VOID **)&mCpu);
   ASSERT_EFI_ERROR (Status);
 
-  return EfiLibInstallDriverBindingComponentName2 (
-           ImageHandle,
-           SystemTable,
+  Status = EfiLibInstallDriverBindingComponentName2 (
+             ImageHandle,
+             SystemTable,
+             &gDriverBinding,
+             ImageHandle,
+             &gComponentName,
+             &gComponentName2
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  return NvidiaInstallDriverHealthProtocol (
+           gDriverBinding.DriverBindingHandle,
            &gDriverBinding,
-           ImageHandle,
-           &gComponentName,
-           &gComponentName2
+           &gEdkiiNonDiscoverableDeviceProtocolGuid
            );
 }
