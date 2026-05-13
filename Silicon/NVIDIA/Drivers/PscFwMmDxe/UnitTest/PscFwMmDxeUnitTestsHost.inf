@@ -29,10 +29,13 @@
   CmockaLib
   DebugLib
   MemoryAllocationLib
-  PrintLib
+  PcdLib
   UnitTestLib
   UefiBootServicesTableLib
 
 [Protocols]
   gEfiMmCommunication2ProtocolGuid
   gNVIDIAPscFwProtocolGuid
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdHaltOnCrossSocketFwVersionMismatch

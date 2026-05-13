@@ -54,6 +54,8 @@ PscFwMmInitCommBuffer (
     *DataPtr = PscCommHeader->Data;
   }
 
+  SetMem (PscCommHeader->Data, DataSize, 0);
+
   return EFI_SUCCESS;
 }
 
@@ -110,27 +112,52 @@ PscFwMmSendCommBuffer (
 /**
   Send initialize request to PSC FW in Standalone MM.
 
-  @retval EFI_SUCCESS   Initialize completed successfully.
-  @retval Other         Error from communication or MM handler.
+  @param[out] VersionMismatch     Optional; on EFI_SUCCESS, set to TRUE if MM reported
+                                  a cross-socket PSC FW init blob version mismatch.
+  @param[out] VersionMismatchLog  Optional; on EFI_SUCCESS, receives VersionMismatchLog
+                                  from MM. When non-NULL, VersionMismatchLogSize must be
+                                  at least PSC_FW_VERSION_MISMATCH_LOG_SIZE.
+
+  @retval EFI_SUCCESS            Initialize completed successfully.
+  @retval EFI_INVALID_PARAMETER  VersionMismatchLog is non-NULL but VersionMismatchLogSize
+                                 is too small.
+  @retval Other                  Error from communication or MM handler.
 **/
 EFI_STATUS
 EFIAPI
 PscFwMmSendInitialize (
-  VOID
+  OUT BOOLEAN  *VersionMismatch         OPTIONAL,
+  OUT CHAR8    *VersionMismatchLog      OPTIONAL,
+  IN  UINTN    VersionMismatchLogSize
   )
 {
-  EFI_STATUS  Status;
+  EFI_STATUS              Status;
+  PSC_FW_COMM_INITIALIZE  *Payload;
+  UINTN                   PayloadSize;
 
-  Status = PscFwMmInitCommBuffer (NULL, 0, PSC_FW_COMM_FUNCTION_INITIALIZE);
+  if ((VersionMismatchLog != NULL) && (VersionMismatchLogSize < PSC_FW_VERSION_MISMATCH_LOG_SIZE)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  PayloadSize = sizeof (PSC_FW_COMM_INITIALIZE);
+  Status      = PscFwMmInitCommBuffer ((VOID **)&Payload, PayloadSize, PSC_FW_COMM_FUNCTION_INITIALIZE);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: INITIALIZE buffer setup failed: %r\n", __FUNCTION__, Status));
     return Status;
   }
 
-  Status = PscFwMmSendCommBuffer (0);
+  Status = PscFwMmSendCommBuffer (PayloadSize);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: INITIALIZE send failed: %r\n", __FUNCTION__, Status));
     return Status;
+  }
+
+  if (VersionMismatch != NULL) {
+    *VersionMismatch = Payload->VersionMismatch;
+  }
+
+  if (VersionMismatchLog != NULL) {
+    CopyMem (VersionMismatchLog, Payload->VersionMismatchLog, PSC_FW_VERSION_MISMATCH_LOG_SIZE);
   }
 
   DEBUG ((DEBUG_INFO, "%a: INITIALIZE complete: %r\n", __FUNCTION__, Status));

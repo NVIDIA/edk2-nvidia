@@ -9,6 +9,7 @@
 #include <Uefi/UefiBaseType.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/DebugLib.h>
 #include <Library/NVIDIADebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
@@ -20,6 +21,8 @@
 #include <T410/T410Definitions.h>
 
 #include "PscFwMmCommMsgs.h"
+
+#define PSC_FW_VERSION_INFO_STRING_MAX_LOG_LENGTH  32
 
 // PSC carveout initialization blob (offset 0): FourCC and layout version.
 #define PSC_FW_CARVEOUT_INITIALIZATION_BLOB_MAGIC  (((UINT32)'P') | ((UINT32)'S' << 8) | ((UINT32)'C' << 16) | ((UINT32)'V' << 24))
@@ -41,6 +44,74 @@ STATIC PHYSICAL_ADDRESS                     mPscCarveoutBaseAddr[T410_MAX_SOCKET
 STATIC UINT64                               mPscCarveoutSize[T410_MAX_SOCKETS]         = { 0 };
 STATIC PSC_FW_CARVEOUT_INITIALIZATION_BLOB  *mPscCarveoutInitBlob[T410_MAX_SOCKETS]    = { 0 };
 STATIC UINTN                                mPscCarveoutInitBlobSize[T410_MAX_SOCKETS] = { 0 };
+STATIC BOOLEAN                              mPscFwVersionMismatch                      = FALSE;
+STATIC CHAR8                                mPscFwVersionMismatchLog[PSC_FW_VERSION_MISMATCH_LOG_SIZE];
+STATIC UINTN                                mPscFwVersionMismatchLogUsed = 0;
+STATIC CHAR8                                mPscFwVersionMismatchLogLineBuffer[PSC_FW_VERSION_MISMATCH_LOG_SIZE];
+
+STATIC
+VOID
+PscFwClearVersionMismatchLog (
+  VOID
+  )
+{
+  ZeroMem (mPscFwVersionMismatchLog, sizeof (mPscFwVersionMismatchLog));
+  mPscFwVersionMismatchLogUsed = 0;
+}
+
+/**
+  Emit a DEBUG_WARN and append the same formatted line to mPscFwVersionMismatchLog.
+
+  Lines are truncated to fit the remaining space in mPscFwVersionMismatchLog
+  (PSC_FW_VERSION_MISMATCH_LOG_SIZE bytes total, NUL-terminated).
+
+  @param[in]  Fmt   AsciiVSPrint format string.
+  @param[in]  ...   Arguments for Fmt.
+**/
+STATIC
+VOID
+EFIAPI
+PscFwVersionMismatchWarnAndLogFmt (
+  IN CONST CHAR8  *Fmt,
+  ...
+  )
+{
+  VA_LIST  Va;
+  UINTN    LineLen;
+  UINTN    Room;
+  UINTN    CopyLen;
+  CHAR8    *Line    = mPscFwVersionMismatchLogLineBuffer;
+  UINTN    LineSize = sizeof (mPscFwVersionMismatchLogLineBuffer);
+
+  VA_START (Va, Fmt);
+  LineLen = AsciiVSPrint (Line, LineSize, Fmt, Va);
+  VA_END (Va);
+
+  if (LineLen >= LineSize) {
+    Line[LineSize - 1] = '\0';
+    LineLen            = LineSize - 1;
+  }
+
+  DEBUG ((DEBUG_WARN, "%a", Line));
+
+  if (mPscFwVersionMismatchLogUsed >= PSC_FW_VERSION_MISMATCH_LOG_SIZE - 1) {
+    return;
+  }
+
+  Room    = PSC_FW_VERSION_MISMATCH_LOG_SIZE - 1 - mPscFwVersionMismatchLogUsed;
+  CopyLen = LineLen;
+  if (CopyLen > Room) {
+    CopyLen = Room;
+  }
+
+  if (CopyLen == 0) {
+    return;
+  }
+
+  CopyMem (mPscFwVersionMismatchLog + mPscFwVersionMismatchLogUsed, Line, CopyLen);
+  mPscFwVersionMismatchLogUsed                          += CopyLen;
+  mPscFwVersionMismatchLog[mPscFwVersionMismatchLogUsed] = '\0';
+}
 
 STATIC
 VOID
@@ -137,6 +208,157 @@ PscFwGetBlob (
 }
 
 /**
+  Compare PSC_FW_VERSION_INFO for a secondary socket against the primary socket.
+
+  Logs a separate DEBUG_WARN for each mismatch (comparison stamp, release date,
+  unequal ActiveVersionStringLength, or ActiveVersionString contents) and appends
+  the same text to mPscFwVersionMismatchLog (truncated to PSC_FW_VERSION_MISMATCH_LOG_SIZE).
+  Stamp and release date checks do not skip later string checks: mismatches are accumulated
+  and the function still evaluates string length and string bytes afterward.
+
+  When ActiveVersionStringLength values differ, both strings are printed using
+  MIN(PSC_FW_VERSION_INFO_STRING_MAX_LOG_LENGTH, length) for each side. When lengths
+  match, string bytes are compared with CompareMem for that many bytes, capped at
+  PSC_FW_VERSION_INFO_STRING_MAX_LENGTH.
+
+  @param[in]  ComponentName        Label for debug (e.g. "NV" or "OEM").
+  @param[in]  SecondarySocket      Socket index (must be > T410_PRIMARY_SOCKET).
+  @param[in]  PrimaryVersionInfo   Version info from T410_PRIMARY_SOCKET init blob.
+  @param[in]  SecondaryVersionInfo Version info from SecondarySocket init blob.
+
+  @retval TRUE   At least one field differed between the two sockets (warnings were logged).
+  @retval FALSE  No cross-socket field difference detected for the checks performed.
+**/
+STATIC
+BOOLEAN
+PscFwWarnIfVersionInfoDiffersFromPrimary (
+  IN CONST CHAR8                *ComponentName,
+  IN UINT32                     SecondarySocket,
+  IN CONST PSC_FW_VERSION_INFO  *PrimaryVersionInfo,
+  IN CONST PSC_FW_VERSION_INFO  *SecondaryVersionInfo
+  )
+{
+  BOOLEAN  Mismatch;
+  UINT32   PrimLen;
+  UINT32   SecLen;
+
+  Mismatch = FALSE;
+
+  if (PrimaryVersionInfo->ActiveComparisonStamp != SecondaryVersionInfo->ActiveComparisonStamp) {
+    PscFwVersionMismatchWarnAndLogFmt (
+      "%a: %a ComparisonStamp mismatch: primary socket %u 0x%x vs socket %u 0x%x\n",
+      __FUNCTION__,
+      ComponentName,
+      (UINT32)T410_PRIMARY_SOCKET,
+      PrimaryVersionInfo->ActiveComparisonStamp,
+      SecondarySocket,
+      SecondaryVersionInfo->ActiveComparisonStamp
+      );
+    Mismatch = TRUE;
+  }
+
+  if (CompareMem (PrimaryVersionInfo->ActiveReleaseDate, SecondaryVersionInfo->ActiveReleaseDate, sizeof (PrimaryVersionInfo->ActiveReleaseDate)) != 0) {
+    PscFwVersionMismatchWarnAndLogFmt (
+      "%a: %a ReleaseDate mismatch: primary socket %u {%02x %02x %02x %02x %02x %02x %02x %02x} vs socket %u {%02x %02x %02x %02x %02x %02x %02x %02x}\n",
+      __FUNCTION__,
+      ComponentName,
+      (UINT32)T410_PRIMARY_SOCKET,
+      PrimaryVersionInfo->ActiveReleaseDate[0],
+      PrimaryVersionInfo->ActiveReleaseDate[1],
+      PrimaryVersionInfo->ActiveReleaseDate[2],
+      PrimaryVersionInfo->ActiveReleaseDate[3],
+      PrimaryVersionInfo->ActiveReleaseDate[4],
+      PrimaryVersionInfo->ActiveReleaseDate[5],
+      PrimaryVersionInfo->ActiveReleaseDate[6],
+      PrimaryVersionInfo->ActiveReleaseDate[7],
+      SecondarySocket,
+      SecondaryVersionInfo->ActiveReleaseDate[0],
+      SecondaryVersionInfo->ActiveReleaseDate[1],
+      SecondaryVersionInfo->ActiveReleaseDate[2],
+      SecondaryVersionInfo->ActiveReleaseDate[3],
+      SecondaryVersionInfo->ActiveReleaseDate[4],
+      SecondaryVersionInfo->ActiveReleaseDate[5],
+      SecondaryVersionInfo->ActiveReleaseDate[6],
+      SecondaryVersionInfo->ActiveReleaseDate[7]
+      );
+    Mismatch = TRUE;
+  }
+
+  PrimLen = PrimaryVersionInfo->ActiveVersionStringLength;
+  SecLen  = SecondaryVersionInfo->ActiveVersionStringLength;
+
+  if (PrimLen != SecLen) {
+    PscFwVersionMismatchWarnAndLogFmt (
+      "%a: %a VersionString lengths differ: primary socket %u (%u): '%.*a' vs socket %u (%u): '%.*a'\n",
+      __FUNCTION__,
+      ComponentName,
+      (UINT32)T410_PRIMARY_SOCKET,
+      PrimLen,
+      (UINTN)MIN (PSC_FW_VERSION_INFO_STRING_MAX_LOG_LENGTH, PrimLen),
+      PrimaryVersionInfo->ActiveVersionString,
+      SecondarySocket,
+      SecLen,
+      (UINTN)MIN (PSC_FW_VERSION_INFO_STRING_MAX_LOG_LENGTH, SecLen),
+      SecondaryVersionInfo->ActiveVersionString
+      );
+    return TRUE;
+  }
+
+  if (CompareMem (PrimaryVersionInfo->ActiveVersionString, SecondaryVersionInfo->ActiveVersionString, (UINTN)MIN (PSC_FW_VERSION_INFO_STRING_MAX_LENGTH, PrimLen)) != 0) {
+    PscFwVersionMismatchWarnAndLogFmt (
+      "%a: %a VersionString mismatch (length %u): primary socket %u: '%.*a' vs socket %u: '%.*a'\n",
+      __FUNCTION__,
+      ComponentName,
+      PrimLen,
+      (UINT32)T410_PRIMARY_SOCKET,
+      (UINTN)MIN (PSC_FW_VERSION_INFO_STRING_MAX_LOG_LENGTH, PrimLen),
+      PrimaryVersionInfo->ActiveVersionString,
+      SecondarySocket,
+      (UINTN)MIN (PSC_FW_VERSION_INFO_STRING_MAX_LOG_LENGTH, SecLen),
+      SecondaryVersionInfo->ActiveVersionString
+      );
+    return TRUE;
+  }
+
+  return Mismatch;
+}
+
+/**
+  If primary and secondary init blobs are both present, compare NV/OEM version info.
+
+  @param[in]  SecondarySocket  Socket index; must be > T410_PRIMARY_SOCKET and < T410_MAX_SOCKETS.
+
+  @retval TRUE   NV or OEM version info differed (warnings were logged).
+  @retval FALSE  Blobs missing or both NV and OEM matched primary.
+**/
+STATIC
+BOOLEAN
+PscFwWarnSecondaryBlobVersionInfoAgainstPrimary (
+  IN UINT32  SecondarySocket
+  )
+{
+  CONST PSC_FW_CARVEOUT_INITIALIZATION_BLOB  *PrimaryBlob;
+  CONST PSC_FW_CARVEOUT_INITIALIZATION_BLOB  *SecondaryBlob;
+  BOOLEAN                                    NvMismatch;
+  BOOLEAN                                    OemMismatch;
+
+  if ((SecondarySocket <= T410_PRIMARY_SOCKET) || (SecondarySocket >= T410_MAX_SOCKETS)) {
+    return FALSE;
+  }
+
+  PrimaryBlob   = mPscCarveoutInitBlob[T410_PRIMARY_SOCKET];
+  SecondaryBlob = mPscCarveoutInitBlob[SecondarySocket];
+  if ((PrimaryBlob == NULL) || (SecondaryBlob == NULL)) {
+    return FALSE;
+  }
+
+  NvMismatch  = PscFwWarnIfVersionInfoDiffersFromPrimary ("NV", SecondarySocket, &PrimaryBlob->NvVersionInfo, &SecondaryBlob->NvVersionInfo);
+  OemMismatch = PscFwWarnIfVersionInfoDiffersFromPrimary ("OEM", SecondarySocket, &PrimaryBlob->OemVersionInfo, &SecondaryBlob->OemVersionInfo);
+
+  return (BOOLEAN)(NvMismatch || OemMismatch);
+}
+
+/**
   Send a command to PSC mailbox via protocol and check response status.
 
   @param[in]  Socket        Socket index to select which mailbox protocol to use.
@@ -197,7 +419,8 @@ PscFwMmDoMailboxCommand (
 /**
   MM communication handler - process PSC FW requests from DXE.
 
-  Dispatches on CommBuffer header function code: INITIALIZE, BOOT_COMPLETE,
+  Dispatches on CommBuffer header function code: INITIALIZE (VersionMismatch and
+  VersionMismatchLog reply), BOOT_COMPLETE,
   GET_ACTIVE_FW_VERSION (Nv/Oem from primary-socket init blob), COPY_TO_CARVEOUT,
   UPDATE_FIRMWARE, GET_MEASUREMENT_DATA (full MeasurementData for requested Socket).
   Writes
@@ -244,6 +467,17 @@ PscFwMmHandler (
   switch (Hdr->Function) {
     case PSC_FW_COMM_FUNCTION_INITIALIZE:
     {
+      PSC_FW_COMM_INITIALIZE  *Payload;
+
+      if (PayloadSize < sizeof (PSC_FW_COMM_INITIALIZE)) {
+        DEBUG ((DEBUG_ERROR, "%a: INITIALIZE PayloadSize too small: %u need %u\n", __FUNCTION__, (UINT32)PayloadSize, (UINT32)sizeof (PSC_FW_COMM_INITIALIZE)));
+        Hdr->ReturnStatus = EFI_BUFFER_TOO_SMALL;
+        break;
+      }
+
+      Payload                  = (PSC_FW_COMM_INITIALIZE *)Hdr->Data;
+      Payload->VersionMismatch = mPscFwVersionMismatch;
+      CopyMem (Payload->VersionMismatchLog, mPscFwVersionMismatchLog, sizeof (Payload->VersionMismatchLog));
       Hdr->ReturnStatus = EFI_SUCCESS;
       break;
     }
@@ -391,10 +625,13 @@ PscFwMmHandler (
 
   Locates up to T410_MAX_SOCKETS PSC Mailbox protocol instances and saves them;
   queries each mss-security-sys device region for MSS base/size and PSC carveout
-  base/size, copies the PSC initialization blob per socket via PscFwGetBlob, then
-  registers MmiHandler for gNVIDIAPscFwProtocolGuid. GET_ACTIVE_FW_VERSION uses the
-  primary socket init blob only; GET_MEASUREMENT_DATA selects blob by Socket in the
-  comm payload.
+  base/size, copies the PSC initialization blob per socket via PscFwGetBlob. After
+  that loop, iterates socket indices 0 .. T410_MAX_SOCKETS - 1 and compares each
+  secondary socket's NV/OEM PSC_FW_VERSION_INFO to T410_PRIMARY_SOCKET when both
+  blobs exist (DEBUG_WARN on mismatch, text saved to mPscFwVersionMismatchLog, and a
+  single summary WARN if any mismatch). Registers MmiHandler for
+  gNVIDIAPscFwProtocolGuid. GET_ACTIVE_FW_VERSION uses the primary socket init blob
+  only; GET_MEASUREMENT_DATA selects blob by Socket in the comm payload.
 
   @param[in]  ImageHandle   Image handle for this driver.
   @param[in]  MmSystemTable MM system table.
@@ -431,8 +668,11 @@ PscFwStandaloneMmInitialize (
   UINT64                       CarveoutSize;
   UINT64                       CarveoutSize128K;
   UINT64                       CarveoutSize4K;
+  UINT32                       OtherSocket;
 
   SetMem (mPscMailboxProtocols, sizeof (mPscMailboxProtocols), 0);
+  mPscFwVersionMismatch = FALSE;
+  PscFwClearVersionMismatchLog ();
 
   Status = gMmst->MmLocateHandle (
                     ByProtocol,
@@ -561,6 +801,22 @@ PscFwStandaloneMmInitialize (
     }
   }
 
+  for (OtherSocket = 0; OtherSocket < T410_MAX_SOCKETS; OtherSocket++) {
+    if (OtherSocket != T410_PRIMARY_SOCKET) {
+      if (PscFwWarnSecondaryBlobVersionInfoAgainstPrimary (OtherSocket)) {
+        mPscFwVersionMismatch = TRUE;
+      }
+    }
+  }
+
+  if (mPscFwVersionMismatch) {
+    PscFwVersionMismatchWarnAndLogFmt (
+      "%a: PSC FW init blob version mismatch between primary socket %u vs one or more secondary sockets\n",
+      __FUNCTION__,
+      (UINT32)T410_PRIMARY_SOCKET
+      );
+  }
+
   Status = gMmst->MmiHandlerRegister (PscFwMmHandler, &gNVIDIAPscFwProtocolGuid, &DispatcherHandle);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: MmiHandlerRegister failed: %r\n", __FUNCTION__, Status));
@@ -570,6 +826,8 @@ PscFwStandaloneMmInitialize (
 Done:
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: failed: %r\n", __FUNCTION__, Status));
+    mPscFwVersionMismatch = FALSE;
+    PscFwClearVersionMismatchLog ();
     SetMem (mPscMailboxProtocols, sizeof (mPscMailboxProtocols), 0);
     SetMem (mPscCarveoutBaseAddr, sizeof (mPscCarveoutBaseAddr), 0);
     SetMem (mPscCarveoutSize, sizeof (mPscCarveoutSize), 0);

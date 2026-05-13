@@ -611,6 +611,9 @@
 # When FALSE, AvbSeedNctIntegrityHash and its call site are not compiled in.
   gNVIDIATokenSpaceGuid.PcdAvbEnableNctIntegrityHash|FALSE|BOOLEAN|0x000000B8
 
+# halt boot if cross-socket FW mismatch is detected
+  gNVIDIATokenSpaceGuid.PcdHaltOnCrossSocketFwVersionMismatch|FALSE|BOOLEAN|0x000001A6
+
 [PcdsFeatureFlag]
 #OPTEE presence
   gNVIDIATokenSpaceGuid.PcdOpteePresent|FALSE|BOOLEAN|0x00000067
@@ -1040,3 +1043,4 @@
   gNVIDIATokenSpaceGuid.PcdUefiCoBase|0|UINT64|0x000001A4
   ## Save the UEFI Carveout Size
   gNVIDIATokenSpaceGuid.PcdUefiCoSize|0|UINT64|0x000001A5
+

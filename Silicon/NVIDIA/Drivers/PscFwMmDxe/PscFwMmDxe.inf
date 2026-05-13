@@ -25,9 +25,10 @@
   Silicon/NVIDIA/NVIDIA.dec
 
 [LibraryClasses]
+  BaseLib
   BaseMemoryLib
   DebugLib
-  PrintLib
+  PcdLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiRuntimeLib
@@ -38,6 +39,9 @@
 [Protocols]
   gNVIDIAPscFwProtocolGuid              ## PRODUCES
   gEfiMmCommunication2ProtocolGuid      ## CONSUMES
+
+[Pcd]
+  gNVIDIATokenSpaceGuid.PcdHaltOnCrossSocketFwVersionMismatch
 
 [Depex]
   gEfiMmCommunication2ProtocolGuid

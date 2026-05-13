@@ -1217,6 +1217,15 @@ menu "Debug Options"
   config DEFAULT_MEMORY_TEST_LEVEL_EXTENSIVE
   bool
 
+  config SUPPORTS_HALT_ON_CROSS_SOCKET_FW_VERSION_MISMATCH
+  bool
+
+  config HALT_ON_CROSS_SOCKET_FW_VERSION_MISMATCH
+  bool "Halt on cross-socket firmware version mismatch"
+  depends on SUPPORTS_HALT_ON_CROSS_SOCKET_FW_VERSION_MISMATCH
+  help
+    Halt system on cross-socket firmware version mismatch
+
   config MEMORY_TEST
   bool "Memory Test support"
   help

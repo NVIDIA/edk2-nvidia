@@ -18,8 +18,10 @@
 
 EFI_STATUS
 EFIAPI
-PscFwMmSendInitialize  (
-  VOID
+PscFwMmSendInitialize (
+  OUT BOOLEAN  *VersionMismatch         OPTIONAL,
+  OUT CHAR8    *VersionMismatchLog      OPTIONAL,
+  IN  UINTN    VersionMismatchLogSize
   );
 
 EFI_STATUS

@@ -25,11 +25,19 @@
 #define PSC_FW_COMM_FUNCTION_UPDATE_FIRMWARE        5
 #define PSC_FW_COMM_FUNCTION_GET_MEASUREMENT_DATA   6
 
+#define PSC_FW_VERSION_MISMATCH_LOG_SIZE  1024
+
 typedef struct {
   UINTN         Function;
   EFI_STATUS    ReturnStatus;
   UINT8         Data[1];
 } PSC_FW_COMM_HEADER;
+
+typedef struct {
+  // reply: set by Standalone MM handler (PSC_FW_COMM_FUNCTION_INITIALIZE).
+  BOOLEAN    VersionMismatch;
+  CHAR8      VersionMismatchLog[PSC_FW_VERSION_MISMATCH_LOG_SIZE];
+} PSC_FW_COMM_INITIALIZE;
 
 typedef struct {
   // request fields

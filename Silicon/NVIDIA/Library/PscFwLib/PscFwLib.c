@@ -8,11 +8,15 @@
 
 **/
 
+#include <PiDxe.h>
 #include <Uefi/UefiBaseType.h>
 #include <Uefi/UefiSpec.h>
 #include <Library/BaseLib.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/HobLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/PlatformResourceLib.h>
 #include <Library/PrintLib.h>
 #include <Library/PcdLib.h>
 #include <Library/PscFwLib.h>
@@ -227,6 +231,174 @@ Done:
   DEBUG ((DEBUG_INFO, "%a: %u completed: %r\n", __FUNCTION__, Socket, Status));
 
   return Status;
+}
+
+/**
+  Get PSC measurement list for all present sockets.
+
+  Returns socket-ordered measurement entries only. The per-socket NumMeasurements
+  fields are consumed for validation and are not included in the returned array.
+  Only sockets marked enabled by platform resource data are queried. The caller must
+  FreePool *Measurements when successful.
+
+  @param[out] NumMeasurements  Number of returned measurement entries.
+  @param[out] Measurements     On success, allocated measurement entries.
+
+  @retval EFI_SUCCESS             Measurement entries returned.
+  @retval EFI_INVALID_PARAMETER   NumMeasurements or Measurements is NULL.
+  @retval EFI_NOT_FOUND           No present socket returned measurement entries.
+  @retval EFI_BAD_BUFFER_SIZE     PSC measurement data has invalid size or count.
+  @retval EFI_OUT_OF_RESOURCES    Allocation failed.
+  @retval Others                  PSC measurement retrieval failed.
+**/
+EFI_STATUS
+EFIAPI
+PscFwGetMeasurementList (
+  OUT UINT32                     *NumMeasurements,
+  OUT PSC_FW_MEASUREMENT_SHA384  **Measurements
+  )
+{
+  EFI_STATUS                    Status;
+  VOID                          *Hob;
+  TEGRA_PLATFORM_RESOURCE_INFO  *PlatformResourceInfo;
+  UINT32                        Socket;
+  UINT8                         *SocketMeasurementData;
+  UINTN                         SocketMeasurementDataSize;
+  CONST PSC_FW_TPM_COMMIT_LOG   *SocketCommitLog;
+  UINTN                         CommitLogHeaderSize;
+  PSC_FW_MEASUREMENT_SHA384     *NewMeasurements;
+  UINT32                        NewNumMeasurements;
+  UINTN                         SocketMeasurementsSize;
+  UINTN                         NewMeasurementsSize;
+
+  Status = EFI_SUCCESS;
+
+  if ((NumMeasurements == NULL) || (Measurements == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  *NumMeasurements    = 0;
+  *Measurements       = NULL;
+  CommitLogHeaderSize = OFFSET_OF (PSC_FW_TPM_COMMIT_LOG, Measurements);
+
+  Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
+  if ((Hob == NULL) || (GET_GUID_HOB_DATA_SIZE (Hob) != sizeof (TEGRA_PLATFORM_RESOURCE_INFO))) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to get platform resource HOB\n", __FUNCTION__));
+    return EFI_NOT_FOUND;
+  }
+
+  PlatformResourceInfo = (TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob);
+  if ((PlatformResourceInfo->SocketMask & BIT0) == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: socket 0 is not enabled, SocketMask=0x%x\n", __FUNCTION__, PlatformResourceInfo->SocketMask));
+    ASSERT (FALSE);
+    return EFI_NOT_FOUND;
+  }
+
+  for (Socket = 0; Socket < PSC_FW_MAX_MEASUREMENT_SOCKETS; Socket++) {
+    if ((PlatformResourceInfo->SocketMask & (1U << Socket)) == 0) {
+      continue;
+    }
+
+    SocketMeasurementData     = NULL;
+    SocketMeasurementDataSize = 0;
+
+    Status = PscFwGetMeasurementData (Socket, &SocketMeasurementData, &SocketMeasurementDataSize);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to get socket %u PSC measurement data: %r\n", __FUNCTION__, Socket, Status));
+      if (Socket == 0) {
+        ASSERT (FALSE);
+      }
+
+      break;
+    }
+
+    if ((SocketMeasurementData == NULL) || (SocketMeasurementDataSize < CommitLogHeaderSize)) {
+      DEBUG ((DEBUG_ERROR, "%a: socket %u PSC measurement data is invalid\n", __FUNCTION__, Socket));
+      Status = EFI_BAD_BUFFER_SIZE;
+      break;
+    }
+
+    SocketCommitLog = (CONST PSC_FW_TPM_COMMIT_LOG *)SocketMeasurementData;
+    if (SocketCommitLog->NumMeasurements == 0) {
+      DEBUG ((DEBUG_ERROR, "%a: socket %u returned no PSC measurements\n", __FUNCTION__, Socket));
+      Status = EFI_NOT_FOUND;
+      break;
+    }
+
+    SocketMeasurementsSize = (UINTN)SocketCommitLog->NumMeasurements * sizeof (SocketCommitLog->Measurements[0]);
+    if ((SocketMeasurementsSize / sizeof (SocketCommitLog->Measurements[0])) != SocketCommitLog->NumMeasurements) {
+      DEBUG ((DEBUG_ERROR, "%a: socket %u PSC measurement count 0x%x would overflow\n", __FUNCTION__, Socket, SocketCommitLog->NumMeasurements));
+      Status = EFI_BAD_BUFFER_SIZE;
+      break;
+    }
+
+    if ((SocketMeasurementsSize > (MAX_UINTN - CommitLogHeaderSize)) ||
+        (SocketMeasurementDataSize < CommitLogHeaderSize + SocketMeasurementsSize))
+    {
+      DEBUG ((DEBUG_ERROR, "%a: PSC measurement data size 0x%lx too small\n", __FUNCTION__, SocketMeasurementDataSize));
+      Status = EFI_BAD_BUFFER_SIZE;
+      break;
+    }
+
+    if (SocketCommitLog->NumMeasurements > (MAX_UINT32 - *NumMeasurements)) {
+      DEBUG ((DEBUG_ERROR, "%a: socket %u PSC measurement total would overflow\n", __FUNCTION__, Socket));
+      Status = EFI_BAD_BUFFER_SIZE;
+      break;
+    }
+
+    NewNumMeasurements  = *NumMeasurements + SocketCommitLog->NumMeasurements;
+    NewMeasurementsSize = (UINTN)NewNumMeasurements * sizeof (**Measurements);
+    if ((NewMeasurementsSize / sizeof (**Measurements)) != NewNumMeasurements) {
+      DEBUG ((DEBUG_ERROR, "%a: PSC measurement allocation size would overflow\n", __FUNCTION__));
+      Status = EFI_BAD_BUFFER_SIZE;
+      break;
+    }
+
+    NewMeasurements = ReallocatePool (
+                        (UINTN)*NumMeasurements * sizeof (**Measurements),
+                        NewMeasurementsSize,
+                        *Measurements
+                        );
+    if (NewMeasurements == NULL) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to allocate %u PSC measurements\n", __FUNCTION__, NewNumMeasurements));
+      Status = EFI_OUT_OF_RESOURCES;
+      break;
+    }
+
+    *Measurements = NewMeasurements;
+    CopyMem (&(*Measurements)[*NumMeasurements], SocketCommitLog->Measurements, SocketMeasurementsSize);
+    *NumMeasurements = NewNumMeasurements;
+
+    FreePool (SocketMeasurementData);
+    SocketMeasurementData = NULL;
+  }
+
+  if (SocketMeasurementData != NULL) {
+    FreePool (SocketMeasurementData);
+    SocketMeasurementData = NULL;
+  }
+
+  if (EFI_ERROR (Status)) {
+    if (*Measurements != NULL) {
+      FreePool (*Measurements);
+      *Measurements = NULL;
+    }
+
+    *NumMeasurements = 0;
+    return Status;
+  }
+
+  if (*NumMeasurements == 0) {
+    DEBUG ((DEBUG_ERROR, "%a: no PSC measurement data returned\n", __FUNCTION__));
+    if (*Measurements != NULL) {
+      FreePool (*Measurements);
+      *Measurements = NULL;
+    }
+
+    return EFI_ERROR (Status) ? Status : EFI_NOT_FOUND;
+  }
+
+  return EFI_SUCCESS;
 }
 
 /**

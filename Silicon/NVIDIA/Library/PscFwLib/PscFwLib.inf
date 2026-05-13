@@ -26,14 +26,20 @@
 
 [LibraryClasses]
   BaseLib
+  BaseMemoryLib
   DebugLib
+  HobLib
   MemoryAllocationLib
+  PlatformResourceLib
   PcdLib
   PrintLib
   TegraPlatformInfoLib
 
 [Protocols]
   gNVIDIAPscFwProtocolGuid
+
+[Guids]
+  gNVIDIAPlatformResourceDataGuid
 
 [Pcd]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString

@@ -11,6 +11,7 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/PcdLib.h>
 #include <Library/NVIDIADebugLib.h>
 #include <Library/PscFwLib.h>
 #include <Library/TegraPlatformInfoLib.h>
@@ -22,6 +23,8 @@
 
 #define PSC_FW_PRIVATE_SIGNATURE  SIGNATURE_32 ('P','S','C','F')
 #define PSC_FW_PRIVATE_FROM_THIS(a)  CR (a, PSC_FW_PRIVATE, Protocol, PSC_FW_PRIVATE_SIGNATURE)
+
+#define PSC_FW_MM_VERSION_MISMATCH_LOG_CHUNK  256
 
 typedef struct {
   UINT32                    Signature;
@@ -225,6 +228,8 @@ PscFwMmDxeInitialize (
   PSC_FW_PRIVATE       *Private;
   EFI_HANDLE           Handle;
   TEGRA_PLATFORM_TYPE  PlatformType;
+  BOOLEAN              PscFwVersionMismatchFromMm;
+  CHAR8                *PscFwVersionMismatchLogFromMm = NULL;
 
   PlatformType = TegraGetPlatform ();
   if (PlatformType == TEGRA_PLATFORM_VDK) {
@@ -250,10 +255,39 @@ PscFwMmDxeInitialize (
 
   mPscFwMmCommBufferPhysical = mPscFwMmCommBuffer;
 
-  Status = PscFwMmSendInitialize ();
+  PscFwVersionMismatchLogFromMm = AllocateZeroPool (PSC_FW_VERSION_MISMATCH_LOG_SIZE + 1); // +1 for null terminator
+  if (PscFwVersionMismatchLogFromMm == NULL) {
+    DEBUG ((DEBUG_ERROR, "%a: MismatchLog allocation failed\n", __FUNCTION__));
+    Status = EFI_OUT_OF_RESOURCES;
+    goto Done;
+  }
+
+  Status = PscFwMmSendInitialize (&PscFwVersionMismatchFromMm, PscFwVersionMismatchLogFromMm, PSC_FW_VERSION_MISMATCH_LOG_SIZE);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Initialize failed: %r\n", __FUNCTION__, Status));
     goto Done;
+  }
+
+  if (PscFwVersionMismatchFromMm) {
+    UINTN  LogOffset;
+    UINTN  LogLen;
+    UINTN  ThisChunk;
+
+    DEBUG ((DEBUG_WARN, "%a: PSC FW cross-socket version mismatch reported by Standalone MM:\n", __FUNCTION__));
+
+    LogLen = AsciiStrLen (PscFwVersionMismatchLogFromMm);
+    for (LogOffset = 0; LogOffset < LogLen; LogOffset += PSC_FW_MM_VERSION_MISMATCH_LOG_CHUNK) {
+      ThisChunk = MIN (PSC_FW_MM_VERSION_MISMATCH_LOG_CHUNK, LogLen - LogOffset);
+      DEBUG ((DEBUG_WARN, "%.*a", (UINTN)ThisChunk, &PscFwVersionMismatchLogFromMm[LogOffset]));
+    }
+
+    DEBUG ((DEBUG_WARN, "\n"));
+    if (PcdGetBool (PcdHaltOnCrossSocketFwVersionMismatch)) {
+      DEBUG ((DEBUG_WARN, "%a: Halting on cross-socket PSC FW version mismatch\n", __FUNCTION__));
+      CpuDeadLoop ();
+    } else {
+      DEBUG ((DEBUG_WARN, "%a: Continuing boot using socket 0 version info\n", __FUNCTION__));
+    }
   }
 
   Private                              = &mPrivate;
@@ -286,6 +320,11 @@ Done:
       mPscFwMmCommBuffer         = NULL;
       mPscFwMmCommBufferPhysical = NULL;
     }
+  }
+
+  if (PscFwVersionMismatchLogFromMm != NULL) {
+    FreePool (PscFwVersionMismatchLogFromMm);
+    PscFwVersionMismatchLogFromMm = NULL;
   }
 
   DEBUG ((DEBUG_INFO, "%a: Exiting with Status=%r\n", __FUNCTION__, Status));

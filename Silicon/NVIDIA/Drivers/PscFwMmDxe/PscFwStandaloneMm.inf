@@ -33,6 +33,7 @@
   IoLib
   MemoryAllocationLib
   MmServicesTableLib
+  PrintLib
   StandaloneMmDriverEntryPoint
   StandaloneMmOpteeLib
 

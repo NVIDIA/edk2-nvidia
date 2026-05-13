@@ -809,6 +809,63 @@ TestHandlerGetMeasurementSuccess (
 STATIC
 UNIT_TEST_STATUS
 EFIAPI
+TestHandlerInitializeReportsVersionMismatchLog (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  PSC_FW_CARVEOUT_INITIALIZATION_BLOB  *PrimaryBlob;
+  PSC_FW_CARVEOUT_INITIALIZATION_BLOB  *SecondaryBlob;
+  PSC_FW_COMM_HEADER                   *Header;
+  PSC_FW_COMM_INITIALIZE               *Payload;
+  UINTN                                Size;
+
+  PscFwClearCarveoutInitBlob ();
+  FillDefaultCarveoutBlob ();
+  PrimaryBlob = AllocateCopyPool (
+                  ((PSC_FW_CARVEOUT_INITIALIZATION_BLOB *)mCarveoutImage)->BlobSize,
+                  mCarveoutImage
+                  );
+  UT_ASSERT_NOT_NULL (PrimaryBlob);
+
+  SecondaryBlob = AllocateCopyPool (
+                    PrimaryBlob->BlobSize,
+                    PrimaryBlob
+                    );
+  UT_ASSERT_NOT_NULL (SecondaryBlob);
+  SecondaryBlob->NvVersionInfo.ActiveComparisonStamp =
+    PrimaryBlob->NvVersionInfo.ActiveComparisonStamp + 1;
+
+  mPscCarveoutInitBlob[T410_PRIMARY_SOCKET]     = PrimaryBlob;
+  mPscCarveoutInitBlobSize[T410_PRIMARY_SOCKET] = PrimaryBlob->BlobSize;
+  mPscCarveoutInitBlob[1]                       = SecondaryBlob;
+  mPscCarveoutInitBlobSize[1]                   = SecondaryBlob->BlobSize;
+
+  UT_ASSERT_TRUE (PscFwWarnSecondaryBlobVersionInfoAgainstPrimary (1));
+  mPscFwVersionMismatch = TRUE;
+
+  Header = BuildMessage (
+             PSC_FW_COMM_FUNCTION_INITIALIZE,
+             sizeof (PSC_FW_COMM_INITIALIZE),
+             &Size
+             );
+  Payload = (PSC_FW_COMM_INITIALIZE *)Header->Data;
+
+  UT_ASSERT_NOT_EFI_ERROR (PscFwMmHandler (NULL, NULL, Header, &Size));
+  UT_ASSERT_EQUAL (Header->ReturnStatus, EFI_SUCCESS);
+  UT_ASSERT_TRUE (Payload->VersionMismatch);
+  UT_ASSERT_NOT_NULL (
+    AsciiStrStr (
+      Payload->VersionMismatchLog,
+      "ComparisonStamp mismatch"
+      )
+    );
+
+  return UNIT_TEST_PASSED;
+}
+
+STATIC
+UNIT_TEST_STATUS
+EFIAPI
 TestHandlerUnsupportedFunctions (
   IN UNIT_TEST_CONTEXT  Context
   )
@@ -1020,6 +1077,7 @@ UefiTestMain (
   AddTestCase (Suite, "Reject get-version when NV blob string length is invalid", "HandlerGetVersionNvInvalid", TestHandlerGetVersionRejectsCarveoutData, TestSetup, TestCleanup, NULL);
   AddTestCase (Suite, "Validate get-measurement STMM messages", "HandlerGetMeasurementValidation", TestHandlerGetMeasurementValidation, TestSetup, TestCleanup, NULL);
   AddTestCase (Suite, "Return measurement data from init blob", "HandlerGetMeasurementSuccess", TestHandlerGetMeasurementSuccess, TestSetup, TestCleanup, NULL);
+  AddTestCase (Suite, "Return version mismatch state from initialize", "HandlerInitializeMismatch", TestHandlerInitializeReportsVersionMismatchLog, TestSetup, TestCleanup, NULL);
   AddTestCase (Suite, "Return unsupported functions", "HandlerUnsupported", TestHandlerUnsupportedFunctions, TestSetup, TestCleanup, NULL);
   AddTestCase (Suite, "Standalone init success and protocol failures", "StandaloneInitProtocols", TestStandaloneInitSuccessAndFailures, TestSetup, TestCleanup, NULL);
   AddTestCase (Suite, "Standalone init region/register failures", "StandaloneInitRegions", TestStandaloneInitRegionAndRegisterFailures, TestSetup, TestCleanup, NULL);

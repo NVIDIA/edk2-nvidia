@@ -27,6 +27,7 @@
   BaseMemoryLib
   CmockaLib
   DebugLib
+  HobLib
   MemoryAllocationLib
   PcdLib
   PrintLib
@@ -35,6 +36,9 @@
 
 [Protocols]
   gNVIDIAPscFwProtocolGuid
+
+[Guids]
+  gNVIDIAPlatformResourceDataGuid
 
 [Pcd]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFirmwareVersionString
