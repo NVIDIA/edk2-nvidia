@@ -2,7 +2,7 @@
 
   EEPROM Driver
 
-  SPDX-FileCopyrightText: Copyright (c) 2019-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -14,6 +14,7 @@
 #include <Library/DebugLib.h>
 #include <Library/HobLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/NvidiaDriverModelProtocolLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/DevicePathLib.h>
 #include <Library/BaseMemoryLib.h>
@@ -582,18 +583,21 @@ InitializeEepromDxe (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_HANDLE               Handle;
-  TEGRABL_EEPROM_DATA      *EepromData;
-  TEGRA_EEPROM_BOARD_INFO  *CvmBoardInfo;
-  TEGRA_EEPROM_BOARD_INFO  *CvbBoardInfo;
-  EFI_STATUS               Status;
-  TEGRA_PLATFORM_TYPE      PlatformType;
-  BOOLEAN                  ValidCvmEepromData;
-  VOID                     *Hob;
+  EFI_HANDLE                Handle;
+  TEGRABL_EEPROM_DATA       *EepromData;
+  TEGRA_EEPROM_BOARD_INFO   *CvmBoardInfo;
+  TEGRA_EEPROM_BOARD_INFO   *CvbBoardInfo;
+  EFI_STATUS                Status;
+  TEGRA_PLATFORM_TYPE       PlatformType;
+  BOOLEAN                   ValidCvmEepromData;
+  EFI_DRIVER_HEALTH_STATUS  DriverHealthStatus;
+  VOID                      *Hob;
 
   PlatformType       = TegraGetPlatform ();
   ValidCvmEepromData = FALSE;
   EepromData         = NULL;
+  Status             = EFI_SUCCESS;
+  DriverHealthStatus = EfiDriverHealthStatusHealthy;
 
   Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
   if ((Hob != NULL) &&
@@ -603,29 +607,37 @@ InitializeEepromDxe (
   }
 
   if (PlatformType == TEGRA_PLATFORM_SILICON) {
-    if ((EepromData == NULL) || (EepromData->CvmEepromDataSize == 0) ||
-        EFI_ERROR (ValidateEepromData (EepromData->CvmEepromData, FALSE, FALSE)))
-    {
-      DEBUG ((DEBUG_ERROR, "Cvm Eeprom data validation failed\r\n"));
-    } else {
-      CvmBoardInfo = (TEGRA_EEPROM_BOARD_INFO *)AllocateZeroPool (sizeof (TEGRA_EEPROM_BOARD_INFO));
-      if (CvmBoardInfo == NULL) {
-        Status = EFI_OUT_OF_RESOURCES;
-        return Status;
-      }
+    if ((EepromData != NULL) && (EepromData->CvmEepromDataSize != 0)) {
+      if (EFI_ERROR (ValidateEepromData (EepromData->CvmEepromData, FALSE, FALSE))) {
+        DEBUG ((DEBUG_ERROR, "Cvm Eeprom data validation failed\r\n"));
+      } else {
+        CvmBoardInfo = (TEGRA_EEPROM_BOARD_INFO *)AllocateZeroPool (sizeof (TEGRA_EEPROM_BOARD_INFO));
+        if (CvmBoardInfo == NULL) {
+          Status = EFI_OUT_OF_RESOURCES;
+          return Status;
+        }
 
-      Status = PopulateEepromData (EepromData->CvmEepromData, CvmBoardInfo);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((DEBUG_ERROR, "Cvm Eeprom data population failed(%r)\r\n", Status));
-        return Status;
-      }
+        Status = PopulateEepromData (EepromData->CvmEepromData, CvmBoardInfo);
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "Cvm Eeprom data population failed(%r)\r\n", Status));
+          FreePool (CvmBoardInfo);
+          return Status;
+        }
 
-      ValidCvmEepromData = TRUE;
-      DEBUG ((DEBUG_ERROR, "Cvm Eeprom Product Id: %a\r\n", CvmBoardInfo->ProductId));
+        ValidCvmEepromData = TRUE;
+        DEBUG ((DEBUG_ERROR, "Cvm Eeprom Product Id: %a\r\n", CvmBoardInfo->ProductId));
+      }
     }
   }
 
   if (ValidCvmEepromData == FALSE) {
+    if ((PlatformType == TEGRA_PLATFORM_SILICON) &&
+        (EepromData != NULL) && (EepromData->CvmEepromDataSize != 0))
+    {
+      // EEPROM data was provided but failed validation — genuine config error.
+      DriverHealthStatus = EfiDriverHealthStatusConfigurationRequired;
+    }
+
     CvmBoardInfo = (TEGRA_EEPROM_BOARD_INFO *)AllocateZeroPool (sizeof (TEGRA_EEPROM_BOARD_INFO));
     if (CvmBoardInfo == NULL) {
       Status = EFI_OUT_OF_RESOURCES;
@@ -659,12 +671,20 @@ InitializeEepromDxe (
                   );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Failed to install Cvm EEPROM protocols\n", __FUNCTION__));
+    FreePool (CvmBoardInfo);
     return Status;
   }
 
   if ((EepromData == NULL) || (EepromData->CvbEepromDataSize == 0) ||
       EFI_ERROR (ValidateEepromData (EepromData->CvbEepromData, FALSE, FALSE)))
   {
+    if ((PlatformType == TEGRA_PLATFORM_SILICON) &&
+        (EepromData != NULL) &&
+        (EepromData->CvbEepromDataSize != 0))
+    {
+      DriverHealthStatus = EfiDriverHealthStatusConfigurationRequired;
+    }
+
     DEBUG ((DEBUG_ERROR, "Cvb Eeprom data validation failed(%r)\r\n", Status));
   } else {
     CvbBoardInfo = (TEGRA_EEPROM_BOARD_INFO *)AllocateZeroPool (sizeof (TEGRA_EEPROM_BOARD_INFO));
@@ -676,6 +696,7 @@ InitializeEepromDxe (
     Status = PopulateEepromData (EepromData->CvbEepromData, CvbBoardInfo);
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "Cvb Eeprom data population failed(%r)\r\n", Status));
+      FreePool (CvbBoardInfo);
       return Status;
     }
 
@@ -689,17 +710,23 @@ InitializeEepromDxe (
                     );
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_ERROR, "%a: Failed to install Cvb EEPROM protocols\n", __FUNCTION__));
+      FreePool (CvbBoardInfo);
       return Status;
     }
   }
 
-  // TODO: Add component name support.
-  return EfiLibInstallDriverBinding (
-           ImageHandle,
-           SystemTable,
-           &gEepromDxeDriverBinding,
-           ImageHandle
-           );
+  Status = NvidiaInstallDriverModelProtocols (
+             ImageHandle,
+             SystemTable,
+             &gEepromDxeDriverBinding,
+             ImageHandle,
+             L"NVIDIA EEPROM Driver",
+             NULL,
+             NULL
+             );
+  if (!EFI_ERROR (Status)) {
+    NvidiaSetDriverHealthStatus (DriverHealthStatus);
+  }
 
   return Status;
 }

@@ -35,6 +35,7 @@
   UefiDriverEntryPoint
   TegraPlatformInfoLib
   PlatformResourceLib
+  NvidiaDriverModelProtocolLib
   Crc8Lib
   PrintLib
 
@@ -47,6 +48,9 @@
   gNVIDIAPlatformResourceDataGuid
 
 [Protocols]
+  gEfiComponentNameProtocolGuid                 ## PRODUCES
+  gEfiComponentName2ProtocolGuid                ## PRODUCES
+  gEfiDriverHealthProtocolGuid                  ## PRODUCES
   gEfiI2cIoProtocolGuid                       ## CONSUMES
   gEfiRngProtocolGuid                         ## CONSUMES
   gNVIDIACvmEepromProtocolGuid                ## SOMETIMES_PRODUCES
