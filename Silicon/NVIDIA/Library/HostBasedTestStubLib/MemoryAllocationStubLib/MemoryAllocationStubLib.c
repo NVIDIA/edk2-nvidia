@@ -8,7 +8,7 @@
   However, if Mock calls are used to simulate allocation failures, then
   MemoryAllocationStubLibInit() must be called to reset state.
 
-  SPDX-FileCopyrightText: Copyright (c) 2023-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
   Copyright (c) 2018 - 2020, Intel Corporation. All rights reserved.<BR>
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -21,7 +21,8 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/DebugLib.h>
 
-UINT32  mAvailableAllocations = MAX_UINT32;
+UINT32  mAvailableAllocations         = MAX_UINT32;
+UINT32  mAvailableZeroPoolAllocations = MAX_UINT32;
 
 ///
 /// Signature for PAGE_HEAD structure
@@ -332,6 +333,14 @@ MockAllocatePool (
   mAvailableAllocations = AvailableAllocations;
 }
 
+VOID
+MockAllocateZeroPool (
+  UINT32  AvailableAllocations
+  )
+{
+  mAvailableZeroPoolAllocations = AvailableAllocations;
+}
+
 /**
   Allocates a buffer of type EfiRuntimeServicesData.
 
@@ -395,7 +404,13 @@ AllocateZeroPool (
 {
   VOID  *Buffer;
 
-  Buffer = malloc (AllocationSize);
+  if (mAvailableZeroPoolAllocations > 0) {
+    mAvailableZeroPoolAllocations--;
+    Buffer = malloc (AllocationSize);
+  } else {
+    return NULL;
+  }
+
   if (Buffer == NULL) {
     return NULL;
   }
@@ -683,4 +698,5 @@ MemoryAllocationStubLibInit (
   )
 {
   MockAllocatePool (MAX_UINT32);
+  MockAllocateZeroPool (MAX_UINT32);
 }

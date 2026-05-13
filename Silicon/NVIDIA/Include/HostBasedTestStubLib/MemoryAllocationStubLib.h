@@ -9,7 +9,7 @@
   However, if Mock calls are used to simulate allocation failures, then
   MemoryAllocationStubLibInit() must be called to reset state.
 
-  SPDX-FileCopyrightText: Copyright (c) 2023-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -28,6 +28,18 @@
  */
 VOID
 MockAllocatePool (
+  UINT32  AvailableAllocations
+  );
+
+/**
+  Set the number of successful AllocateZeroPool() calls before NULL is returned.
+
+  Independent of MockAllocatePool().  Use MemoryAllocationStubLibInit() to restore defaults.
+
+  @param[in]  AvailableAllocations  Number of successful zero-pool allocations
+**/
+VOID
+MockAllocateZeroPool (
   UINT32  AvailableAllocations
   );
 
