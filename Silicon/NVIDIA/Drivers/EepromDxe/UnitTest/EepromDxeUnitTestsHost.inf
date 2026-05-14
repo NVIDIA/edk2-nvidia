@@ -1,0 +1,52 @@
+## @file
+# Host-based unit tests for EepromDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = EepromDxeUnitTestsHost
+  FILE_GUID      = e48d4cf1-578e-4a87-8986-889459bb7b12
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  EepromDxeUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  NetworkPkg/NetworkPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  Crc8Lib
+  DebugLib
+  MemoryAllocationLib
+  PrintLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiLib
+
+[Guids]
+  gNVIDIAEeprom
+  gNVIDIAKernelCmdLineUpdateGuid
+  gNVIDIAPlatformResourceDataGuid
+
+[Protocols]
+  gEfiComponentNameProtocolGuid
+  gEfiComponentName2ProtocolGuid
+  gEfiDevicePathProtocolGuid
+  gEfiDriverHealthProtocolGuid
+  gEfiI2cIoProtocolGuid
+  gEfiRngProtocolGuid
+  gNVIDIACvmEepromProtocolGuid
+  gNVIDIACvbEepromProtocolGuid
+  gNVIDIAEepromProtocolGuid

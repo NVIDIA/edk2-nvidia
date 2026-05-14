@@ -18,6 +18,11 @@
 [Components]
 
   #
+  # EepromDxe Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/EepromDxe/UnitTest/EepromDxeUnitTestsHost.inf
+
+  #
   # BpmpScmi Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/BpmpScmi/UnitTest/BpmpScmiDxeUnitTestsHost.inf {

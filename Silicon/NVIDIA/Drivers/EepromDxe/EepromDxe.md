@@ -90,9 +90,21 @@ protocols are installed at the end of initialization.
 
 ## Testing
 
-There is no current host-based unit test for this driver. Validation is through
-platform builds and boot-time protocol consumers. The health path is visible
-from Driver Health after initialization succeeds.
+Host-based unit coverage is provided by `UnitTest/EepromDxeUnitTests.c`.
+The tests cover the data handling paths that can be validated without target
+I2C hardware:
+
+- valid T234/T264 EEPROM version, size, and CRC validation
+- invalid version rejection and explicit version-check bypass
+- invalid size rejection
+- CRC mismatch rejection and explicit CRC-check bypass
+- unsupported chip ID rejection
+- board-info population from default Ethernet MAC fields
+- customer Ethernet MAC preference when customer signatures are valid
+
+Platform builds and boot-time protocol consumers continue to validate I2C/RNG
+binding, protocol installation, and Driver Health reporting after
+initialization succeeds.
 
 ## Related Files
 
