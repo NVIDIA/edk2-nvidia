@@ -19,6 +19,7 @@
 [Sources.common]
   Rndis.h
   Rndis.c
+  RndisPacket.c
   Debug.h
   Debug.c
   Snp.c

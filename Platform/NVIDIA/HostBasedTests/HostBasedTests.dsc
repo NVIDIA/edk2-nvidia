@@ -38,6 +38,7 @@
       PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
       UefiBootServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiBootServicesTableStubLib/UefiBootServicesTableStubLib.inf
   }
+  Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/UnitTest/UsbRndisDxeUnitTestsHost.inf
 
   #
   # Security, TPM, and provisioning Host Based UnitTest Support

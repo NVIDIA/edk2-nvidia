@@ -20,6 +20,7 @@ NVIDIA USB NIC information protocols after the data interface is attached.
 | FR-06 | The driver shall create a MAC-address device path for the network child handle. |
 | FR-07 | The driver shall support SNP start, stop, initialize, reset, shutdown, receive filter, transmit, receive, and status operations. |
 | FR-08 | The driver shall publish Driver Binding, Component Name, Component Name 2, and Driver Health. |
+| FR-09 | The driver shall reject malformed RNDIS packet messages before queuing or copying receive payloads. |
 
 ## Binding Flow
 
@@ -48,7 +49,10 @@ alignment, and link speed.
 `Snp.c` implements the SNP operations. Transmit wraps Ethernet frames in RNDIS
 packet messages and sends them over USB bulk OUT. Receive collects RNDIS packet
 messages from USB bulk IN, queues them, and copies frame payloads to the SNP
-caller. A timer slows receive polling when no packets are available.
+caller. `RndisPacket.c` validates the RNDIS packet message type, data offset,
+message length, transfer length, and payload length before the receive path
+queues USB data or copies it to an SNP caller. A timer slows receive polling
+when no packets are available.
 
 ## Stop Flow
 
@@ -79,13 +83,27 @@ interface are normal binding outcomes and do not indicate driver failure.
 
 ## Testing
 
-There is no current host-based unit test for this driver. Validation is through
-platform builds, USB device enumeration, and network stack consumers of SNP.
+Host-based unit coverage is provided by `UnitTest/UsbRndisDxeUnitTests.c`.
+The tests cover RNDIS packet validation for:
+
+- valid packet payload ranges
+- NULL packet buffers
+- short transfers that cannot contain a packet header
+- non-packet RNDIS message types
+- unexpected packet data offsets
+- message lengths shorter than the payload offset
+- transfer lengths shorter than the message length
+- payload lengths that extend beyond the packet message
+
+Platform builds, USB device enumeration, and network stack consumers of SNP
+continue to validate binding, initialization, Driver Health, and live traffic
+behavior.
 
 ## Related Files
 
 - `Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/UsbRndisDxe.c`
 - `Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/Rndis.c`
+- `Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/RndisPacket.c`
 - `Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/Snp.c`
 - `Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/UsbNicInfo.c`
 - `Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe/UsbRndisDxe.inf`

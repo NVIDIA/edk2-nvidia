@@ -1,0 +1,43 @@
+## @file
+# Host-based unit tests for UsbRndisDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = UsbRndisDxeUnitTestsHost
+  FILE_GUID      = 98ddf6b5-2791-4692-95b0-240d7402f697
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  UsbRndisDxeUnitTests.c
+  ../RndisPacket.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  NetworkPkg/NetworkPkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  DevicePathLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiBootServicesTableLib
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiSimpleNetworkProtocolGuid
+  gEfiUsbIoProtocolGuid
+  gNVIDIAUsbNicInfoProtocolGuid
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -I$(WORKSPACE)/Silicon/NVIDIA/Drivers/BmcNic/UsbRndisDxe

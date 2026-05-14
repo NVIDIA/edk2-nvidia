@@ -1,7 +1,7 @@
 /** @file
   Provides the Simple Network functions.
 
-  SPDX-FileCopyrightText: Copyright (c) 2022-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -889,6 +889,11 @@ UsbRndisSnpReceive (
   }
 
   RndisPacketMsg = (RNDIS_PACKET_MSG_DATA *)RndisBuffer;
+  Status         = RndisValidatePacketMessage (RndisBuffer, Length);
+  if (EFI_ERROR (Status)) {
+    goto OnRelease;
+  }
+
   if (*BufferSize < RndisPacketMsg->DataLength) {
     DEBUG ((USB_DEBUG_SNP, "%a, buffer too small: (%d/%d)\n", __FUNCTION__, *BufferSize, RndisPacketMsg->DataLength));
     *BufferSize = RndisPacketMsg->DataLength;

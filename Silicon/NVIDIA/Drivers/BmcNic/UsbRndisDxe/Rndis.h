@@ -2,7 +2,7 @@
   Definitions for USB RNDIS interface.
 
   Copyright (c) 2007 - 2018, Intel Corporation. All rights reserved.<BR>
-  Copyright (c) 2022-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -290,6 +290,23 @@ typedef struct {
   UINT32    Reserved2;
 } RNDIS_PACKET_MSG_DATA;
 #pragma pack()
+
+/**
+  Validate an RNDIS packet message received from USB.
+
+  @param[in]  RndisMessage     RNDIS packet message buffer.
+  @param[in]  TransferLength   Actual received transfer length in bytes.
+
+  @retval EFI_SUCCESS           RNDIS packet message is valid.
+  @retval EFI_INVALID_PARAMETER RndisMessage is NULL.
+  @retval EFI_DEVICE_ERROR      RNDIS packet message is malformed.
+
+**/
+EFI_STATUS
+RndisValidatePacketMessage (
+  IN CONST VOID  *RndisMessage,
+  IN UINTN       TransferLength
+  );
 
 /**
   Check and see if this is RNDIS interface or not.

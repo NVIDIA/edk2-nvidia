@@ -1,7 +1,7 @@
 /** @file
   Implement the RNDIS interface.
 
-  SPDX-FileCopyrightText: Copyright (c) 2022-2023 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2022-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -681,10 +681,9 @@ UsbRndisReceive (
   IN  USB_RNDIS_PRIVATE_DATA  *Private
   )
 {
-  RNDIS_PACKET_MSG_DATA  *RndisPacketMessage;
-  UINTN                  Length;
-  UINT8                  *RndisBuffer;
-  EFI_STATUS             Status;
+  UINTN       Length;
+  UINT8       *RndisBuffer;
+  EFI_STATUS  Status;
 
   if (Private == NULL) {
     return EFI_INVALID_PARAMETER;
@@ -715,16 +714,15 @@ UsbRndisReceive (
     goto OnRelease;
   }
 
-  RndisPacketMessage = (RNDIS_PACKET_MSG_DATA *)RndisBuffer;
-  if ((RndisPacketMessage->MessageType != RNDIS_PACKET_MSG) || (RndisPacketMessage->DataOffset != (sizeof (RNDIS_PACKET_MSG_DATA) - 8))) {
-    Status = EFI_DEVICE_ERROR;
+  Status = RndisValidatePacketMessage (RndisBuffer, Length);
+  if (EFI_ERROR (Status)) {
     goto OnRelease;
   }
 
   //
   // Enqueue
   //
-  Status = RndisReceiveEnqueue (&Private->UsbData, RndisBuffer, Private->UsbData.MaxTransferSize);
+  Status = RndisReceiveEnqueue (&Private->UsbData, RndisBuffer, Length);
   if (EFI_ERROR (Status)) {
     goto OnRelease;
   }
