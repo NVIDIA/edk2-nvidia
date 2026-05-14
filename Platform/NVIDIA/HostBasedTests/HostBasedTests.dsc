@@ -670,6 +670,7 @@
   # PCIe controller Host Based UnitTest Support
   #
   Silicon/NVIDIA/Drivers/PciGenericControllerDxe/UnitTest/PcieGenericControllerDxeUnitTestsHost.inf
+  Silicon/NVIDIA/Drivers/NonDiscoverablePciDeviceDxe/UnitTest/NonDiscoverablePciDeviceDxeUnitTestsHost.inf
 
   #
   # BMC GPIO signal Host Based UnitTest Support

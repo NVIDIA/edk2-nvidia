@@ -79,9 +79,24 @@ are normal Driver Binding outcomes and are not treated as health failures.
 
 ## Testing
 
-There is no current host-based unit test for this driver. Validation is through
-platform builds and consumers that require PCI I/O access to non-discoverable
-display MMIO resources.
+Host-based unit coverage is provided by
+`UnitTest/NonDiscoverablePciDeviceDxeUnitTests.c`. The tests exercise the
+driver requirements that can regress without target hardware:
+
+- Driver Binding `Supported()` accepts NVIDIA display GUIDs only when all
+  resources are MMIO descriptors.
+- Driver Binding `Start()` consumes GOP DCB data from
+  `EFI_PLATFORM_TO_DRIVER_CONFIGURATION_PROTOCOL`, initializes PCI
+  configuration-space IDs from the copied DCB image, exposes MMIO through
+  `EFI_PCI_IO_PROTOCOL`, assigns the first instance location, and reports
+  healthy state after installing PCI I/O.
+- Missing DCB data and allocation failure paths report failed driver health and
+  avoid publishing PCI I/O.
+- Driver Binding `Stop()` preserves health for unmanaged handles, reports
+  uninstall failures as failed health, and reports healthy state after cleanup.
+
+Target validation is still required for GOP display access because the host test
+uses synthetic DCB contents and synthetic MMIO backing storage.
 
 ## Related Files
 

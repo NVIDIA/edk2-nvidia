@@ -1,0 +1,49 @@
+## @file
+# Host-based unit tests for NonDiscoverablePciDeviceDxe.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = NonDiscoverablePciDeviceDxeUnitTestsHost
+  FILE_GUID      = 1e84e62e-bc7d-4a62-b9d7-5338dba8f804
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  NonDiscoverablePciDeviceDxeUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  UnitTestLib
+  UefiBootServicesTableLib
+  UefiLib
+
+[Guids]
+  gNVIDIANonDiscoverableT234DisplayDeviceGuid
+  gNVIDIANonDiscoverableT264DisplayDeviceGuid
+
+[Protocols]
+  gEdkiiNonDiscoverableDeviceProtocolGuid
+  gEfiComponentNameProtocolGuid
+  gEfiComponentName2ProtocolGuid
+  gEfiCpuArchProtocolGuid
+  gEfiDriverHealthProtocolGuid
+  gEfiPciIoProtocolGuid
+  gEfiPlatformToDriverConfigurationProtocolGuid
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS = -I$(WORKSPACE)/Silicon/NVIDIA/Drivers/NonDiscoverablePciDeviceDxe

@@ -3,11 +3,14 @@
   Parameter Info structures for all drivers supported by
   Platform To Driver Config Protocol
 
-  Copyright (c) 2021-2022, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
+
+#ifndef __PLATFORM_TO_DRIVER_STRUCTURES_H__
+#define __PLATFORM_TO_DRIVER_STRUCTURES_H__
 
 /**
 
@@ -34,3 +37,5 @@ typedef struct {
   UINT8     *DcbImage;
   UINT32    DcbImageLen;
 } GOP_PARAMETER_INFO;
+
+#endif
