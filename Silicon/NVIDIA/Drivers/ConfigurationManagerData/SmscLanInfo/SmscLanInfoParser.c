@@ -167,6 +167,9 @@ SmscLanInfoParser (
     AcpiTableHeader.MinorRevision      = 0;
 
     Status = NvAddAcpiTableGenerator (ParserHandle, &AcpiTableHeader);
+    if (EFI_ERROR (Status)) {
+      goto CleanupAndReturn;
+    }
 
     AcpiTableHeader.AcpiTableSignature = EFI_ACPI_6_6_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE;
     AcpiTableHeader.AcpiTableRevision  = EFI_ACPI_6_6_SECONDARY_SYSTEM_DESCRIPTION_TABLE_REVISION;
