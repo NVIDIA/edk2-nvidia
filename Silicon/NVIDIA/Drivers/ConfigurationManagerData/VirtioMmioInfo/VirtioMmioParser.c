@@ -65,7 +65,9 @@ VirtioMmioParser (
   CM_ARCH_COMMON_DBG2_DEVICE_INFO  Dbg2DeviceInfo;
   CM_STD_OBJ_ACPI_TABLE_INFO       AcpiTableHeader;
 
-  NodeOffset = -1;
+  NodeOffset    = -1;
+  CmObjDesc     = NULL;
+  Dbg2CmObjDesc = NULL;
 
   CopyMem (DeviceInfo.Hid, VIRTIO_MMIO_HID, sizeof (DeviceInfo.Hid));
   DeviceInfo.CidValid = FALSE;
@@ -81,7 +83,7 @@ VirtioMmioParser (
              &CmObjDesc
              );
   if (EFI_ERROR (Status)) {
-    return Status;
+    goto CleanupAndReturn;
   }
 
   Status = NvCreateCmObjDesc (
@@ -92,7 +94,7 @@ VirtioMmioParser (
              &Dbg2CmObjDesc
              );
   if (EFI_ERROR (Status)) {
-    return Status;
+    goto CleanupAndReturn;
   }
 
   do {
@@ -169,7 +171,7 @@ VirtioMmioParser (
 
     Status = NvAddAcpiTableGenerator (ParserHandle, &AcpiTableHeader);
     if (EFI_ERROR (Status)) {
-      return Status;
+      goto CleanupAndReturn;
     }
 
     AcpiTableHeader.AcpiTableSignature = EFI_ACPI_6_6_SECONDARY_SYSTEM_DESCRIPTION_TABLE_SIGNATURE;
@@ -182,10 +184,13 @@ VirtioMmioParser (
 
     Status = NvAddAcpiTableGenerator (ParserHandle, &AcpiTableHeader);
     if (EFI_ERROR (Status)) {
-      return Status;
+      goto CleanupAndReturn;
     }
   }
 
+CleanupAndReturn:
+  FREE_NON_NULL (CmObjDesc);
+  FREE_NON_NULL (Dbg2CmObjDesc);
   return Status;
 }
 
