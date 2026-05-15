@@ -657,6 +657,14 @@
   }
 
   #
+  # SpmiParser Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Drivers/ConfigurationManagerData/SpmiParser/UnitTest/SpmiParserUnitTestsHost.inf {
+    <LibraryClasses>
+      PcdLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/PcdStubLib/PcdStubLib.inf
+  }
+
+  #
   # PSC FW Host Based UnitTest Support
   #
   Silicon/NVIDIA/Library/PscFwLib/UnitTest/PscFwLibUnitTestsHost.inf {
