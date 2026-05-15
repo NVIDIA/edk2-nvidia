@@ -599,6 +599,10 @@
   #
   Silicon/NVIDIA/StandaloneMm/Drivers/PscMailboxStmm/UnitTest/PscMailboxStmmUnitTestsHost.inf
   Silicon/NVIDIA/StandaloneMm/Drivers/StandaloneMmGetBuffers/UnitTest/StandaloneMmGetBuffersUnitTestsHost.inf
+  Silicon/NVIDIA/StandaloneMm/Drivers/StmmSecureInterruptDispatcher/UnitTest/StmmSecureInterruptDispatcherUnitTestsHost.inf {
+    <LibraryClasses>
+      MmServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/MmServicesTableStubLib/MmServicesTableStubLib.inf
+  }
   Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
 
   #
