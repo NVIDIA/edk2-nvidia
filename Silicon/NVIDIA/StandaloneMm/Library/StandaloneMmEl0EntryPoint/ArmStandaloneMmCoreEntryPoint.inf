@@ -56,19 +56,22 @@
   gMpInformationHobGuid
   gEfiMmPeiMmramMemoryReserveGuid
   gEfiStandaloneMmNonSecureBufferGuid
-  gNVIDIATpmCrbBufferGuid
   gEfiHobListGuid
   gEfiMmCommunicateHeaderV3Guid
   gArmStandaloneMmDeviceMemoryRegions
   gArmStandaloneMmPlatformInfoGuid
   gTpm2ServiceFfaGuid
+  gNVIDIATpmCrbBufferGuid
   gNVIDIAPrmBufferGuid
+  gLfaBootHobGuid
+  gLfaRegionMapGuid
 
 [Protocols]
   gEdkiiPiMmCpuDriverEpProtocolGuid
   gEfiMmCommunication2ProtocolGuid
   gEfiMmCommunication3ProtocolGuid
   gStmmSecureInterruptProtocolGuid              ## CONSUMES
+  gLfaSaveRestoreProtocolGuid
 
 [Pcd]
   gArmTokenSpaceGuid.PcdStMmStackSize

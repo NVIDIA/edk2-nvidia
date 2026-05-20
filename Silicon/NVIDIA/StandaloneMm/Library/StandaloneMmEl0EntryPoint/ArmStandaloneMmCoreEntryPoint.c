@@ -57,6 +57,7 @@
 #include <Protocol/StmmSecureInterrupt.h>
 
 #include "FdtBoot.h"
+#include <Protocol/LfaSaveRestore.h>
 
 extern EFI_MM_SYSTEM_TABLE  gMmCoreMmst;
 
@@ -66,8 +67,10 @@ STATIC MISC_MM_COMMUNICATE_BUFFER  *mMiscMmCommunicateBuffer = NULL;
 STATIC EFI_MMRAM_DESCRIPTOR        *mNsCommBuffer            = NULL;
 STATIC EFI_MMRAM_DESCRIPTOR        *mSCommBuffer             = NULL;
 STATIC COMM_PROTOCOL               mCommProtocol             = CommProtocolFfa;
-STATIC UINTN                       mSpRebootBufBase          = 0;
-STATIC UINTN                       mSpRebootBufSize          = 0;
+STATIC UINTN                       mLfaStoreBase             = 0;
+STATIC UINTN                       mLfaStoreSize             = 0;
+
+#define MAX_LFA_HANDLERS  8
 
 // FF-A Boot Reason (FF-A SP Lifecycle)
 #define FFA_BOOT_REASON_NONE      0x00
@@ -79,8 +82,8 @@ STATIC UINTN                       mSpRebootBufSize          = 0;
 
 // FF-A SP Lifecycle framework message helpers
 #define FFA_FWK_FLAG(s)  ((1u << 31) | (0xFF & (s)))
-#define FFA_SPLC_STOP  0x0B
-#define FFA_SPLC_RESP  0x0C
+#define FFA_SPLC_STOP  0x0A
+#define FFA_SPLC_RESP  0x0B
 
 /**
   Get communication ABI protocol.
@@ -882,29 +885,182 @@ IsTpmFid (
 
 STATIC
 BOOLEAN
-StatefulRebootIsSupported (
+LfaIsSupported (
   VOID
   )
 {
   return (mCommProtocol == CommProtocolFfa) &&
-         (mSpRebootBufBase > 0UL) &&
-         (mSpRebootBufSize > 0UL);
+         (mLfaStoreBase > 0UL) &&
+         (mLfaStoreSize > 0UL);
 }
 
 STATIC
-VOID
+EFI_STATUS
 StatefulRebootSaveData (
   VOID
   )
 {
-  UINT64  *BufBase;
+  LFA_STORE_HEADER           *Header;
+  LFA_STORE_ENTRY            *Entry;
+  UINTN                      WriteCursor;
+  UINTN                      StoreAvail;
+  UINTN                      EntryCount;
+  UINTN                      DataSize;
+  EFI_HANDLE                 Handles[MAX_LFA_HANDLERS];
+  UINTN                      BufferSize;
+  UINTN                      HandleCount;
+  LFA_SAVE_RESTORE_PROTOCOL  *Protocol;
+  EFI_STATUS                 Status;
+  UINTN                      Idx;
+  UINTN                      ReportedSize[MAX_LFA_HANDLERS];
+  UINTN                      TotalNeeded;
 
-  if (!StatefulRebootIsSupported ()) {
-    return;
+  if (!LfaIsSupported ()) {
+    return EFI_NOT_READY;
   }
 
-  BufBase    = (VOID *)mSpRebootBufBase;
-  BufBase[0] = 0xDEADBEEFBABECAFE;
+  Header      = (LFA_STORE_HEADER *)mLfaStoreBase;
+  WriteCursor = mLfaStoreBase + sizeof (LFA_STORE_HEADER);
+  StoreAvail  = mLfaStoreSize - sizeof (LFA_STORE_HEADER);
+  EntryCount  = 0;
+
+  if (StoreAvail < sizeof (LFA_STORE_ENTRY)) {
+    goto InvalidateStore;
+  }
+
+  Status = LfaPlatformSave (
+             (VOID *)(WriteCursor + sizeof (LFA_STORE_ENTRY)),
+             StoreAvail - sizeof (LFA_STORE_ENTRY),
+             &DataSize
+             );
+  if (EFI_ERROR (Status)) {
+    goto InvalidateStore;
+  }
+
+  Entry = (LFA_STORE_ENTRY *)WriteCursor;
+  CopyGuid (&Entry->EntryGuid, &gLfaRegionMapGuid);
+  Entry->DataSize = (UINT32)DataSize;
+  Entry->Pad      = 0;
+  WriteCursor    += LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
+  StoreAvail     -= LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
+  EntryCount++;
+
+  BufferSize = sizeof (Handles);
+  Status     = gMmCoreMmst.MmLocateHandle (
+                             ByProtocol,
+                             &gLfaSaveRestoreProtocolGuid,
+                             NULL,
+                             &BufferSize,
+                             Handles
+                             );
+  if (!EFI_ERROR (Status)) {
+    HandleCount = BufferSize / sizeof (EFI_HANDLE);
+
+    //
+    // Pass 1: query each driver's required size and reject the cycle
+    // if the cumulative request would overflow the store.
+    //
+    TotalNeeded = 0;
+    for (Idx = 0; Idx < HandleCount; Idx++) {
+      ReportedSize[Idx] = 0;
+      Status            = gMmCoreMmst.MmHandleProtocol (
+                                        Handles[Idx],
+                                        &gLfaSaveRestoreProtocolGuid,
+                                        (VOID **)&Protocol
+                                        );
+      if (EFI_ERROR (Status) || (Protocol->GetSaveSize == NULL)) {
+        continue;
+      }
+
+      Status = Protocol->GetSaveSize (Protocol, &ReportedSize[Idx]);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((
+          DEBUG_WARN,
+          "LFA store: GetSaveSize for %g failed: %r - skipping driver\r\n",
+          &Protocol->DriverGuid,
+          Status
+          ));
+        ReportedSize[Idx] = 0;
+        continue;
+      }
+
+      TotalNeeded += sizeof (LFA_STORE_ENTRY)
+                     + ALIGN_VALUE (ReportedSize[Idx], LFA_STORE_ENTRY_ALIGN);
+    }
+
+    if (TotalNeeded > StoreAvail) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "LFA store: drivers overcommit %u > %u available\r\n",
+        (UINT32)TotalNeeded,
+        (UINT32)StoreAvail
+        ));
+      goto InvalidateStore;
+    }
+
+    //
+    // Pass 2: Save each driver into its reported budget. Failures are
+    // logged and skipped so other drivers' entries are preserved.
+    //
+    for (Idx = 0; Idx < HandleCount; Idx++) {
+      if (ReportedSize[Idx] == 0) {
+        continue;
+      }
+
+      Status = gMmCoreMmst.MmHandleProtocol (
+                             Handles[Idx],
+                             &gLfaSaveRestoreProtocolGuid,
+                             (VOID **)&Protocol
+                             );
+      if (EFI_ERROR (Status)) {
+        continue;
+      }
+
+      if (StoreAvail < sizeof (LFA_STORE_ENTRY) + ReportedSize[Idx]) {
+        DEBUG ((
+          DEBUG_ERROR,
+          "LFA store: ran out of room before %g - skipping\r\n",
+          &Protocol->DriverGuid
+          ));
+        continue;
+      }
+
+      Status = Protocol->Save (
+                           Protocol,
+                           (VOID *)(WriteCursor + sizeof (LFA_STORE_ENTRY)),
+                           ReportedSize[Idx],
+                           &DataSize
+                           );
+      if (EFI_ERROR (Status)) {
+        DEBUG ((
+          DEBUG_ERROR,
+          "LFA store: Save for %g failed: %r - skipping\r\n",
+          &Protocol->DriverGuid,
+          Status
+          ));
+        continue;
+      }
+
+      Entry = (LFA_STORE_ENTRY *)WriteCursor;
+      CopyGuid (&Entry->EntryGuid, &Protocol->DriverGuid);
+      Entry->DataSize = (UINT32)DataSize;
+      Entry->Pad      = 0;
+      WriteCursor    += LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
+      StoreAvail     -= LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
+      EntryCount++;
+    }
+  }
+
+  Header->Magic      = LFA_STORE_MAGIC;
+  Header->Version    = LFA_STORE_VERSION;
+  Header->EntryCount = (UINT32)EntryCount;
+  Header->TotalSize  = (UINT32)(WriteCursor - mLfaStoreBase);
+  DEBUG ((DEBUG_INFO, "LFA store saved: %u entries %u bytes\r\n", EntryCount, Header->TotalSize));
+  return EFI_SUCCESS;
+
+InvalidateStore:
+  ZeroMem ((VOID *)mLfaStoreBase, sizeof (LFA_STORE_HEADER));
+  return EFI_ABORTED;
 }
 
 STATIC
@@ -913,27 +1069,94 @@ StatefulRebootHandler (
   IN UINT8  BootReason
   )
 {
-  UINT64  *BufBase;
-  UINT64  BufSize;
+  LFA_STORE_HEADER           Header;
+  LFA_STORE_ENTRY            Entry;
+  EFI_HANDLE                 Handles[MAX_LFA_HANDLERS];
+  UINTN                      BufferSize;
+  UINTN                      HandleCount;
+  LFA_SAVE_RESTORE_PROTOCOL  *Protocol;
+  EFI_STATUS                 Status;
+  UINTN                      HIdx;
+  UINT32                     EIdx;
+  UINTN                      Offset;
 
-  if (!StatefulRebootIsSupported ()) {
+  if (!LfaIsSupported () || (BootReason != FFA_BOOT_REASON_LIVE_ACT)) {
     return;
   }
 
-  BufBase = (VOID *)mSpRebootBufBase;
-  BufSize = mSpRebootBufSize;
-  DEBUG ((DEBUG_INFO, "[BOOT] found stateful reboot buffer @ addr:0x%lx size:0x%lx\n", BufBase, BufSize));
+  CopyMem (&Header, (VOID *)mLfaStoreBase, sizeof (Header));
+  if ((Header.Magic != LFA_STORE_MAGIC) || (Header.Version != LFA_STORE_VERSION)) {
+    DEBUG ((DEBUG_WARN, "LFA re-entry: store header invalid\r\n"));
+    return;
+  }
 
-  switch (BootReason) {
-    case FFA_BOOT_REASON_NONE:
-      DEBUG ((DEBUG_INFO, "[BOOT] setting stateful reboot buffer to 0\n"));
-      ZeroMem (BufBase, BufSize);
-      break;
-    case FFA_BOOT_REASON_LIVE_ACT:
-      DEBUG ((DEBUG_INFO, "[BOOT] reading from stateful reboot buffer: %lx\n", BufBase[0]));
-      break;
-    default:
-      break;
+  if (Header.TotalSize > mLfaStoreSize) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "LFA re-entry: header TotalSize %u exceeds store size %lx\r\n",
+      Header.TotalSize,
+      (unsigned long)mLfaStoreSize
+      ));
+    return;
+  }
+
+  BufferSize = sizeof (Handles);
+  Status     = gMmCoreMmst.MmLocateHandle (
+                             ByProtocol,
+                             &gLfaSaveRestoreProtocolGuid,
+                             NULL,
+                             &BufferSize,
+                             Handles
+                             );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_INFO, "LFA re-entry: no LFA_SAVE_RESTORE_PROTOCOL instances\r\n"));
+    return;
+  }
+
+  HandleCount = BufferSize / sizeof (EFI_HANDLE);
+  for (HIdx = 0; HIdx < HandleCount; HIdx++) {
+    Status = gMmCoreMmst.MmHandleProtocol (
+                           Handles[HIdx],
+                           &gLfaSaveRestoreProtocolGuid,
+                           (VOID **)&Protocol
+                           );
+    if (EFI_ERROR (Status)) {
+      continue;
+    }
+
+    Offset = sizeof (LFA_STORE_HEADER);
+    for (EIdx = 0; EIdx < Header.EntryCount; EIdx++) {
+      if ((Offset + sizeof (LFA_STORE_ENTRY)) > Header.TotalSize) {
+        break;
+      }
+
+      CopyMem (&Entry, (VOID *)(mLfaStoreBase + Offset), sizeof (Entry));
+      if (CompareGuid (&Entry.EntryGuid, &Protocol->DriverGuid)) {
+        if ((Offset + sizeof (LFA_STORE_ENTRY) + Entry.DataSize) > Header.TotalSize) {
+          DEBUG ((
+            DEBUG_ERROR,
+            "LFA re-entry: entry payload %u overruns store (offset=%lx total=%u)\r\n",
+            Entry.DataSize,
+            (unsigned long)Offset,
+            Header.TotalSize
+            ));
+          break;
+        }
+
+        Status = Protocol->Restore (
+                             Protocol,
+                             (VOID *)(mLfaStoreBase + Offset + sizeof (LFA_STORE_ENTRY)),
+                             Entry.DataSize
+                             );
+        if (EFI_ERROR (Status)) {
+          DEBUG ((DEBUG_ERROR, "LFA re-entry: Restore callback failed: %r\r\n", Status));
+        }
+
+        break;
+      }
+
+      Offset += LFA_STORE_ENTRY_TOTAL_SIZE (Entry.DataSize);
+    }
   }
 }
 
@@ -946,6 +1169,9 @@ HandleCustomDirectRequest (
   UINTN   RespFuncId;
   UINT16  SendPartId;
   UINT16  RecvPartId;
+  UINT32  StopStatus;
+  UINTN   LiveBufferBase;
+  UINTN   LiveBufferSize;
 
   switch (Args->Arg0) {
     case ARM_FID_FFA_MSG_SEND_DIRECT_REQ_AARCH32:
@@ -958,8 +1184,11 @@ HandleCustomDirectRequest (
       return FALSE;
   }
 
-  SendPartId = Args->Arg1 >> 16;
-  RecvPartId = Args->Arg1 & 0xffff;
+  SendPartId     = Args->Arg1 >> 16;
+  RecvPartId     = Args->Arg1 & 0xffff;
+  StopStatus     = ARM_FFA_RET_SUCCESS;
+  LiveBufferBase = 0;
+  LiveBufferSize = 0;
 
   switch (Args->Arg2) {
     case 0x0:
@@ -975,18 +1204,29 @@ HandleCustomDirectRequest (
       break;
 
     case FFA_FWK_FLAG (FFA_SPLC_STOP):
-      if (RecvPartId != (UINT16)Args->Arg3) {
-        DEBUG ((DEBUG_WARN, "[STOP] wrong target id 0x%x\n", RecvPartId));
-        RecvPartId = (UINT16)Args->Arg3;
-      }
+      if (Args->Arg3 == FFA_STOP_REASON_LIVE_ACT) {
+        if (!LfaIsSupported ()) {
+          DEBUG ((DEBUG_ERROR, "[STOP] LFA store unavailable\n"));
+          StopStatus = (UINT32)ARM_FFA_RET_DENIED;
+        } else {
+          EFI_STATUS  SaveStatus;
 
-      if (Args->Arg4 == FFA_STOP_REASON_LIVE_ACT) {
-        DEBUG ((DEBUG_INFO, "[STOP] saving data\n"));
-        StatefulRebootSaveData ();
+          DEBUG ((DEBUG_INFO, "[STOP] saving data\n"));
+          SaveStatus = StatefulRebootSaveData ();
+          if (EFI_ERROR (SaveStatus)) {
+            DEBUG ((DEBUG_ERROR, "[STOP] save failed: %r - denying LFA\n", SaveStatus));
+            StopStatus = (UINT32)ARM_FFA_RET_NOT_READY;
+          } else {
+            LiveBufferBase = mLfaStoreBase;
+            LiveBufferSize = mLfaStoreSize;
+          }
+        }
       }
 
       DEBUG ((DEBUG_INFO, "[STOP] proceeding\n"));
-      Args->Arg3 = 0; // SUCCESS
+      Args->Arg3 = StopStatus;
+      Args->Arg4 = LiveBufferBase;
+      Args->Arg5 = LiveBufferSize;
       Args->Arg2 = FFA_FWK_FLAG (FFA_SPLC_RESP);
       break;
 
@@ -1384,7 +1624,8 @@ CEntryPoint (
 
   if (Arg1 != 0) {
     TotalSPMemorySize = Arg0;
-    HobStart          = CreateHobListFromBootInfo (TotalSPMemorySize, DTBAddress);
+    HobStart          = CreateHobListFromBootInfo (TotalSPMemorySize, DTBAddress, (UINT8)Arg3);
+    GetLfaStoreInfo (&mLfaStoreBase, &mLfaStoreSize);
     if (HobStart == NULL) {
       Status = EFI_UNSUPPORTED;
       goto finish;
@@ -1500,9 +1741,16 @@ CEntryPoint (
   }
 
 finish:
-  ReturnInitStatusToSpmc (CommProtocol, Status, &EventCompleteSvcArgs);
+  //
+  // Only drive the LFA restore path when MM Core init completed; otherwise no
+  // LFA_SAVE_RESTORE_PROTOCOL producers will have been dispatched and the call
+  // would be a contract-violating no-op.
+  //
+  if (!EFI_ERROR (Status)) {
+    StatefulRebootHandler ((UINT8)Arg3);
+  }
 
-  StatefulRebootHandler ((UINT8)Arg3);
+  ReturnInitStatusToSpmc (CommProtocol, Status, &EventCompleteSvcArgs);
 
   // Call DelegateEventLoop(), this function never returns.
   DelegatedEventLoop (CommProtocol, CpuDriverEntryPoint, &EventCompleteSvcArgs);

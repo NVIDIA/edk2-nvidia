@@ -2,7 +2,7 @@
 #
 # Entrypoint of StandaloneMm.
 #
-# SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
 # Copyright (c) 2024, Arm Limited. All rights reserved.
 #
@@ -247,6 +247,9 @@ ASM_FUNC(_ModuleEntryPoint)
 .Ldtb:
   mov x0, x19
   mov x1, x29
+  mov x2, x21
+  mov x3, x22
+  mov x4, x23
   mov x19, xzr
   mov x20, xzr
   mov x21, xzr

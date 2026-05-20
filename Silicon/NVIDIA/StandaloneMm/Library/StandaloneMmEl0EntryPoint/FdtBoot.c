@@ -39,6 +39,8 @@ typedef enum {
 #define  SOCKET_0_BIT_POS            (30)
 #define  SOCKET_1_BIT_POS            (31)
 #define  MAX_SOCKETS                 (2)
+#define  SPKG_HEADER_MAGIC           (0x474B5053U)
+#define  SPKG_HEADER_VERSION_1       (1U)
 
 #define  BU_HACKS  (FALSE)
 
@@ -49,6 +51,15 @@ HobConstructor (
   IN VOID   *EfiFreeMemoryBottom,
   IN VOID   *EfiFreeMemoryTop
   );
+
+typedef struct {
+  UINT32    Magic;
+  UINT32    Version;
+  UINT32    PmOffset;
+  UINT32    PmSize;
+  UINT32    ImgOffset;
+  UINT32    ImgSize;
+} SPKG_HEADER;
 
 typedef struct _EFI_MM_DEVICE_REGION {
   EFI_VIRTUAL_ADDRESS    DeviceRegionStart;
@@ -65,6 +76,40 @@ typedef struct {
 } STANDALONE_MM_PLATFORM_INFO;
 
 STATIC UINT32  SocketMask = 0;
+
+STATIC UINTN  mFdtNsCommBufBase   = 0;
+STATIC UINTN  mFdtNsCommBufSize   = 0;
+STATIC UINTN  mFdtSpSharedBufBase = 0;
+STATIC UINTN  mFdtSpSharedBufSize = 0;
+STATIC UINTN  mFdtTpmCrbBase      = 0;
+STATIC UINTN  mFdtTpmCrbSize      = 0;
+STATIC UINTN  mLfaStoreBase       = 0;
+STATIC UINTN  mLfaStoreSize       = 0;
+
+STATIC
+UINT64
+GetRuntimeLoadAddress (
+  IN VOID  *DtbAddress
+  )
+{
+  SPKG_HEADER  *Header;
+  UINTN        Dtb;
+
+  Dtb = (UINTN)DtbAddress;
+  if (Dtb < sizeof (SPKG_HEADER)) {
+    return 0;
+  }
+
+  Header = (SPKG_HEADER *)(Dtb - sizeof (SPKG_HEADER));
+  if ((Header->Magic == SPKG_HEADER_MAGIC) &&
+      (Header->Version == SPKG_HEADER_VERSION_1) &&
+      (Header->PmOffset == sizeof (SPKG_HEADER)))
+  {
+    return (UINT64)(UINTN)Header;
+  }
+
+  return 0;
+}
 
 /**
  * GetDeviceSocketNum
@@ -333,7 +378,8 @@ ExitGetRegionInfo:
 }
 
 /*
- * From the manifest load-address and entrypoint-offset, find the base address of the SP code.
+ * From the runtime package base and entrypoint-offset, find the base address of
+ * the SP code.
  *
  * @param  [in] DtbAddress           Address of the partition manifest.
  */
@@ -352,8 +398,12 @@ GetSpImageBase (
     return 0;
   }
 
-  SpImageBase = FDTGetProperty64 (DtbAddress, ParentOffset, "load-address", TRUE) +
-                FDTGetProperty32 (DtbAddress, ParentOffset, "entrypoint-offset", TRUE);
+  SpImageBase = GetRuntimeLoadAddress (DtbAddress);
+  if (SpImageBase == 0) {
+    SpImageBase = FDTGetProperty64 (DtbAddress, ParentOffset, "load-address", TRUE);
+  }
+
+  SpImageBase += FDTGetProperty32 (DtbAddress, ParentOffset, "entrypoint-offset", TRUE);
 
   return SpImageBase;
 }
@@ -719,7 +769,11 @@ ParseBootFdt (
     goto ExitParseBootFdt;
   }
 
-  *SpMemBase   = FDTGetProperty64 (DtbAddress, ParentOffset, "load-address", TRUE);
+  *SpMemBase = GetRuntimeLoadAddress (DtbAddress);
+  if (*SpMemBase == 0) {
+    *SpMemBase = FDTGetProperty64 (DtbAddress, ParentOffset, "load-address", TRUE);
+  }
+
   *SpMemLimit  = *SpMemBase + TotalSPMemorySize;
   *SpImageBase = GetSpImageBase (DtbAddress);
   if ((*SpImageBase == 0) || (*SpImageBase < *SpMemBase) || (*SpImageBase > *SpMemLimit)) {
@@ -821,19 +875,121 @@ ExitBuildPlatformHob:
   return Status;
 }
 
+EFI_STATUS
+GetLfaStoreInfo (
+  OUT UINTN  *StoreBase,
+  OUT UINTN  *StoreSize
+  )
+{
+  *StoreBase = mLfaStoreBase;
+  *StoreSize = mLfaStoreSize;
+  return ((mLfaStoreBase != 0) && (mLfaStoreSize != 0)) ? EFI_SUCCESS : EFI_NOT_FOUND;
+}
+
+EFI_STATUS
+LfaPlatformSave (
+  OUT VOID   *DataBuf,
+  IN  UINTN  BufSize,
+  OUT UINTN  *DataSize
+  )
+{
+  LFA_REGION_MAP  *RegionMap;
+
+  *DataSize = 0;
+
+  if ((mFdtNsCommBufBase == 0) || (mFdtSpSharedBufBase == 0)) {
+    DEBUG ((DEBUG_ERROR, "LfaPlatformSave: region addresses not initialized\r\n"));
+    return EFI_NOT_READY;
+  }
+
+  if (BufSize < sizeof (LFA_REGION_MAP)) {
+    DEBUG ((DEBUG_ERROR, "LfaPlatformSave: insufficient space for region map\r\n"));
+    return EFI_BUFFER_TOO_SMALL;
+  }
+
+  RegionMap                    = (LFA_REGION_MAP *)DataBuf;
+  RegionMap->NsMailboxBase     = mFdtNsCommBufBase;
+  RegionMap->NsMailboxSize     = mFdtNsCommBufSize;
+  RegionMap->TpmCrbBase        = mFdtTpmCrbBase;
+  RegionMap->TpmCrbSize        = mFdtTpmCrbSize;
+  RegionMap->SecureMailboxBase = mFdtSpSharedBufBase;
+  RegionMap->SecureMailboxSize = mFdtSpSharedBufSize;
+
+  *DataSize = sizeof (LFA_REGION_MAP);
+  return EFI_SUCCESS;
+}
+
+STATIC
+BOOLEAN
+LfaStoreReadRegionMap (
+  IN  UINTN           StoreBase,
+  IN  UINTN           StoreSize,
+  OUT LFA_REGION_MAP  *RegionMap
+  )
+{
+  LFA_STORE_HEADER  Header;
+  LFA_STORE_ENTRY   Entry;
+  UINTN             Offset;
+  UINT32            Idx;
+
+  if (StoreSize < sizeof (LFA_STORE_HEADER)) {
+    return FALSE;
+  }
+
+  CopyMem (&Header, (VOID *)StoreBase, sizeof (Header));
+  if ((Header.Magic != LFA_STORE_MAGIC) || (Header.Version != LFA_STORE_VERSION)) {
+    DEBUG ((DEBUG_WARN, "LFA store header invalid (magic=%x version=%x)\r\n", Header.Magic, Header.Version));
+    return FALSE;
+  }
+
+  if (Header.TotalSize > StoreSize) {
+    DEBUG ((DEBUG_ERROR, "LFA store total size exceeds buffer (%u > %lx)\r\n", Header.TotalSize, StoreSize));
+    return FALSE;
+  }
+
+  Offset = sizeof (LFA_STORE_HEADER);
+  for (Idx = 0; Idx < Header.EntryCount; Idx++) {
+    if ((Offset + sizeof (LFA_STORE_ENTRY)) > Header.TotalSize) {
+      break;
+    }
+
+    CopyMem (&Entry, (VOID *)(StoreBase + Offset), sizeof (Entry));
+    if (CompareGuid (&Entry.EntryGuid, &gLfaRegionMapGuid) &&
+        (Entry.DataSize >= sizeof (LFA_REGION_MAP)))
+    {
+      CopyMem (RegionMap, (VOID *)(StoreBase + Offset + sizeof (LFA_STORE_ENTRY)), sizeof (LFA_REGION_MAP));
+      return TRUE;
+    }
+
+    Offset += LFA_STORE_ENTRY_TOTAL_SIZE (Entry.DataSize);
+  }
+
+  DEBUG ((DEBUG_WARN, "LFA store: gLfaRegionMapGuid entry not found\r\n"));
+  return FALSE;
+}
+
 /**
   Use the boot information passed by privileged firmware to populate a HOB list
   suitable for consumption by the MM Core and drivers.
 
-  @param  [in, out] TotalSPMemorySize     Size of the SP memory.
-  @param  [in]      DtbAddress            Address of the partition manifest.
-  @retval Address of the HobList.
-  @
+  On LFA re-entry (BootReason != 0) the function derives the LFA state store
+  location from the psc_cputz_buffer memory region in the manifest DTB
+  (GSC carveout 17, filled by MB2), reads the gLfaRegionMapGuid entry to
+  substitute real NS/Secure buffer addresses in place of the manifest dummy
+  addresses, and emits an LFA_BOOT_HOB carrying the boot reason and store
+  location.
+
+  @param  [in]  TotalSPMemorySize    Total SP memory size.
+  @param  [in]  DTBAddress           Address of the partition manifest.
+  @param  [in]  BootReason           FF-A boot reason (FFA_BOOT_REASON_LIVE_ACT
+                                     or similar); 0 on cold boot.
+
 **/
 VOID *
 CreateHobListFromBootInfo (
-  IN UINT64  TotalSPMemorySize,
-  IN VOID    *DTBAddress
+  IN  UINT64  TotalSPMemorySize,
+  IN  VOID    *DTBAddress,
+  IN  UINT8   BootReason
   )
 {
   EFI_HOB_HANDOFF_INFO_TABLE  *HobStart;
@@ -853,6 +1009,11 @@ CreateHobListFromBootInfo (
   UINTN                       NsPrmBufferBase    = 0;
   UINTN                       NsPrmBufferSize    = 0;
   EFI_STATUS                  PrmStatus          = EFI_NOT_FOUND;
+  UINTN                       StoreBase          = 0;
+  UINTN                       StoreSize          = 0;
+  LFA_REGION_MAP              RegionMap;
+  BOOLEAN                     HasRegionMap = FALSE;
+  LFA_BOOT_HOB                LfaHob;
 
   DEBUG ((DEBUG_INFO, "Creating HobList from BootInfo. DTBAddress: %lx, TotalSPMemorySize: %lx\r\n", DTBAddress, TotalSPMemorySize));
 
@@ -886,6 +1047,40 @@ CreateHobListFromBootInfo (
   if (EFI_ERROR (PrmStatus)) {
     DEBUG ((DEBUG_INFO, "prmns-memory not found in manifest, PRM NS buffer unavailable: %r\r\n", PrmStatus));
   }
+
+  Status = GetRegionInfo (DTBAddress, "psc_cputz_buffer", &StoreBase, &StoreSize);
+  if (EFI_ERROR (Status) || (StoreBase == 0) || (StoreSize == 0)) {
+    DEBUG ((DEBUG_WARN, "psc_cputz_buffer not found or empty in manifest: %r\r\n", Status));
+    StoreBase = 0;
+    StoreSize = 0;
+  } else {
+    DEBUG ((DEBUG_INFO, "LFA store: base=%lx size=%lx\r\n", StoreBase, StoreSize));
+  }
+
+  mLfaStoreBase = StoreBase;
+  mLfaStoreSize = StoreSize;
+
+  if ((BootReason != 0) && (StoreBase != 0)) {
+    HasRegionMap = LfaStoreReadRegionMap (StoreBase, StoreSize, &RegionMap);
+    if (HasRegionMap) {
+      NsCommBufBase      = RegionMap.NsMailboxBase;
+      NsCommBufSize      = RegionMap.NsMailboxSize;
+      NsTpmCrbBufferBase = RegionMap.TpmCrbBase;
+      NsTpmCrbBufferSize = RegionMap.TpmCrbSize;
+      SpSharedBufBase    = RegionMap.SecureMailboxBase;
+      SpSharedBufSize    = RegionMap.SecureMailboxSize;
+      DEBUG ((DEBUG_INFO, "LFA re-entry: substituted real region addresses from store\r\n"));
+    } else {
+      DEBUG ((DEBUG_ERROR, "LFA re-entry: region map not found in store, HOBs will use manifest dummy addresses\r\n"));
+    }
+  }
+
+  mFdtNsCommBufBase   = NsCommBufBase;
+  mFdtNsCommBufSize   = NsCommBufSize;
+  mFdtSpSharedBufBase = SpSharedBufBase;
+  mFdtSpSharedBufSize = SpSharedBufSize;
+  mFdtTpmCrbBase      = NsTpmCrbBufferBase;
+  mFdtTpmCrbSize      = NsTpmCrbBufferSize;
 
   DEBUG ((DEBUG_INFO, "NsCommBufBase: %lx, NsCommBufSize: %lx\r\n", NsCommBufBase, NsCommBufSize));
   DEBUG ((DEBUG_INFO, "SpSharedBufBase: %lx, SpSharedBufSize: %lx\r\n", SpSharedBufBase, SpSharedBufSize));
@@ -922,6 +1117,15 @@ CreateHobListFromBootInfo (
   ASSERT (HobStart == (VOID *)SpHeapBase);
 
   DEBUG ((DEBUG_INFO, "HobStart: %lx\r\n", HobStart));
+
+  if ((BootReason != 0) && (StoreBase != 0)) {
+    ZeroMem (&LfaHob, sizeof (LfaHob));
+    LfaHob.BootReason = BootReason;
+    LfaHob.StoreBase  = StoreBase;
+    LfaHob.StoreSize  = StoreSize;
+    BuildGuidDataHob (&gLfaBootHobGuid, &LfaHob, sizeof (LfaHob));
+    DEBUG ((DEBUG_INFO, "LfaBootHob built: BootReason=%x StoreBase=%lx\r\n", BootReason, StoreBase));
+  }
 
   /*
    * Build a Boot Firmware Volume HOB
