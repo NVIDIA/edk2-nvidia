@@ -2713,6 +2713,13 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   #
 !ifdef CONFIG_SOC_DATACENTER
   Silicon/NVIDIA/Application/TestInjectAssert/TestInjectAssert.inf
+  #
+  # LFA SPLC_STOP injection test
+  #
+  Silicon/NVIDIA/Application/LfaSplcTest/LfaSplcTest.inf {
+    <LibraryClasses>
+      ArmSvcLib|MdePkg/Library/ArmSvcLib/ArmSvcLib.inf
+  }
 !endif
 !endif
 
