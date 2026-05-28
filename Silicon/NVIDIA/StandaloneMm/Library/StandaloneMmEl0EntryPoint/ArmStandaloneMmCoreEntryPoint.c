@@ -38,6 +38,7 @@
 #include <Library/HobLib.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/LfaStateStoreLib.h>
 #include <Library/SerialPortLib.h>
 #include <Library/StandaloneMmMmuLib.h>
 #include <Library/SafeIntLib.h>
@@ -57,7 +58,6 @@
 #include <Protocol/StmmSecureInterrupt.h>
 
 #include "FdtBoot.h"
-#include <Protocol/LfaSaveRestore.h>
 
 extern EFI_MM_SYSTEM_TABLE  gMmCoreMmst;
 
@@ -69,8 +69,6 @@ STATIC EFI_MMRAM_DESCRIPTOR        *mSCommBuffer             = NULL;
 STATIC COMM_PROTOCOL               mCommProtocol             = CommProtocolFfa;
 STATIC UINTN                       mLfaStoreBase             = 0;
 STATIC UINTN                       mLfaStoreSize             = 0;
-
-#define MAX_LFA_HANDLERS  8
 
 // FF-A Boot Reason (FF-A SP Lifecycle)
 #define FFA_BOOT_REASON_NONE      0x00
@@ -900,167 +898,16 @@ StatefulRebootSaveData (
   VOID
   )
 {
-  LFA_STORE_HEADER           *Header;
-  LFA_STORE_ENTRY            *Entry;
-  UINTN                      WriteCursor;
-  UINTN                      StoreAvail;
-  UINTN                      EntryCount;
-  UINTN                      DataSize;
-  EFI_HANDLE                 Handles[MAX_LFA_HANDLERS];
-  UINTN                      BufferSize;
-  UINTN                      HandleCount;
-  LFA_SAVE_RESTORE_PROTOCOL  *Protocol;
-  EFI_STATUS                 Status;
-  UINTN                      Idx;
-  UINTN                      ReportedSize[MAX_LFA_HANDLERS];
-  UINTN                      TotalNeeded;
-
   if (!LfaIsSupported ()) {
     return EFI_NOT_READY;
   }
 
-  Header      = (LFA_STORE_HEADER *)mLfaStoreBase;
-  WriteCursor = mLfaStoreBase + sizeof (LFA_STORE_HEADER);
-  StoreAvail  = mLfaStoreSize - sizeof (LFA_STORE_HEADER);
-  EntryCount  = 0;
-
-  if (StoreAvail < sizeof (LFA_STORE_ENTRY)) {
-    goto InvalidateStore;
-  }
-
-  Status = LfaPlatformSave (
-             (VOID *)(WriteCursor + sizeof (LFA_STORE_ENTRY)),
-             StoreAvail - sizeof (LFA_STORE_ENTRY),
-             &DataSize
-             );
-  if (EFI_ERROR (Status)) {
-    goto InvalidateStore;
-  }
-
-  Entry = (LFA_STORE_ENTRY *)WriteCursor;
-  CopyGuid (&Entry->EntryGuid, &gLfaRegionMapGuid);
-  Entry->DataSize = (UINT32)DataSize;
-  Entry->Pad      = 0;
-  WriteCursor    += LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
-  StoreAvail     -= LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
-  EntryCount++;
-
-  BufferSize = sizeof (Handles);
-  Status     = gMmCoreMmst.MmLocateHandle (
-                             ByProtocol,
-                             &gLfaSaveRestoreProtocolGuid,
-                             NULL,
-                             &BufferSize,
-                             Handles
-                             );
-  if (!EFI_ERROR (Status)) {
-    HandleCount = BufferSize / sizeof (EFI_HANDLE);
-
-    //
-    // Pass 1: query each driver's required size and reject the cycle
-    // if the cumulative request would overflow the store.
-    //
-    TotalNeeded = 0;
-    for (Idx = 0; Idx < HandleCount; Idx++) {
-      ReportedSize[Idx] = 0;
-      Status            = gMmCoreMmst.MmHandleProtocol (
-                                        Handles[Idx],
-                                        &gLfaSaveRestoreProtocolGuid,
-                                        (VOID **)&Protocol
-                                        );
-      if (EFI_ERROR (Status) || (Protocol->GetSaveSize == NULL)) {
-        continue;
-      }
-
-      Status = Protocol->GetSaveSize (Protocol, &ReportedSize[Idx]);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((
-          DEBUG_WARN,
-          "LFA store: GetSaveSize for %g failed: %r - skipping driver\r\n",
-          &Protocol->DriverGuid,
-          Status
-          ));
-        ReportedSize[Idx] = 0;
-        continue;
-      }
-
-      TotalNeeded += sizeof (LFA_STORE_ENTRY)
-                     + ALIGN_VALUE (ReportedSize[Idx], LFA_STORE_ENTRY_ALIGN);
-    }
-
-    if (TotalNeeded > StoreAvail) {
-      DEBUG ((
-        DEBUG_ERROR,
-        "LFA store: drivers overcommit %u > %u available\r\n",
-        (UINT32)TotalNeeded,
-        (UINT32)StoreAvail
-        ));
-      goto InvalidateStore;
-    }
-
-    //
-    // Pass 2: Save each driver into its reported budget. Failures are
-    // logged and skipped so other drivers' entries are preserved.
-    //
-    for (Idx = 0; Idx < HandleCount; Idx++) {
-      if (ReportedSize[Idx] == 0) {
-        continue;
-      }
-
-      Status = gMmCoreMmst.MmHandleProtocol (
-                             Handles[Idx],
-                             &gLfaSaveRestoreProtocolGuid,
-                             (VOID **)&Protocol
-                             );
-      if (EFI_ERROR (Status)) {
-        continue;
-      }
-
-      if (StoreAvail < sizeof (LFA_STORE_ENTRY) + ReportedSize[Idx]) {
-        DEBUG ((
-          DEBUG_ERROR,
-          "LFA store: ran out of room before %g - skipping\r\n",
-          &Protocol->DriverGuid
-          ));
-        continue;
-      }
-
-      Status = Protocol->Save (
-                           Protocol,
-                           (VOID *)(WriteCursor + sizeof (LFA_STORE_ENTRY)),
-                           ReportedSize[Idx],
-                           &DataSize
-                           );
-      if (EFI_ERROR (Status)) {
-        DEBUG ((
-          DEBUG_ERROR,
-          "LFA store: Save for %g failed: %r - skipping\r\n",
-          &Protocol->DriverGuid,
-          Status
-          ));
-        continue;
-      }
-
-      Entry = (LFA_STORE_ENTRY *)WriteCursor;
-      CopyGuid (&Entry->EntryGuid, &Protocol->DriverGuid);
-      Entry->DataSize = (UINT32)DataSize;
-      Entry->Pad      = 0;
-      WriteCursor    += LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
-      StoreAvail     -= LFA_STORE_ENTRY_TOTAL_SIZE (DataSize);
-      EntryCount++;
-    }
-  }
-
-  Header->Magic      = LFA_STORE_MAGIC;
-  Header->Version    = LFA_STORE_VERSION;
-  Header->EntryCount = (UINT32)EntryCount;
-  Header->TotalSize  = (UINT32)(WriteCursor - mLfaStoreBase);
-  DEBUG ((DEBUG_INFO, "LFA store saved: %u entries %u bytes\r\n", EntryCount, Header->TotalSize));
-  return EFI_SUCCESS;
-
-InvalidateStore:
-  ZeroMem ((VOID *)mLfaStoreBase, sizeof (LFA_STORE_HEADER));
-  return EFI_ABORTED;
+  return LfaStateStoreSave (
+           &gMmCoreMmst,
+           mLfaStoreBase,
+           mLfaStoreSize,
+           LfaPlatformSave
+           );
 }
 
 STATIC
@@ -1069,95 +916,11 @@ StatefulRebootHandler (
   IN UINT8  BootReason
   )
 {
-  LFA_STORE_HEADER           Header;
-  LFA_STORE_ENTRY            Entry;
-  EFI_HANDLE                 Handles[MAX_LFA_HANDLERS];
-  UINTN                      BufferSize;
-  UINTN                      HandleCount;
-  LFA_SAVE_RESTORE_PROTOCOL  *Protocol;
-  EFI_STATUS                 Status;
-  UINTN                      HIdx;
-  UINT32                     EIdx;
-  UINTN                      Offset;
-
   if (!LfaIsSupported () || (BootReason != FFA_BOOT_REASON_LIVE_ACT)) {
     return;
   }
 
-  CopyMem (&Header, (VOID *)mLfaStoreBase, sizeof (Header));
-  if ((Header.Magic != LFA_STORE_MAGIC) || (Header.Version != LFA_STORE_VERSION)) {
-    DEBUG ((DEBUG_WARN, "LFA re-entry: store header invalid\r\n"));
-    return;
-  }
-
-  if (Header.TotalSize > mLfaStoreSize) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "LFA re-entry: header TotalSize %u exceeds store size %lx\r\n",
-      Header.TotalSize,
-      (unsigned long)mLfaStoreSize
-      ));
-    return;
-  }
-
-  BufferSize = sizeof (Handles);
-  Status     = gMmCoreMmst.MmLocateHandle (
-                             ByProtocol,
-                             &gLfaSaveRestoreProtocolGuid,
-                             NULL,
-                             &BufferSize,
-                             Handles
-                             );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_INFO, "LFA re-entry: no LFA_SAVE_RESTORE_PROTOCOL instances\r\n"));
-    return;
-  }
-
-  HandleCount = BufferSize / sizeof (EFI_HANDLE);
-  for (HIdx = 0; HIdx < HandleCount; HIdx++) {
-    Status = gMmCoreMmst.MmHandleProtocol (
-                           Handles[HIdx],
-                           &gLfaSaveRestoreProtocolGuid,
-                           (VOID **)&Protocol
-                           );
-    if (EFI_ERROR (Status)) {
-      continue;
-    }
-
-    Offset = sizeof (LFA_STORE_HEADER);
-    for (EIdx = 0; EIdx < Header.EntryCount; EIdx++) {
-      if ((Offset + sizeof (LFA_STORE_ENTRY)) > Header.TotalSize) {
-        break;
-      }
-
-      CopyMem (&Entry, (VOID *)(mLfaStoreBase + Offset), sizeof (Entry));
-      if (CompareGuid (&Entry.EntryGuid, &Protocol->DriverGuid)) {
-        if ((Offset + sizeof (LFA_STORE_ENTRY) + Entry.DataSize) > Header.TotalSize) {
-          DEBUG ((
-            DEBUG_ERROR,
-            "LFA re-entry: entry payload %u overruns store (offset=%lx total=%u)\r\n",
-            Entry.DataSize,
-            (unsigned long)Offset,
-            Header.TotalSize
-            ));
-          break;
-        }
-
-        Status = Protocol->Restore (
-                             Protocol,
-                             (VOID *)(mLfaStoreBase + Offset + sizeof (LFA_STORE_ENTRY)),
-                             Entry.DataSize
-                             );
-        if (EFI_ERROR (Status)) {
-          DEBUG ((DEBUG_ERROR, "LFA re-entry: Restore callback failed: %r\r\n", Status));
-        }
-
-        break;
-      }
-
-      Offset += LFA_STORE_ENTRY_TOTAL_SIZE (Entry.DataSize);
-    }
-  }
+  LfaStateStoreRestore (&gMmCoreMmst, mLfaStoreBase, mLfaStoreSize);
 }
 
 STATIC

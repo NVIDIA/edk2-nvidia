@@ -35,6 +35,9 @@
   ## @libraryclass  Installs common UEFI Driver Model protocols.
   NvidiaDriverModelProtocolLib|Include/Library/NvidiaDriverModelProtocolLib.h
 
+  ## @libraryclass  Provides StandaloneMM LFA state store helpers.
+  LfaStateStoreLib|Include/Library/LfaStateStoreLib.h
+
 [Guids.common]
   gNVIDIATokenSpaceGuid                  = { 0xed3374ef, 0x767b, 0x42fa, { 0xaf, 0x70, 0xdb, 0x52, 0x0a, 0x39, 0x28, 0x22 } }
   #Guid for public variables

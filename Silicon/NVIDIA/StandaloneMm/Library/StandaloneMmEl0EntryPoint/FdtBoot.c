@@ -16,6 +16,7 @@ SPDX-License-Identifier: BSD-2-Clause-Patent
 #include <Library/DebugLib.h>
 #include <Library/HobLib.h>
 #include <Library/IoLib.h>
+#include <Library/LfaStateStoreLib.h>
 #include <Library/StandaloneMmMmuLib.h>
 #include <Library/FdtLib.h>
 #include <Guid/MmramMemoryReserve.h>
@@ -919,55 +920,6 @@ LfaPlatformSave (
   return EFI_SUCCESS;
 }
 
-STATIC
-BOOLEAN
-LfaStoreReadRegionMap (
-  IN  UINTN           StoreBase,
-  IN  UINTN           StoreSize,
-  OUT LFA_REGION_MAP  *RegionMap
-  )
-{
-  LFA_STORE_HEADER  Header;
-  LFA_STORE_ENTRY   Entry;
-  UINTN             Offset;
-  UINT32            Idx;
-
-  if (StoreSize < sizeof (LFA_STORE_HEADER)) {
-    return FALSE;
-  }
-
-  CopyMem (&Header, (VOID *)StoreBase, sizeof (Header));
-  if ((Header.Magic != LFA_STORE_MAGIC) || (Header.Version != LFA_STORE_VERSION)) {
-    DEBUG ((DEBUG_WARN, "LFA store header invalid (magic=%x version=%x)\r\n", Header.Magic, Header.Version));
-    return FALSE;
-  }
-
-  if (Header.TotalSize > StoreSize) {
-    DEBUG ((DEBUG_ERROR, "LFA store total size exceeds buffer (%u > %lx)\r\n", Header.TotalSize, StoreSize));
-    return FALSE;
-  }
-
-  Offset = sizeof (LFA_STORE_HEADER);
-  for (Idx = 0; Idx < Header.EntryCount; Idx++) {
-    if ((Offset + sizeof (LFA_STORE_ENTRY)) > Header.TotalSize) {
-      break;
-    }
-
-    CopyMem (&Entry, (VOID *)(StoreBase + Offset), sizeof (Entry));
-    if (CompareGuid (&Entry.EntryGuid, &gLfaRegionMapGuid) &&
-        (Entry.DataSize >= sizeof (LFA_REGION_MAP)))
-    {
-      CopyMem (RegionMap, (VOID *)(StoreBase + Offset + sizeof (LFA_STORE_ENTRY)), sizeof (LFA_REGION_MAP));
-      return TRUE;
-    }
-
-    Offset += LFA_STORE_ENTRY_TOTAL_SIZE (Entry.DataSize);
-  }
-
-  DEBUG ((DEBUG_WARN, "LFA store: gLfaRegionMapGuid entry not found\r\n"));
-  return FALSE;
-}
-
 /**
   Use the boot information passed by privileged firmware to populate a HOB list
   suitable for consumption by the MM Core and drivers.
@@ -1061,7 +1013,7 @@ CreateHobListFromBootInfo (
   mLfaStoreSize = StoreSize;
 
   if ((BootReason != 0) && (StoreBase != 0)) {
-    HasRegionMap = LfaStoreReadRegionMap (StoreBase, StoreSize, &RegionMap);
+    HasRegionMap = LfaStateStoreReadRegionMap (StoreBase, StoreSize, &RegionMap);
     if (HasRegionMap) {
       NsCommBufBase      = RegionMap.NsMailboxBase;
       NsCommBufSize      = RegionMap.NsMailboxSize;

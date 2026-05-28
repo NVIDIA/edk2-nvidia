@@ -33,6 +33,7 @@
   PerformanceLib|MdePkg/Library/BasePerformanceLibNull/BasePerformanceLibNull.inf
   MmServicesTableLib|MdePkg/Library/StandaloneMmServicesTableLib/StandaloneMmServicesTableLib.inf
   HobLib|Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/StandaloneMmCoreHobLib.inf
+  LfaStateStoreLib|Silicon/NVIDIA/StandaloneMm/Library/LfaStateStoreLib/LfaStateStoreLib.inf
 
 [LibraryClasses.common.MM_STANDALONE]
   HobLib|Silicon/StandaloneMmPkgLegacy/Library/StandaloneMmHobLib/StandaloneMmHobLib.inf

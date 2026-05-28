@@ -1,0 +1,37 @@
+## @file
+# Host-based unit tests for LfaStateStoreLib.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = LfaStateStoreLibUnitTestsHost
+  FILE_GUID      = e2015d4c-016d-4d4e-bd0f-040731d8e77a
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  LfaStateStoreLibUnitTests.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  LfaStateStoreLib
+  UnitTestLib
+
+[Guids]
+  gLfaRegionMapGuid
+
+[Protocols]
+  gLfaSaveRestoreProtocolGuid

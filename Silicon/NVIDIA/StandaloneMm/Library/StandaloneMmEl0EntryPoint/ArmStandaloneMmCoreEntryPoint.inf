@@ -47,6 +47,7 @@
   ArmSvcLib
   ArmTransferListLib
   ArmFfaLib
+  LfaStateStoreLib
   StackCheckLib
   HobLib
   FdtLib

@@ -1,0 +1,34 @@
+## @file
+# LFA state store framework helper library.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = LfaStateStoreLib
+  FILE_GUID      = c3e66d0e-62ce-4455-a2ce-11ddf0f36d14
+  MODULE_TYPE    = BASE
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = LfaStateStoreLib
+
+[Sources]
+  LfaStateStoreLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+
+[Guids]
+  gLfaRegionMapGuid
+
+[Protocols]
+  gLfaSaveRestoreProtocolGuid

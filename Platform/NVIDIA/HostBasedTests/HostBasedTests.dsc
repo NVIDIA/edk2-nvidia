@@ -607,6 +607,10 @@
     <LibraryClasses>
       MmServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/MmServicesTableStubLib/MmServicesTableStubLib.inf
   }
+  Silicon/NVIDIA/StandaloneMm/Library/LfaStateStoreLib/UnitTest/LfaStateStoreLibUnitTestsHost.inf {
+    <LibraryClasses>
+      LfaStateStoreLib|Silicon/NVIDIA/StandaloneMm/Library/LfaStateStoreLib/LfaStateStoreLib.inf
+  }
   Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
 
   #
