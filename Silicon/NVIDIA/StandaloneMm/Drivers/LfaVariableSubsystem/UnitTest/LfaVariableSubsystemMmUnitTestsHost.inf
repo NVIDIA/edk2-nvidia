@@ -1,0 +1,42 @@
+## @file
+# Host-based unit tests for LfaVariableSubsystemMm.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = LfaVariableSubsystemMmUnitTestsHost
+  FILE_GUID      = 3d6602cc-9bc0-49fc-a206-4ade53179522
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  LfaVariableSubsystemMmUnitTests.c
+
+[Packages]
+  MdeModulePkg/MdeModulePkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  StandaloneMmPkg/StandaloneMmPkg.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CmockaLib
+  DebugLib
+  MemoryAllocationLib
+  MmServicesTableLib
+  UnitTestLib
+
+[Protocols]
+  gEfiMmCommunicationProtocolGuid
+  gEfiSmmVariableProtocolGuid
+  gLfaSaveRestoreProtocolGuid
+
+[Guids]
+  gLfaVariableSubsystemGuid
+  gVarCheckPolicyLibMmiHandlerGuid

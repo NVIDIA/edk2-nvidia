@@ -603,6 +603,10 @@
     <LibraryClasses>
       MmServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/MmServicesTableStubLib/MmServicesTableStubLib.inf
   }
+  Silicon/NVIDIA/StandaloneMm/Drivers/LfaVariableSubsystem/UnitTest/LfaVariableSubsystemMmUnitTestsHost.inf {
+    <LibraryClasses>
+      MmServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/MmServicesTableStubLib/MmServicesTableStubLib.inf
+  }
   Silicon/NVIDIA/StandaloneMm/Library/StandaloneMmT410CoreHobLib/UnitTest/StandaloneMmT410CoreHobLibUnitTestsHost.inf
 
   #
