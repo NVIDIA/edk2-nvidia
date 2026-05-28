@@ -1,0 +1,38 @@
+## @file
+# Host-based unit tests for CacheInfoParser.
+#
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010006
+  BASE_NAME      = CacheInfoParserUnitTestsHost
+  FILE_GUID      = b0c4d7e8-5f6a-4123-c456-0d3c9b8a7412
+  MODULE_TYPE    = HOST_APPLICATION
+  VERSION_STRING = 1.0
+
+[Sources]
+  CacheInfoParserUnitTests.c
+  CacheInfoParserHost.c
+  CacheInfoTestStubs.c
+  CacheInfoParserContractTests.c
+  CacheInfoParserIdentityTests.c
+  CacheInfoParserBugTests.c
+
+[Packages]
+  DynamicTablesPkg/DynamicTablesPkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  MdePkg/MdePkg.dec
+  Silicon/NVIDIA/NVIDIA.dec
+  UnitTestFrameworkPkg/UnitTestFrameworkPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PcdLib
+  PrintLib
+  UnitTestLib
