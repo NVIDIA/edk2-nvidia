@@ -806,6 +806,11 @@
       UefiRuntimeServicesTableLib|Silicon/NVIDIA/Library/HostBasedTestStubLib/UefiRuntimeServicesTableStubLib/UefiRuntimeServicesTableStubLib.inf
   }
 
+  #
+  # SMMU client Host Based UnitTest Support
+  #
+  Silicon/NVIDIA/Library/SmmuLib/UnitTest/SmmuLibUnitTestsHost.inf
+
 
 [PcdsDynamicDefault]
   gEfiMdeModulePkgTokenSpaceGuid.PcdFlashNvStorageVariableSize|0x00010000

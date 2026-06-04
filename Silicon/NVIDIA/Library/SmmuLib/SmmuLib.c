@@ -2,7 +2,7 @@
 
   This driver implements supporting functions for SMMU client driver
 
-  SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -18,6 +18,7 @@
 #include <Library/DevicePathLib.h>
 #include <Library/UefiLib.h>
 #include <Library/DeviceTreeHelperLib.h>
+#include <Library/FdtLib.h>
 #include <Library/TegraPlatformInfoLib.h>
 #include <Protocol/PciRootBridgeConfigurationIo.h>
 #include <Protocol/PciIo.h>
@@ -31,37 +32,188 @@ typedef struct {
   BOOLEAN       BypassNeeded;
 } BYPASS_INFO;
 
-STATIC UINT16       mBypassVendorId = 0;
+STATIC UINT16       *mBypassVendorIds;
+STATIC UINT32       mBypassVendorIdCount;
 STATIC BYPASS_INFO  mBypassInfo[MAX_CACHED_BYPASS_INFO_COUNT];
-STATIC UINT16       mBypassInfoCount = 0;
+STATIC UINT32       mBypassInfoCount = 0;
+STATIC BOOLEAN      mBypassInfoCacheFullLogged;
+STATIC BOOLEAN      mBypassVendorIdsInitialized;
+STATIC BOOLEAN      mBypassVendorIdsAllocFailureLogged;
+STATIC BOOLEAN      mBypassVendorIdsDtbErrorLogged;
+STATIC BOOLEAN      mBypassVendorIdsPropertyErrorLogged;
 
 STATIC
-VOID
+EFI_STATUS
+AllocateZeroPoolArray (
+  IN  UINT32  Count,
+  IN  UINTN   ElementSize,
+  OUT VOID    **Buffer
+  )
+{
+  UINTN  AllocationSize;
+
+  if ((Buffer == NULL) || (ElementSize == 0)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  *Buffer = NULL;
+
+  if ((UINTN)Count > (MAX_UINTN / ElementSize)) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  AllocationSize = (UINTN)Count * ElementSize;
+  if (AllocationSize == 0) {
+    return EFI_SUCCESS;
+  }
+
+  *Buffer = AllocateZeroPool (AllocationSize);
+  if (*Buffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
 InitBypassVendorIdFromDtb (
   VOID
   )
 {
   EFI_STATUS  Status;
   INT32       NodeOffset;
-  UINT32      BypassVendorIdValue;
+  CONST VOID  *PropertyData;
+  UINT32      PropertySize;
+  UINT32      Index;
+  UINT32      Value;
+  UINT16      *VendorIds;
+  UINT32      VendorIdCount;
+
+  NodeOffset = -1;
+
+  if (mBypassVendorIdsInitialized) {
+    return EFI_SUCCESS;
+  }
 
   // Get vendor IDs from DTB
   Status = DeviceTreeGetNodeByPath (UEFI_FW_DTB_PATH, &NodeOffset);
   if (Status == EFI_NOT_FOUND) {
+    mBypassVendorIdsInitialized = TRUE;
+    Status                      = EFI_SUCCESS;
     goto Exit;
   } else if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: Failed to read bypass vendor ID from DTB. Got %r trying to check for %a\n", __FUNCTION__, Status, UEFI_FW_DTB_PATH));
+    if (!mBypassVendorIdsDtbErrorLogged) {
+      DEBUG ((DEBUG_ERROR, "%a: Failed to read bypass vendor ID from DTB. Got %r trying to check for %a; will retry on next call\n", __FUNCTION__, Status, UEFI_FW_DTB_PATH));
+      mBypassVendorIdsDtbErrorLogged = TRUE;
+    }
+
+    Status = EFI_SUCCESS;
     goto Exit;
   } else if (NodeOffset >= 0) {
-    Status = DeviceTreeGetNodePropertyValue32 (NodeOffset, "skip-smmu-vid", &BypassVendorIdValue);
-    if (Status == EFI_SUCCESS) {
-      DEBUG ((DEBUG_INFO, "%a: Bypass Vendor ID (skip-smmu-vid) read from DTB 0x%08x\n", __FUNCTION__, BypassVendorIdValue));
-      mBypassVendorId = (UINT16)BypassVendorIdValue;
+    Status = DeviceTreeGetNodeProperty (NodeOffset, "skip-smmu-vid", &PropertyData, &PropertySize);
+    if (Status == EFI_NOT_FOUND) {
+      DEBUG ((DEBUG_INFO, "%a: skip-smmu-vid not found: %r; SMMU bypass lookup disabled\n", __FUNCTION__, Status));
+      mBypassVendorIdsInitialized = TRUE;
+      Status                      = EFI_SUCCESS;
+      goto Exit;
+    } else if (EFI_ERROR (Status)) {
+      if (!mBypassVendorIdsPropertyErrorLogged) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to read skip-smmu-vid property: %r; will retry on next call\n", __FUNCTION__, Status));
+        mBypassVendorIdsPropertyErrorLogged = TRUE;
+      }
+
+      Status = EFI_SUCCESS;
+      goto Exit;
+    }
+
+    if ((PropertyData == NULL) ||
+        (PropertySize == 0) ||
+        ((PropertySize % sizeof (UINT32)) != 0))
+    {
+      DEBUG ((DEBUG_ERROR, "%a: skip-smmu-vid size %u is not a valid cell array\n", __FUNCTION__, PropertySize));
+      mBypassVendorIdsInitialized = TRUE;
+      Status                      = EFI_SUCCESS;
+      goto Exit;
+    }
+
+    Status = AllocateZeroPoolArray (
+               PropertySize / sizeof (UINT32),
+               sizeof (*VendorIds),
+               (VOID **)&VendorIds
+               );
+    if (EFI_ERROR (Status)) {
+      if (!mBypassVendorIdsAllocFailureLogged) {
+        DEBUG ((DEBUG_ERROR, "%a: Failed to allocate skip-smmu-vid cache: %r; will retry on next call\n", __FUNCTION__, Status));
+        mBypassVendorIdsAllocFailureLogged = TRUE;
+      }
+
+      goto Exit;
+    }
+
+    mBypassVendorIdsAllocFailureLogged  = FALSE;
+    mBypassVendorIdsDtbErrorLogged      = FALSE;
+    mBypassVendorIdsPropertyErrorLogged = FALSE;
+
+    VendorIdCount = 0;
+    for (Index = 0; Index < (PropertySize / sizeof (UINT32)); Index++) {
+      Value = Fdt32ToCpu (ReadUnaligned32 ((CONST UINT32 *)((CONST UINT8 *)PropertyData + (Index * sizeof (UINT32)))));
+      if (Value > MAX_UINT16) {
+        DEBUG ((
+          DEBUG_ERROR,
+          "%a: skip-smmu-vid[%u] value 0x%x exceeds UINT16 range, ignoring\n",
+          __FUNCTION__,
+          Index,
+          Value
+          ));
+        continue;
+      }
+
+      if (Value == 0) {
+        continue;
+      }
+
+      VendorIds[VendorIdCount++] = (UINT16)Value;
+    }
+
+    if (VendorIdCount == 0) {
+      DEBUG ((DEBUG_INFO, "%a: skip-smmu-vid has no valid vendor IDs; SMMU bypass lookup disabled\n", __FUNCTION__));
+      FreePool (VendorIds);
+      mBypassVendorIdsInitialized = TRUE;
+      Status                      = EFI_SUCCESS;
+      goto Exit;
+    }
+
+    mBypassVendorIds            = VendorIds;
+    mBypassVendorIdCount        = VendorIdCount;
+    mBypassVendorIdsInitialized = TRUE;
+    Status                      = EFI_SUCCESS;
+
+    DEBUG ((DEBUG_INFO, "%a: Found %u bypass vendor ID(s) in skip-smmu-vid\n", __FUNCTION__, mBypassVendorIdCount));
+    for (Index = 0; Index < mBypassVendorIdCount; Index++) {
+      DEBUG ((DEBUG_INFO, "%a: Bypass vendor ID[%u] = 0x%04x\n", __FUNCTION__, Index, mBypassVendorIds[Index]));
     }
   }
 
 Exit:
-  return;
+  return Status;
+}
+
+STATIC
+BOOLEAN
+IsBypassVendorId (
+  IN UINT16  VendorId
+  )
+{
+  UINT32  Index;
+
+  for (Index = 0; Index < mBypassVendorIdCount; Index++) {
+    if (VendorId == mBypassVendorIds[Index]) {
+      return TRUE;
+    }
+  }
+
+  return FALSE;
 }
 
 STATIC
@@ -81,7 +233,7 @@ CheckForBypassVendorId (
   UINT16                    VendorId;
   BOOLEAN                   BypassNeeded;
   UINTN                     Size;
-  UINT16                    Idx;
+  UINT32                    Idx;
 
   for (Idx = 0; Idx < mBypassInfoCount; Idx++) {
     if (mBypassInfo[Idx].Handle == Handle) {
@@ -137,7 +289,7 @@ CheckForBypassVendorId (
                               &VendorId
                               );
         if (!EFI_ERROR (Status)) {
-          if (VendorId == mBypassVendorId) {
+          if (IsBypassVendorId (VendorId)) {
             BypassNeeded = TRUE;
             FreePool (SubPath);
             SubPath = NULL;
@@ -152,7 +304,14 @@ CheckForBypassVendorId (
     TempDevicePath = NextDevicePathNode (TempDevicePath);
   }
 
-  ASSERT (mBypassInfoCount < ARRAY_SIZE (mBypassInfo));
+  if (mBypassInfoCount >= ARRAY_SIZE (mBypassInfo)) {
+    if (!mBypassInfoCacheFullLogged) {
+      DEBUG ((DEBUG_WARN, "%a: Bypass info cache full (%u entries), returning uncached results\n", __FUNCTION__, mBypassInfoCount));
+      mBypassInfoCacheFullLogged = TRUE;
+    }
+
+    return BypassNeeded;
+  }
 
   DEBUG ((
     DEBUG_INFO,
@@ -294,14 +453,22 @@ GetSourceIdFromPciHandle (
   SourceId->SmmuV3pHandle = SmmuV3pHandle;
 
   if (TegraGetPlatform () == TEGRA_PLATFORM_SILICON) {
-    if (mBypassVendorId == 0) {
+    if (!mBypassVendorIdsInitialized) {
+      Status = InitBypassVendorIdFromDtb ();
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_WARN, "%a: Failed to initialize bypass vendor IDs: %r; using translate mode\n", __FUNCTION__, Status));
+        Status = EFI_SUCCESS;
+      }
+    }
+
+    if (mBypassVendorIdCount == 0) {
       // No bypass vendor ID in DTB, use translate mode
       *TranslationMode = SMMU_V3_TRANSLATE;
       DEBUG ((DEBUG_VERBOSE, "%a: Setting TRANSLATE mode (no bypass VID in DTB)\n", __FUNCTION__));
     } else if (CheckForBypassVendorId (PciHandle)) {
       // Found matching vendor ID, use bypass mode
       *TranslationMode = SMMU_V3_BYPASS;
-      DEBUG ((DEBUG_VERBOSE, "%a: Setting BYPASS mode due to VendorId 0x%04x\n", __FUNCTION__, mBypassVendorId));
+      DEBUG ((DEBUG_VERBOSE, "%a: Setting BYPASS mode due to skip-smmu-vid match\n", __FUNCTION__));
     } else {
       // No match found, use translate mode
       *TranslationMode = SMMU_V3_TRANSLATE;
@@ -323,6 +490,6 @@ SmmuLibConstructor (
   VOID
   )
 {
-  InitBypassVendorIdFromDtb ();
+  (VOID)InitBypassVendorIdFromDtb ();
   return EFI_SUCCESS;
 }
