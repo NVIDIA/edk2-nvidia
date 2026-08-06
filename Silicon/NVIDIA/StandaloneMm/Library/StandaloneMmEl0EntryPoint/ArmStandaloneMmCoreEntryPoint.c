@@ -40,6 +40,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/SerialPortLib.h>
 #include <Library/StandaloneMmMmuLib.h>
+#include <Library/SafeIntLib.h>
 #include <Library/PcdLib.h>
 
 #include <IndustryStandard/ArmStdSmc.h>
@@ -51,6 +52,8 @@
 
 #include <Protocol/PiMmCpuDriverEp.h>
 #include <Protocol/MmCommunication.h>
+#include <Protocol/MmCommunication2.h>
+#include <Protocol/MmCommunication3.h>
 
 #include "FdtBoot.h"
 
@@ -172,10 +175,10 @@ GetCommProtocol (
   Validate Boot information when using SpmMm.
   It should use Transfer list according to firmware handoff specification.
 
-  @param  [in]  Arg0          Should be 0x00 because we don't use device tree
-  @param  [in]  Fields        Signature and register convention version
-  @param  [in]  Arg2          Should be 0x00 because we don't use device tree
-  @param  [in]  TlhAddr       Address of transfer list
+  @param  [in]  Arg0                 Should be 0x00 because we don't use device tree
+  @param  [in]  Fields               Signature and register convention version
+  @param  [in]  Arg2                 Should be 0x00 because we don't use device tree
+  @param  [in]  TransferListAddress  Address of transfer list
 
   @retval EFI_SUCCESS             Valid boot information
   @retval EFI_INVALID_PARAMETER   Invalid boot information
@@ -188,7 +191,7 @@ ValidateSpmMmBootInfo (
   IN UINTN   Arg0,
   IN UINT64  Fields,
   IN UINTN   Arg2,
-  IN UINTN   TlhAddr
+  IN UINTN   TransferListAddress
   )
 {
   UINT64  RegVersion;
@@ -204,15 +207,12 @@ ValidateSpmMmBootInfo (
   if ((Fields & TRANSFER_LIST_SIGNATURE_MASK_64) == TRANSFER_LIST_SIGNATURE_64) {
     RegVersion = (Fields >> REGISTER_CONVENTION_VERSION_SHIFT_64) &
                  REGISTER_CONVENTION_VERSION_MASK;
-    if ((RegVersion != 1) || (Arg2 != 0x00) || (TlhAddr == 0x00)) {
+    if ((RegVersion != 1) || (Arg2 != 0x00) || (TransferListAddress == 0x00)) {
       return EFI_INVALID_PARAMETER;
     }
-  } else if ((Fields & TRANSFER_LIST_SIGNATURE_MASK_32) == TRANSFER_LIST_SIGNATURE_32) {
-    RegVersion = (Fields >> REGISTER_CONVENTION_VERSION_SHIFT_32) &
-                 REGISTER_CONVENTION_VERSION_MASK;
-    if ((RegVersion != 1) || (Arg0 != 0x00) || (TlhAddr == 0x00)) {
-      return EFI_INVALID_PARAMETER;
-    }
+  } else {
+    // ARM32 is not supported
+    return EFI_INVALID_PARAMETER;
   }
 
   return EFI_SUCCESS;
@@ -305,7 +305,7 @@ ValidateBootInfo (
 /**
   Get PHIT hob information from firmware handoff transfer list protocol.
 
-  @param[in]      TlhAddr     Transfer list header address
+  @param [in]   TransferListHeader        Pointer to the Transfer List Header.
 
   @retval         NULL                    Failed to get PHIT hob
   @retval         Address                 PHIT hob address
@@ -315,23 +315,23 @@ STATIC
 VOID *
 EFIAPI
 GetPhitHobFromTransferList (
-  IN UINTN  TlhAddr
+  IN UINTN  TransferListAddress
   )
 {
-  TRANSFER_LIST_HEADER   *Tlh;
-  TRANSFER_ENTRY_HEADER  *Te;
+  TRANSFER_LIST_HEADER   *TransferList;
+  TRANSFER_ENTRY_HEADER  *Entry;
   VOID                   *HobStart;
 
-  Tlh = (TRANSFER_LIST_HEADER *)TlhAddr;
+  TransferList = (TRANSFER_LIST_HEADER *)TransferListAddress;
 
-  Te = TransferListFindFirstEntry (Tlh, TRANSFER_ENTRY_TAG_ID_HOB_LIST);
-  if (Te == NULL) {
+  Entry = TransferListFindFirstEntry (TransferList, TRANSFER_ENTRY_TAG_ID_HOB_LIST);
+  if (Entry == NULL) {
     DEBUG ((DEBUG_ERROR, "Error: No Phit hob is present in transfer list...\n"));
 
     return NULL;
   }
 
-  HobStart = TransferListGetEntryData (Te);
+  HobStart = TransferListGetEntryData (Entry);
 
   return HobStart;
 }
@@ -467,7 +467,9 @@ GetServiceType (
   IN EFI_GUID  *ServiceGuid
   )
 {
-  if (CompareGuid (ServiceGuid, &gEfiMmCommunication2ProtocolGuid)) {
+  if (CompareGuid (ServiceGuid, &gEfiMmCommunication2ProtocolGuid) ||
+      CompareGuid (ServiceGuid, &gEfiMmCommunication3ProtocolGuid))
+  {
     return ServiceTypeMmCommunication;
   }
 
@@ -491,10 +493,14 @@ ValidateMmCommBufferAddr (
   IN UINTN  CommBufferAddr
   )
 {
-  UINT64  NsCommBufferEnd;
-  UINT64  SCommBufferEnd;
-  UINT64  CommBufferEnd;
-  UINT64  CommBufferRange;
+  UINT64                        NsCommBufferEnd;
+  UINT64                        SCommBufferEnd;
+  UINT64                        CommBufferEnd;
+  UINT64                        CommBufferRange;
+  UINT64                        BufferSize;
+  UINT64                        BufferEnd;
+  EFI_MM_COMMUNICATE_HEADER_V3  *CommBufferHeaderV3;
+  EFI_STATUS                    Status;
 
   NsCommBufferEnd = mNsCommBuffer->PhysicalStart + mNsCommBuffer->PhysicalSize;
   SCommBufferEnd  = mSCommBuffer->PhysicalStart + mSCommBuffer->PhysicalSize;
@@ -517,11 +523,36 @@ ValidateMmCommBufferAddr (
     return EFI_ACCESS_DENIED;
   }
 
-  // perform bounds check.
-  if (((CommBufferAddr + sizeof (EFI_MM_COMMUNICATE_HEADER) +
-        ((EFI_MM_COMMUNICATE_HEADER *)CommBufferAddr)->MessageLength)) >
-      CommBufferEnd)
+  if (CompareGuid (
+        &((EFI_MM_COMMUNICATE_HEADER *)CommBufferAddr)->HeaderGuid,
+        &gEfiMmCommunicateHeaderV3Guid
+        ))
   {
+    CommBufferHeaderV3 = (EFI_MM_COMMUNICATE_HEADER_V3 *)CommBufferAddr;
+    Status             = SafeUint64Add (
+                           CommBufferHeaderV3->MessageSize,
+                           sizeof (EFI_MM_COMMUNICATE_HEADER_V3),
+                           &BufferSize
+                           );
+    if (EFI_ERROR (Status)) {
+      return EFI_ACCESS_DENIED;
+    }
+  } else {
+    BufferSize = ((EFI_MM_COMMUNICATE_HEADER *)CommBufferAddr)->MessageLength +
+                 OFFSET_OF (EFI_MM_COMMUNICATE_HEADER, Data);
+  }
+
+  Status = SafeUint64Add (
+             CommBufferAddr,
+             BufferSize,
+             &BufferEnd
+             );
+  if (EFI_ERROR (Status)) {
+    return EFI_ACCESS_DENIED;
+  }
+
+  // perform bounds check.
+  if (BufferEnd > CommBufferEnd) {
     return EFI_ACCESS_DENIED;
   }
 
@@ -751,10 +782,20 @@ SetEventCompleteSvcArgs (
       }
 
       if (FfaMsgInfo->ServiceType == ServiceTypeMisc) {
-        EventCompleteSvcArgs->Arg4 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg0;
-        EventCompleteSvcArgs->Arg5 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg1;
-        EventCompleteSvcArgs->Arg6 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg2;
-        EventCompleteSvcArgs->Arg7 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg3;
+        EventCompleteSvcArgs->Arg4  = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg0;
+        EventCompleteSvcArgs->Arg5  = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg1;
+        EventCompleteSvcArgs->Arg6  = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg2;
+        EventCompleteSvcArgs->Arg7  = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg3;
+        EventCompleteSvcArgs->Arg8  = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg4;
+        EventCompleteSvcArgs->Arg9  = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg5;
+        EventCompleteSvcArgs->Arg10 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg6;
+        EventCompleteSvcArgs->Arg11 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg7;
+        EventCompleteSvcArgs->Arg12 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg8;
+        EventCompleteSvcArgs->Arg13 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg9;
+        EventCompleteSvcArgs->Arg14 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg10;
+        EventCompleteSvcArgs->Arg15 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg11;
+        EventCompleteSvcArgs->Arg16 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg12;
+        EventCompleteSvcArgs->Arg17 = mMiscMmCommunicateBuffer->DirectMsgArgs.Arg13;
       }
 
       /*
@@ -791,58 +832,23 @@ InitializeMiscMmCommunicateBuffer (
 {
   ZeroMem (Buffer, sizeof (MISC_MM_COMMUNICATE_BUFFER));
 
-  Buffer->MessageLength      = sizeof (DIRECT_MSG_ARGS);
-  Buffer->DirectMsgArgs.Arg0 = EventSvcArgs->Arg4;
-  Buffer->DirectMsgArgs.Arg1 = EventSvcArgs->Arg5;
-  Buffer->DirectMsgArgs.Arg2 = EventSvcArgs->Arg6;
-  Buffer->DirectMsgArgs.Arg3 = EventSvcArgs->Arg7;
+  Buffer->MessageLength       = sizeof (DIRECT_MSG_ARGS);
+  Buffer->DirectMsgArgs.Arg0  = EventSvcArgs->Arg4;
+  Buffer->DirectMsgArgs.Arg1  = EventSvcArgs->Arg5;
+  Buffer->DirectMsgArgs.Arg2  = EventSvcArgs->Arg6;
+  Buffer->DirectMsgArgs.Arg3  = EventSvcArgs->Arg7;
+  Buffer->DirectMsgArgs.Arg4  = EventSvcArgs->Arg8;
+  Buffer->DirectMsgArgs.Arg5  = EventSvcArgs->Arg9;
+  Buffer->DirectMsgArgs.Arg6  = EventSvcArgs->Arg10;
+  Buffer->DirectMsgArgs.Arg7  = EventSvcArgs->Arg11;
+  Buffer->DirectMsgArgs.Arg8  = EventSvcArgs->Arg12;
+  Buffer->DirectMsgArgs.Arg9  = EventSvcArgs->Arg13;
+  Buffer->DirectMsgArgs.Arg10 = EventSvcArgs->Arg14;
+  Buffer->DirectMsgArgs.Arg11 = EventSvcArgs->Arg15;
+  Buffer->DirectMsgArgs.Arg12 = EventSvcArgs->Arg16;
+  Buffer->DirectMsgArgs.Arg13 = EventSvcArgs->Arg17;
+
   CopyGuid (&Buffer->HeaderGuid, ServiceGuid);
-}
-
-/**
-  Convert UUID to EFI_GUID format.
-  for example, If there is EFI_GUID named
-  "378daedc-f06b-4446-8314-40ab933c87a3",
-
-  EFI_GUID is saved in memory like:
-     dc ae 8d 37
-     6b f0 46 44
-     83 14 40 ab
-     93 3c 87 a3
-
-  However, UUID should be saved like:
-     37 8d ae dc
-     f0 6b 44 46
-     83 14 40 ab
-     93 3c 87 a3
-
-  FF-A and other software components (i.e. linux-kernel)
-  uses below format.
-
-  To patch mm-service properly, the passed uuid should be converted to
-  EFI_GUID format.
-
-  @param [in]  Uuid            Uuid
-  @param [out] Guid            EFI_GUID
-
-**/
-STATIC
-VOID
-EFIAPI
-ConvertUuidToEfiGuid (
-  IN  UINT64    *Uuid,
-  OUT EFI_GUID  *Guid
-  )
-{
-  UINT32  *Data32;
-  UINT16  *Data16;
-
-  Data32    = (UINT32 *)Uuid;
-  Data32[0] = SwapBytes32 (Data32[0]);
-  Data16    = (UINT16 *)&Data32[1];
-  Data16[0] = SwapBytes16 (Data16[0]);
-  Data16[1] = SwapBytes16 (Data16[1]);
-  CopyGuid (Guid, (EFI_GUID *)Uuid);
 }
 
 /**
@@ -1074,7 +1080,7 @@ DelegatedEventLoop (
         FfaMsgInfo.DirectMsgVersion = DirectMsgV2;
         Uuid[0]                     = EventCompleteSvcArgs->Arg2;
         Uuid[1]                     = EventCompleteSvcArgs->Arg3;
-        ConvertUuidToEfiGuid (Uuid, &ServiceGuid);
+        ConvertUuidToGuid ((GUID *)Uuid, &ServiceGuid);
         ServiceType = GetServiceType (&ServiceGuid);
       } else {
         Status = EFI_INVALID_PARAMETER;
@@ -1230,9 +1236,9 @@ CEntryPoint (
       goto finish;
     }
 
-    DEBUG ((DEBUG_INFO, "Start Dump Hob: %lx\n", (unsigned long)HobStart));
+    DEBUG ((DEBUG_INFO, "Start Dump Hob: %p\n", HobStart));
     DumpPhitHob (HobStart);
-    DEBUG ((DEBUG_INFO, "End Dump Hob: %lx\n", (unsigned long)HobStart));
+    DEBUG ((DEBUG_INFO, "End Dump Hob: %p\n", HobStart));
 
     FvHob = GetNextHob (EFI_HOB_TYPE_FV, HobStart);
     if (FvHob == NULL) {

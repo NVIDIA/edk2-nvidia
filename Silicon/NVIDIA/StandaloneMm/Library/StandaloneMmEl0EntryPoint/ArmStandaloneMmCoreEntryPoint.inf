@@ -20,7 +20,7 @@
   LIBRARY_CLASS                  = StandaloneMmCoreEntryPoint|MM_CORE_STANDALONE
 
 #
-#  VALID_ARCHITECTURES           = ARM AARCH64
+#  VALID_ARCHITECTURES           = AARCH64
 #
 
 [Sources]
@@ -30,9 +30,6 @@
 
 [Sources.AARCH64]
   AArch64/ModuleEntryPoint.S
-
-[Sources.ARM]
-  Arm/ModuleEntryPoint.S
 
 [Packages]
   ArmPkg/ArmPkg.dec
@@ -51,6 +48,7 @@
   ArmTransferListLib
   ArmFfaLib
   StackCheckLib
+  HobLib
   FdtLib
   StandaloneMmMmuLib
 
@@ -59,6 +57,7 @@
   gEfiMmPeiMmramMemoryReserveGuid
   gEfiStandaloneMmNonSecureBufferGuid
   gEfiHobListGuid
+  gEfiMmCommunicateHeaderV3Guid
   gArmStandaloneMmDeviceMemoryRegions
   gArmStandaloneMmPlatformInfoGuid
   gTpm2ServiceFfaGuid
@@ -66,6 +65,7 @@
 [Protocols]
   gEdkiiPiMmCpuDriverEpProtocolGuid
   gEfiMmCommunication2ProtocolGuid
+  gEfiMmCommunication3ProtocolGuid
 
 [Pcd]
   gArmTokenSpaceGuid.PcdStMmStackSize
@@ -74,9 +74,8 @@
 #
 # This configuration fails for CLANGPDB, which does not support PIE in the GCC
 # sense. Such however is required for ARM family StandaloneMmCore
-# self-relocation, and thus the CLANGPDB toolchain is unsupported for ARM and
-# AARCH64 for this module.
+# self-relocation, and thus the CLANGPDB toolchain is unsupported for AARCH64
+# for this module.
 #
 [BuildOptions]
-  GCC:*_*_ARM_CC_FLAGS = -fpie
   GCC:*_*_AARCH64_CC_FLAGS = -fpie
