@@ -684,6 +684,9 @@
 # When TRUE, clock frequencies will be printed at EndOfDxe
   gNVIDIATokenSpaceGuid.PcdSystemInfoPrintClocks|FALSE|BOOLEAN|0x00000181
 
+#OS watchdog timer supported
+  gNVIDIATokenSpaceGuid.PcdOsWdtSupported|FALSE|BOOLEAN|0x00000134
+
 [PcdsDynamicEx.common]
 # T238 SOR lane polarity inversion state obtained from Device Tree.
   gNVIDIATokenSpaceGuid.PcdTegraSorLinkPolarityInv|FALSE|BOOLEAN|0x00000179

@@ -146,6 +146,11 @@ formset
     guid  = NVIDIA_PUBLIC_VARIABLE_GUID;
 
 
+  efivarstore NVIDIA_OS_WDT_TIMEOUT_VALUE,
+    attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_RUNTIME_ACCESS,  // EFI variable attributes
+    name  = OsWdtTimeoutValue,
+    guid  = NVIDIA_PUBLIC_VARIABLE_GUID;
+
   //
   // Main form for NVIDIA Configuration
   //
@@ -409,6 +414,18 @@ formset
           option text = STRING_TOKEN(STR_EFIFB), value = NVIDIA_SOC_DISPLAY_HANDOFF_METHOD_EFIFB, flags = 0;
         endoneof;
       endif;
+    endif;
+
+    suppressif ideqval NVIDIA_CONFIG_HII_CONTROL.OsWdtSupported == 0;
+    numeric varid = OsWdtTimeoutValue.Value,
+        prompt = STRING_TOKEN(STR_OS_WDT_TIMEOUT_VALUE_PROMPT),
+        help   = STRING_TOKEN(STR_OS_WDT_TIMEOUT_VALUE_HELP),
+        flags = NUMERIC_SIZE_4 | DISPLAY_UINT_DEC | RESET_REQUIRED,
+        minimum = 0,
+        maximum = 6553,
+        step = 1,
+        default = 0,
+    endnumeric;
     endif;
   endform;
 

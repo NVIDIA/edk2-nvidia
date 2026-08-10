@@ -1346,6 +1346,7 @@ typedef struct {
   BOOLEAN    DpcFatalOnly2[MAX_PCIE];
   BOOLEAN    DpcFatalOnly3[MAX_PCIE];
   BOOLEAN    NvDisplayHandoffControlSupported;
+  BOOLEAN    OsWdtSupported;
 } NVIDIA_CONFIG_HII_CONTROL;
 
 #define ADD_GOTO_SOCKET_FORM(socket)                                       \

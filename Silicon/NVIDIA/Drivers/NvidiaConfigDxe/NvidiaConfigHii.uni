@@ -1390,3 +1390,6 @@
 #string STR_BMC_RESET_CONFIRM_PROMPT #language en-US "Press 'Y' to confirm, any other key to cancel."
 #string STR_BMC_RESET_SUCCESS        #language en-US "BMC factory reset initiated successfully."
 #string STR_BMC_RESET_FAILED         #language en-US "BMC factory reset failed!"
+
+#string STR_OS_WDT_TIMEOUT_VALUE_PROMPT                 #language en-US "OS Watchdog Timer Timeout Value"
+#string STR_OS_WDT_TIMEOUT_VALUE_HELP                   #language en-US "OS Watchdog Timer timeout in seconds. Set to 0 to disable."

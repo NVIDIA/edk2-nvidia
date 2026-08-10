@@ -228,6 +228,9 @@ FvNameGuid         = $(PLATFORM_GUID)
   INF Silicon/NVIDIA/Drivers/ResetNotifyRuntimeDxe/ResetNotifyRuntimeDxe.inf
 !endif
   INF IpmiFeaturePkg/Frb/FrbDxe.inf
+!ifdef CONFIG_OS_WATCHDOG
+  INF ManageabilityPkg/Universal/IpmiOsWdt/OsWdt.inf
+!endif
 
   #
   # IPMI Null Driver

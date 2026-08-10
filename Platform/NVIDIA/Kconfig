@@ -1495,6 +1495,13 @@ menu  "Watchdog settings"
     help
       Use the ARM generic watchdog timer driver
 
+  config  OS_WATCHDOG
+    bool "Use FRB2 watchdog to monitor OS boot"
+    depends on IPMI_BMC
+    default  n
+    help
+      Use the FRB2 watchdog to monitor OS boot
+
 endmenu
 
 config SELECT_ALL_NETWORKING_MODES

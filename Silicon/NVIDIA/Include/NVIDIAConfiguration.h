@@ -1,6 +1,6 @@
 /** @file
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2020-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2020-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
 *
@@ -167,6 +167,10 @@ typedef struct {
 typedef struct {
   UINT8    Method;
 } NVIDIA_SOC_DISPLAY_HANDOFF_METHOD;
+
+typedef struct {
+  UINT32    Value;
+} NVIDIA_OS_WDT_TIMEOUT_VALUE;
 
 typedef struct {
   UINT8    PowerControl;

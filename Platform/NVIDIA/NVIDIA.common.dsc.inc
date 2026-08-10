@@ -781,6 +781,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gNVIDIATokenSpaceGuid.PcdSupportFmpCertsInDtb|TRUE
 !endif
 
+!ifdef CONFIG_OS_WATCHDOG
+  gNVIDIATokenSpaceGuid.PcdOsWdtSupported|TRUE
+!endif
+
 [PcdsFixedAtBuild.common]
 !ifdef CONFIG_ACPI_THERMAL_ZONE_SINGLE
   gNVIDIATokenSpaceGuid.PcdUseSinglePassiveThermalZone|TRUE
@@ -1491,6 +1495,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
 
   gNVIDIATokenSpaceGuid.PcdServerPowerControlSetting|L"ServerPowerControlSetting"|gNVIDIAPublicVariableGuid|0x00|0x00|BS,NV,RT
 
+!ifdef CONFIG_OS_WATCHDOG
+  gManageabilityPkgTokenSpaceGuid.PcdOsWdtTimeoutValue|L"OsWdtTimeoutValue"|gNVIDIAPublicVariableGuid|0x00|0x00000000|BS,NV,RT
+!endif
+
 [PcdsPatchableInModule]
   gArmTokenSpaceGuid.PcdFvBaseAddress|0x0
   ## Save the Fdt Blob Base from MBx
@@ -2058,6 +2066,10 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   Silicon/NVIDIA/Drivers/ResetNotifyRuntimeDxe/ResetNotifyRuntimeDxe.inf
 !endif
   IpmiFeaturePkg/Frb/FrbDxe.inf
+
+!ifdef CONFIG_OS_WATCHDOG
+  ManageabilityPkg/Universal/IpmiOsWdt/OsWdt.inf
+!endif
 
   #
   # IPMI Null Driver

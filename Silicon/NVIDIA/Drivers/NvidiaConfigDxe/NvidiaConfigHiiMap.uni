@@ -76,6 +76,7 @@
 #string STR_PRODUCT_CHASSIS_ASSET_TAG           #language x-UEFI-redfish-Bios.v1_2_0 "/Bios/Attributes/ProductAssetTag"
 #string STR_MAX_CORES_PROMPT                    #language x-UEFI-redfish-Bios.v1_2_0 "/Bios/Attributes/ActiveCores"
 #string STR_EMBEDDED_UEFI_SHELL_PROMPT          #language x-UEFI-redfish-Bios.v1_2_0 "/Bios/Attributes/EmbeddedUefiShell"
+#string STR_OS_WDT_TIMEOUT_VALUE_PROMPT         #language x-UEFI-redfish-Bios.v1_2_0 "/Bios/Attributes/OsWdtTimeoutValue"
 
 #string STR_ECC_ALGORITHM_PROMPT                #language x-UEFI-redfish-Bios.v1_2_0 "/Bios/Attributes/EccAlgorithm"
 #string STR_ECC_ALGORITHM_HSIAO                 #language x-UEFI-redfish-Bios.v1_2_0 "Hsiao"

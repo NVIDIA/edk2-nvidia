@@ -2390,6 +2390,9 @@ InitializeSettings (
   // Initialize Server Power Control settings
   PcdSet8S (PcdServerPowerControlSetting, PcdGet8 (PcdServerPowerControlSetting));
 
+  // Initialize OS watchdog timer settings
+  PcdSet32S (PcdOsWdtTimeoutValue, PcdGet32 (PcdOsWdtTimeoutValue));
+
   // Initialize board recovery boot mode Form Settings
   if (PcdGetBool (PcdBoardRecoveryBoot)) {
     PcdSetBoolS (PcdBoardRecoveryBoot, FALSE);
@@ -2520,6 +2523,7 @@ InitializeSettings (
   mHiiControlSettings.TpmPresent                       = PcdGetBool (PcdTpmPresent);
   mHiiControlSettings.MemoryTestsSupported             = PcdGetBool (PcdMemoryTestsSupported);
   mHiiControlSettings.NvDisplayHandoffControlSupported = PcdGetBool (PcdNvGopSupported) && !AcpiMode;
+  mHiiControlSettings.OsWdtSupported                   = PcdGetBool (PcdOsWdtSupported);
 
   HobPointer = GetFirstGuidHob (&gNVIDIATH500MB1DataGuid);
   if (HobPointer != NULL) {
