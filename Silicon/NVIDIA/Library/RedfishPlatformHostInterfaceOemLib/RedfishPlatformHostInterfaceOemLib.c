@@ -5,7 +5,7 @@
   Copyright (c) 2019, Intel Corporation. All rights reserved.<BR>
   (C) Copyright 2020 Hewlett Packard Enterprise Development LP<BR>
   Copyright (C) 2022 Advanced Micro Devices, Inc. All rights reserved.<BR>
-  SPDX-FileCopyrightText: Copyright (c) 2023-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -253,21 +253,36 @@ GetType38Handle (
   OUT SMBIOS_HANDLE  *CBHandle
   )
 {
-  EFI_STATUS                Status;
-  SMBIOS_TABLE_ENTRY_POINT  *SmbiosTable;
-  SMBIOS_STRUCTURE_POINTER  Smbios;
-  SMBIOS_STRUCTURE_POINTER  SmbiosEnd;
-  CHAR8                     *String;
+  EFI_STATUS                    Status;
+  SMBIOS_TABLE_ENTRY_POINT      *SmbiosTable;
+  SMBIOS_TABLE_3_0_ENTRY_POINT  *SmbiosTable3;
+  SMBIOS_STRUCTURE_POINTER      Smbios;
+  SMBIOS_STRUCTURE_POINTER      SmbiosEnd;
+  CHAR8                         *String;
 
-  Status = EfiGetSystemConfigurationTable (&gEfiSmbiosTableGuid, (VOID **)&SmbiosTable);
-  if (EFI_ERROR (Status) || (SmbiosTable == NULL)) {
-    return EFI_NOT_FOUND;
+  // Prefer SMBIOS 3.0 (64-bit TableAddress) to avoid truncation on 64-bit hosts.
+  Status = EfiGetSystemConfigurationTable (&gEfiSmbios3TableGuid, (VOID **)&SmbiosTable3);
+  if (!EFI_ERROR (Status) && (SmbiosTable3 != NULL)) {
+    Smbios.Hdr = (SMBIOS_STRUCTURE *)(UINTN)SmbiosTable3->TableAddress;
+    // TableMaximumSize is the reserved upper bound per SMBIOS 3.0 spec (DSP0134 s5.2.1),
+    // not the actual populated table length.  Primary termination relies on
+    // SMBIOS_TYPE_END_OF_TABLE (type 127); this bound is a safety net only.
+    SmbiosEnd.Raw = (UINT8 *)((UINTN)SmbiosTable3->TableAddress + SmbiosTable3->TableMaximumSize);
+  } else {
+    Status = EfiGetSystemConfigurationTable (&gEfiSmbiosTableGuid, (VOID **)&SmbiosTable);
+    if (EFI_ERROR (Status) || (SmbiosTable == NULL)) {
+      return EFI_NOT_FOUND;
+    }
+
+    Smbios.Hdr    = (SMBIOS_STRUCTURE *)(UINTN)SmbiosTable->TableAddress;
+    SmbiosEnd.Raw = (UINT8 *)((UINTN)SmbiosTable->TableAddress + SmbiosTable->TableLength);
   }
 
-  Smbios.Hdr    = (SMBIOS_STRUCTURE *)(UINTN)SmbiosTable->TableAddress;
-  SmbiosEnd.Raw = (UINT8 *)((UINTN)SmbiosTable->TableAddress + SmbiosTable->TableLength);
-
   do {
+    if (Smbios.Hdr->Type == SMBIOS_TYPE_END_OF_TABLE) {
+      break;
+    }
+
     if (Smbios.Hdr->Type == 38) {
       //
       // SMBIOS tables are byte packed so we need to do a byte copy to
@@ -362,6 +377,7 @@ RedfishPlatformHostInterfaceDeviceDescriptor (
   Status                      = GetRfhiIpmiChannelNumber (&Channel);
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "%a: Channel Number Retrieval failed\n", __FUNCTION__));
+    FreePool (RedfishInterfaceData);
     return Status;
   }
 
@@ -636,6 +652,10 @@ RedfishPlatformHostInterfaceProtocolData (
 
     if (CurrentProtocolRecord == NULL) {
       DEBUG ((DEBUG_ERROR, "%a: Fail to allocate memory to store the Protocol Record Data \n", __FUNCTION__));
+      if (RfSHostname != NULL) {
+        FreePool (RfSHostname);
+      }
+
       return EFI_OUT_OF_RESOURCES;
     }
 
@@ -660,6 +680,9 @@ RedfishPlatformHostInterfaceProtocolData (
     ProtocolData->RedfishServiceHostnameLength = RfSHostnameLength;
     if (RfSHostnameLength) {
       AsciiStrCpyS ((CHAR8 *)ProtocolData->RedfishServiceHostname, RfSHostnameLength, RfSHostname);
+    }
+
+    if (RfSHostname != NULL) {
       FreePool (RfSHostname);
     }
 
@@ -700,6 +723,7 @@ RedfishPlatformHostInterfaceSerialNumber (
 
   if (Status != EFI_SUCCESS) {
     DEBUG ((DEBUG_ERROR, "%a: Fail to retrieve serial number.\n", __FUNCTION__));
+    FreePool (SerialNum);
     return Status;
   }
 

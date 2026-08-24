@@ -63,7 +63,7 @@ EfiUsbNicProtocolIsReady (
 
 STATIC EFI_SYSTEM_TABLE              mHostInterfaceSystemTable;
 STATIC EFI_CONFIGURATION_TABLE       mHostInterfaceConfigurationTable;
-STATIC SMBIOS_TABLE_ENTRY_POINT      mSmbiosTableEntryPoint;
+STATIC SMBIOS_TABLE_3_0_ENTRY_POINT  mSmbiosTableEntryPoint;
 STATIC TEST_SMBIOS_TYPE38_RECORD     mType38Record;
 STATIC NVIDIA_USB_NIC_INFO_PROTOCOL  mUsbNicInfoProtocol;
 STATIC EFI_MAC_ADDRESS               mUsbNicMacAddress;
@@ -202,12 +202,11 @@ InstallTestSmbiosType38Table (
   mType38Record.Type38.Hdr.Handle    = Type38Handle;
   mType38Record.Type38.InterfaceType = IPMIDeviceInfoInterfaceTypeSSIF;
 
-  mSmbiosTableEntryPoint.TableAddress =
-    (UINT32)(UINTN)&mType38Record;
-  mSmbiosTableEntryPoint.TableLength =
-    sizeof (mType38Record);
+  mSmbiosTableEntryPoint.EntryPointLength = sizeof (mSmbiosTableEntryPoint);
+  mSmbiosTableEntryPoint.TableAddress     = (UINT64)(UINTN)&mType38Record;
+  mSmbiosTableEntryPoint.TableMaximumSize = sizeof (mType38Record);
 
-  mHostInterfaceConfigurationTable.VendorGuid    = gEfiSmbiosTableGuid;
+  mHostInterfaceConfigurationTable.VendorGuid    = gEfiSmbios3TableGuid;
   mHostInterfaceConfigurationTable.VendorTable   = &mSmbiosTableEntryPoint;
   mHostInterfaceSystemTable.NumberOfTableEntries = 1;
   mHostInterfaceSystemTable.ConfigurationTable   =
