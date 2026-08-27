@@ -2,7 +2,7 @@
 
   SMMUv3 Driver data structures and definitions
 
-  SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -370,7 +370,7 @@ typedef struct {
   EFI_PHYSICAL_ADDRESS                 SteS2TtbBaseAddresses;
   VOID                                 *DeviceTreeBase;
   INT32                                NodeOffset;
-  EFI_EVENT                            ReadyToBootEvent;
+  EFI_EVENT                            ExitBootServicesEvent;
   NVIDIA_SMMUV3_CONTROLLER_PROTOCOL    SmmuV3ControllerProtocol;
 } SMMU_V3_CONTROLLER_PRIVATE_DATA;
 

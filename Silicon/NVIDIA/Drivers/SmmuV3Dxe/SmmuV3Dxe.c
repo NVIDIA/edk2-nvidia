@@ -2,7 +2,7 @@
 
   SMMUv3 Driver
 
-  SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -2289,7 +2289,7 @@ SetAttributeSmmuV3 (
     return EFI_INVALID_PARAMETER;
   }
 
-  if (Private->ReadyToBootEvent == NULL) {
+  if (Private->ExitBootServicesEvent == NULL) {
     return EFI_SUCCESS;
   }
 
@@ -2399,7 +2399,63 @@ SetAttributeSmmuV3 (
 }
 
 /**
+  Disable the SMMUv3 command and event queues.
+
+  ResetSmmuV3Controller() clears CR0.SMMUEN only, so the queue enables are
+  cleared separately.
+
+  @param[in]  Private       Pointer to the SMMU_V3_CONTROLLER_PRIVATE_DATA instance.
+
+  @retval EFI_SUCCESS             Both queues were disabled.
+  @retval EFI_INVALID_PARAMETER   Private is NULL.
+  @retval EFI_TIMEOUT             Timed out waiting for CR0ACK.
+
+**/
+STATIC
+EFI_STATUS
+DisableSmmuV3Queues (
+  IN  SMMU_V3_CONTROLLER_PRIVATE_DATA  *Private
+  )
+{
+  if (Private == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  MmioBitFieldWrite32 (
+    Private->BaseAddress + SMMU_V3_CR0_OFFSET,
+    SMMU_V3_CMDQEN_BIT,
+    SMMU_V3_CMDQEN_BIT,
+    SMMU_V3_Q_DISABLE
+    );
+
+  gBS->Stall (10000);
+  if (((MmioRead32 (Private->BaseAddress + SMMU_V3_CR0ACK_OFFSET) >> SMMU_V3_CR0ACK_CMDQEN_SHIFT) & SMMU_V3_CR0ACK_CMDQEN_MASK) != SMMU_V3_Q_DISABLE) {
+    DEBUG ((DEBUG_ERROR, "%a: Unable to disable command queue 0x%lx\n", __FUNCTION__, Private->BaseAddress));
+    return EFI_TIMEOUT;
+  }
+
+  MmioBitFieldWrite32 (
+    Private->BaseAddress + SMMU_V3_CR0_OFFSET,
+    SMMU_V3_EVTQEN_BIT,
+    SMMU_V3_EVTQEN_BIT,
+    SMMU_V3_Q_DISABLE
+    );
+
+  gBS->Stall (10000);
+  if (((MmioRead32 (Private->BaseAddress + SMMU_V3_CR0ACK_OFFSET) >> SMMU_V3_CR0ACK_EVTQEN_SHIFT) & SMMU_V3_CR0ACK_EVTQEN_MASK) != SMMU_V3_Q_DISABLE) {
+    DEBUG ((DEBUG_ERROR, "%a: Unable to disable event queue 0x%lx\n", __FUNCTION__, Private->BaseAddress));
+    return EFI_TIMEOUT;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
   Exit Boot Services Event notification handler.
+
+  Leave the controller in global bypass with translation disabled so DMA passes
+  through until the OS reprograms the SMMU. Queue and table memory is not freed
+  here because the memory services must not be used at ExitBootServices.
 
   @param[in]  Event     Event whose notification function is being invoked.
   @param[in]  Context   Pointer to the notification function's context.
@@ -2407,11 +2463,12 @@ SetAttributeSmmuV3 (
 **/
 VOID
 EFIAPI
-OnReadyToBoot (
+OnExitBootServices (
   IN EFI_EVENT  Event,
   IN VOID       *Context
   )
 {
+  EFI_STATUS                       Status;
   SMMU_V3_CONTROLLER_PRIVATE_DATA  *Private;
 
   gBS->CloseEvent (Event);
@@ -2422,74 +2479,20 @@ OnReadyToBoot (
     return;
   }
 
-  Private->ReadyToBootEvent = NULL;
+  Private->ExitBootServicesEvent = NULL;
 
-  // Reset the controller into global bypass mode
-  ResetSmmuV3Controller (Private);
-
-  // Clear Stream Tables
-  MmioWrite64 (Private->BaseAddress + SMMU_V3_STRTAB_BASE_OFFSET, 0);
-  MmioWrite32 (Private->BaseAddress + SMMU_V3_STRTAB_BASE_CFG_OFFSET, 0);
-
-  if (Private->SteBase != 0) {
-    FreeAlignedPages ((VOID *)Private->SteBase, EFI_SIZE_TO_PAGES ((1 << Private->Features.StreamNBits) * SMMU_V3_STRTAB_ENTRY_SIZE));
-  }
-
-  // Invalidate cached configurations and TLBs
-  InvalidateCachedCfgsTlbs (Private);
-
-  // Disable Command Queue
-  MmioBitFieldWrite32 (
-    Private->BaseAddress + SMMU_V3_CR0_OFFSET,
-    SMMU_V3_CMDQEN_BIT,
-    SMMU_V3_CMDQEN_BIT,
-    SMMU_V3_Q_DISABLE
-    );
-
-  // Wait for the controller to disable command queue
-  gBS->Stall (10000);
-  if (((MmioRead32 (Private->BaseAddress + SMMU_V3_CR0ACK_OFFSET) >> SMMU_V3_CR0ACK_CMDQEN_SHIFT) & SMMU_V3_CR0ACK_CMDQEN_MASK) != SMMU_V3_Q_DISABLE) {
-    DEBUG ((DEBUG_ERROR, "%a: Unable to disable command queue 0x%lx\n", __FUNCTION__, Private->BaseAddress));
+  // Program GBPA bypass, then clear SMMUEN. Queues must be disabled only after
+  // SMMUEN is 0; clearing CMDQEN while translation is still on is UNPREDICTABLE.
+  Status = ResetSmmuV3Controller (Private);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to reset SMMU 0x%lx into global bypass - %r\n", __FUNCTION__, Private->BaseAddress, Status));
     return;
   }
 
-  if (Private->CmdQueue.QBase != 0) {
-    FreeAlignedPages ((VOID *)Private->CmdQueue.QBase, EFI_SIZE_TO_PAGES ((1 << Private->Features.CmdqEntriesLog2) * SMMU_V3_CMD_SIZE));
+  Status = DisableSmmuV3Queues (Private);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Failed to disable SMMU 0x%lx queues - %r\n", __FUNCTION__, Private->BaseAddress, Status));
   }
-
-  // Disable Event Queue
-  MmioBitFieldWrite32 (
-    Private->BaseAddress + SMMU_V3_CR0_OFFSET,
-    SMMU_V3_EVTQEN_BIT,
-    SMMU_V3_EVTQEN_BIT,
-    SMMU_V3_Q_DISABLE
-    );
-
-  // Wait for the controller to disable event queue
-  gBS->Stall (10000);
-  if (((MmioRead32 (Private->BaseAddress + SMMU_V3_CR0ACK_OFFSET) >> SMMU_V3_CR0ACK_EVTQEN_SHIFT) & SMMU_V3_CR0ACK_EVTQEN_MASK) != SMMU_V3_Q_DISABLE) {
-    DEBUG ((DEBUG_ERROR, "%a: Unable to disable event queue 0x%lx\n", __FUNCTION__, Private->BaseAddress));
-    return;
-  }
-
-  if (Private->EvtQueue.QBase != 0) {
-    FreeAlignedPages ((VOID *)Private->EvtQueue.QBase, EFI_SIZE_TO_PAGES ((1 << Private->Features.EvtqEntriesLog2) * SMMU_V3_EVT_RECORD_SIZE));
-  }
-
-  // Clear page tables
-
-  /*if (Private->SteS2TtbBaseAddresses != 0) {
-    SteCount = (1 << Private->Features.StreamNBits);
-    for (Index = 0; Index < SteCount; Index++) {
-      SteS2TtbAddr = (UINT64 *)Private->SteS2TtbBaseAddresses + Index;
-      if (*SteS2TtbAddr != 0) {
-        FreePageTable (SMMU_V3_PAGE_TABLE_START_LEVEL, (UINT64 *)*SteS2TtbAddr);
-        *SteS2TtbAddr = 0;
-      }
-    }
-
-    //FreePages ((VOID *)Private->SteS2TtbBaseAddresses, EFI_SIZE_TO_PAGES ((1 << Private->Features.StreamNBits) * sizeof (EFI_PHYSICAL_ADDRESS)));
-  }*/
 }
 
 /**
@@ -2520,8 +2523,8 @@ Smmuv3Cleanup (
     FreeAlignedPages ((VOID *)Private->SteBase, EFI_SIZE_TO_PAGES ((1 << Private->Features.StreamNBits) * SMMU_V3_STRTAB_ENTRY_SIZE));
   }
 
-  if (Private->ReadyToBootEvent != NULL) {
-    gBS->CloseEvent (Private->ReadyToBootEvent);
+  if (Private->ExitBootServicesEvent != NULL) {
+    gBS->CloseEvent (Private->ExitBootServicesEvent);
   }
 
   FreePool (Private);
@@ -2607,17 +2610,17 @@ DeviceDiscoveryNotify (
         goto Exit;
       }
 
-      // Create an event to notify when the system is ready to boot.
+      // Disable translation and set global bypass at ExitBootServices.
       Status = gBS->CreateEventEx (
                       EVT_NOTIFY_SIGNAL,
-                      TPL_NOTIFY,
-                      OnReadyToBoot,
+                      TPL_CALLBACK,
+                      OnExitBootServices,
                       Private,
-                      &gEfiEventReadyToBootGuid,
-                      &Private->ReadyToBootEvent
+                      &gEfiEventExitBootServicesGuid,
+                      &Private->ExitBootServicesEvent
                       );
       if (EFI_ERROR (Status)) {
-        DEBUG ((DEBUG_ERROR, "%a: Unable to install nvidia smmuv3 ready to boot event callback.\n", __FUNCTION__));
+        DEBUG ((DEBUG_ERROR, "%a: Unable to install nvidia smmuv3 ExitBootServices event callback.\n", __FUNCTION__));
         goto Exit;
       }
 

@@ -2,7 +2,7 @@
 #
 #  SMMUv3 Driver
 #
-#  SPDX-FileCopyrightText: Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+#  SPDX-FileCopyrightText: Copyright (c) 2025-2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -40,7 +40,7 @@
 
 [Guids]
   gNVIDIANonDiscoverableSmmuV3DeviceGuid
-  gEfiEventReadyToBootGuid
+  gEfiEventExitBootServicesGuid
 
 [Protocols]
   gNVIDIASmmuV3ProtocolGuid
