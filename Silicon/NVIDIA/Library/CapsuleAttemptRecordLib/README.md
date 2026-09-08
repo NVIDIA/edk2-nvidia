@@ -74,7 +74,10 @@ also returns `FALSE` without modifying the output buffer.
 `CapsuleAttemptRecordUpdateFmpDiagnostics` is used by `FmpTegraCheckImage` and
 `FmpTegraSetImage`. Its `CheckImage` argument distinguishes the producer. It
 forwards the failed image identity when known, raw `EFI_STATUS`, detailed
-NVIDIA last-attempt status, platform specification, and compatible TnSpec.
+NVIDIA last-attempt status, platform specification, and platform-compatible
+TnSpec. A CheckImage package-selection failure can also include the match
+classification, match counts, and a bounded list of rejected, fuse-compatible
+BUP-entry TnSpecs for the failed image.
 For the CheckImage producer, it also forwards the SHA-256 FMP image digest so
 that the driver can retain the identity for the active attempt and include it
 in the same persistent update as the FMP diagnostic. For the SetImage

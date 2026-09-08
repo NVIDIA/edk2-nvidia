@@ -76,36 +76,57 @@ CapsuleAttemptRecordStateConsume (
 
 EFI_STATUS
 CapsuleAttemptRecordStateUpdateDiagnostics (
-  IN OUT CAPSULE_ATTEMPT_RECORD_PROTOCOL_STATE  *State,
-  IN     BOOLEAN                                CheckImage,
-  IN     CONST CHAR16                           *FailedImage OPTIONAL,
-  IN     EFI_STATUS                             RawStatus,
-  IN     UINT32                                 NvidiaStatus,
-  IN     CONST CHAR8                            *PlatformSpec OPTIONAL,
-  IN     CONST CHAR8                            *TnSpec OPTIONAL,
-  IN     CONST UINT8                            *FmpImageDigest OPTIONAL,
-  IN     CONST UINT32                           *Completion OPTIONAL,
-  IN     CONST UINT32                           *TargetBootChain OPTIONAL
+  IN OUT CAPSULE_ATTEMPT_RECORD_PROTOCOL_STATE            *State,
+  IN     BOOLEAN                                          CheckImage,
+  IN     CONST CHAR16                                     *FailedImage OPTIONAL,
+  IN     EFI_STATUS                                       RawStatus,
+  IN     UINT32                                           NvidiaStatus,
+  IN     CONST CHAR8                                      *PlatformSpec OPTIONAL,
+  IN     CONST CHAR8                                      *PlatformCompatTnSpec OPTIONAL,
+  IN     CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  *PackageMatchInfo OPTIONAL,
+  IN     CONST UINT8                                      *FmpImageDigest OPTIONAL,
+  IN     CONST UINT32                                     *Completion OPTIONAL,
+  IN     CONST UINT32                                     *TargetBootChain OPTIONAL
   )
 {
   EFI_STATUS                          Status;
   CAPSULE_ATTEMPT_RECORD_DIAGNOSTICS  Diagnostics;
   CHAR8                               FailedImageAscii[CAPSULE_ATTEMPT_RECORD_IMAGE_NAME_MAX + 1];
   CHAR8                               PlatformSpecAscii[CAPSULE_ATTEMPT_RECORD_PLATFORM_SPEC_MAX + 1];
-  CHAR8                               TnSpecAscii[CAPSULE_ATTEMPT_RECORD_PLATFORM_SPEC_MAX + 1];
+  CHAR8                               PlatformCompatTnSpecAscii[CAPSULE_ATTEMPT_RECORD_PLATFORM_SPEC_MAX + 1];
+  UINT32                              Index;
 
   if ((State == NULL) ||
       ((FailedImage != NULL) &&
        (StrnLenS (FailedImage, ARRAY_SIZE (FailedImageAscii)) >= ARRAY_SIZE (FailedImageAscii))) ||
       ((PlatformSpec != NULL) &&
        (AsciiStrnLenS (PlatformSpec, sizeof (PlatformSpecAscii)) >= sizeof (PlatformSpecAscii))) ||
-      ((TnSpec != NULL) &&
-       (AsciiStrnLenS (TnSpec, sizeof (TnSpecAscii)) >= sizeof (TnSpecAscii))) ||
+      ((PlatformCompatTnSpec != NULL) &&
+       (AsciiStrnLenS (PlatformCompatTnSpec, sizeof (PlatformCompatTnSpecAscii)) >=
+        sizeof (PlatformCompatTnSpecAscii))) ||
+      ((PackageMatchInfo != NULL) &&
+       ((PackageMatchInfo->Result >= CapsuleAttemptRecordPackageMatchMax) ||
+        (PackageMatchInfo->StoredTnSpecCount > CAPSULE_ATTEMPT_RECORD_MAX_PACKAGE_TNSPECS) ||
+        (PackageMatchInfo->StoredTnSpecCount > PackageMatchInfo->TnSpecCandidateCount) ||
+        (PackageMatchInfo->TnSpecsTruncated &&
+         (PackageMatchInfo->TnSpecCandidateCount <= PackageMatchInfo->StoredTnSpecCount)))) ||
       ((Completion != NULL) && (*Completion > 100)) ||
       ((TargetBootChain != NULL) &&
        (CheckImage || (*TargetBootChain >= BOOT_CHAIN_COUNT))))
   {
     return EFI_INVALID_PARAMETER;
+  }
+
+  if (PackageMatchInfo != NULL) {
+    for (Index = 0; Index < PackageMatchInfo->StoredTnSpecCount; Index++) {
+      if (AsciiStrnLenS (
+            PackageMatchInfo->TnSpecs[Index],
+            CAPSULE_ATTEMPT_RECORD_PACKAGE_TNSPEC_SIZE
+            ) >= CAPSULE_ATTEMPT_RECORD_PACKAGE_TNSPEC_SIZE)
+      {
+        return EFI_INVALID_PARAMETER;
+      }
+    }
   }
 
   if (!State->AttemptActive) {
@@ -115,7 +136,7 @@ CapsuleAttemptRecordStateUpdateDiagnostics (
   ZeroMem (&Diagnostics, sizeof (Diagnostics));
   ZeroMem (FailedImageAscii, sizeof (FailedImageAscii));
   ZeroMem (PlatformSpecAscii, sizeof (PlatformSpecAscii));
-  ZeroMem (TnSpecAscii, sizeof (TnSpecAscii));
+  ZeroMem (PlatformCompatTnSpecAscii, sizeof (PlatformCompatTnSpecAscii));
 
   if (FailedImage != NULL) {
     Status = UnicodeStrToAsciiStrS (
@@ -132,8 +153,12 @@ CapsuleAttemptRecordStateUpdateDiagnostics (
     AsciiStrCpyS (PlatformSpecAscii, sizeof (PlatformSpecAscii), PlatformSpec);
   }
 
-  if (TnSpec != NULL) {
-    AsciiStrCpyS (TnSpecAscii, sizeof (TnSpecAscii), TnSpec);
+  if (PlatformCompatTnSpec != NULL) {
+    AsciiStrCpyS (
+      PlatformCompatTnSpecAscii,
+      sizeof (PlatformCompatTnSpecAscii),
+      PlatformCompatTnSpec
+      );
   }
 
   if (!State->FmpImageDigestValid && (FmpImageDigest != NULL)) {
@@ -151,7 +176,8 @@ CapsuleAttemptRecordStateUpdateDiagnostics (
   Diagnostics.RawStatus            = RawStatus;
   Diagnostics.NvidiaStatus         = NvidiaStatus;
   Diagnostics.PlatformSpec         = (PlatformSpecAscii[0] != '\0') ? PlatformSpecAscii : NULL;
-  Diagnostics.TnSpec               = (TnSpecAscii[0] != '\0') ? TnSpecAscii : NULL;
+  Diagnostics.PlatformCompatTnSpec = (PlatformCompatTnSpecAscii[0] != '\0') ? PlatformCompatTnSpecAscii : NULL;
+  Diagnostics.PackageMatchInfo     = PackageMatchInfo;
   Diagnostics.FmpImageDigest       = State->FmpImageDigestValid ? State->FmpImageDigest : NULL;
   Diagnostics.Completion           = (Completion != NULL) ? *Completion : 0;
   Diagnostics.CompletionValid      = (Completion != NULL);
@@ -160,11 +186,23 @@ CapsuleAttemptRecordStateUpdateDiagnostics (
 
   CopyMem (State->FailedImage, FailedImageAscii, sizeof (State->FailedImage));
   CopyMem (State->PlatformSpec, PlatformSpecAscii, sizeof (State->PlatformSpec));
-  CopyMem (State->TnSpec, TnSpecAscii, sizeof (State->TnSpec));
+  CopyMem (
+    State->PlatformCompatTnSpec,
+    PlatformCompatTnSpecAscii,
+    sizeof (State->PlatformCompatTnSpec)
+    );
+  ZeroMem (&State->PackageMatchInfo, sizeof (State->PackageMatchInfo));
+  if (PackageMatchInfo != NULL) {
+    CopyMem (&State->PackageMatchInfo, PackageMatchInfo, sizeof (State->PackageMatchInfo));
+  }
+
   CopyMem (&State->Diagnostics, &Diagnostics, sizeof (State->Diagnostics));
-  State->Diagnostics.FailedImage    = (State->FailedImage[0] != '\0') ? State->FailedImage : NULL;
-  State->Diagnostics.PlatformSpec   = (State->PlatformSpec[0] != '\0') ? State->PlatformSpec : NULL;
-  State->Diagnostics.TnSpec         = (State->TnSpec[0] != '\0') ? State->TnSpec : NULL;
+  State->Diagnostics.FailedImage          = (State->FailedImage[0] != '\0') ? State->FailedImage : NULL;
+  State->Diagnostics.PlatformSpec         = (State->PlatformSpec[0] != '\0') ? State->PlatformSpec : NULL;
+  State->Diagnostics.PlatformCompatTnSpec =
+    (State->PlatformCompatTnSpec[0] != '\0') ? State->PlatformCompatTnSpec : NULL;
+  State->Diagnostics.PackageMatchInfo =
+    (PackageMatchInfo != NULL) ? &State->PackageMatchInfo : NULL;
   State->Diagnostics.FmpImageDigest = State->FmpImageDigestValid ? State->FmpImageDigest : NULL;
   State->DiagnosticsValid           = TRUE;
 

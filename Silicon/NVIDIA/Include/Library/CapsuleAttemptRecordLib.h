@@ -76,7 +76,8 @@ CapsuleAttemptRecordCalculateFmpImageDigest (
   @param[in] RawStatus     Raw status returned by the failing operation.
   @param[in] NvidiaStatus  Detailed NVIDIA last-attempt status.
   @param[in] PlatformSpec  Tegra platform specification, or NULL.
-  @param[in] TnSpec        Compatible TnSpec, or NULL.
+  @param[in] PlatformCompatTnSpec  Platform compatible TnSpec, or NULL.
+  @param[in] PackageMatchInfo      BUP package-selection diagnostics, or NULL.
   @param[in] FmpImageDigest  SHA-256 digest of the FMP image, or NULL.
   @param[in] Completion    Current SetImage completion percentage, or NULL for
                            a producer that does not report completion.
@@ -94,15 +95,16 @@ CapsuleAttemptRecordCalculateFmpImageDigest (
 EFI_STATUS
 EFIAPI
 CapsuleAttemptRecordUpdateFmpDiagnostics (
-  IN BOOLEAN       CheckImage,
-  IN CONST CHAR16  *FailedImage OPTIONAL,
-  IN EFI_STATUS    RawStatus,
-  IN UINT32        NvidiaStatus,
-  IN CONST CHAR8   *PlatformSpec OPTIONAL,
-  IN CONST CHAR8   *TnSpec OPTIONAL,
-  IN CONST UINT8   *FmpImageDigest OPTIONAL,
-  IN CONST UINT32  *Completion OPTIONAL,
-  IN CONST UINT32  *TargetBootChain OPTIONAL
+  IN BOOLEAN                                          CheckImage,
+  IN CONST CHAR16                                     *FailedImage OPTIONAL,
+  IN EFI_STATUS                                       RawStatus,
+  IN UINT32                                           NvidiaStatus,
+  IN CONST CHAR8                                      *PlatformSpec OPTIONAL,
+  IN CONST CHAR8                                      *PlatformCompatTnSpec OPTIONAL,
+  IN CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  *PackageMatchInfo OPTIONAL,
+  IN CONST UINT8                                      *FmpImageDigest OPTIONAL,
+  IN CONST UINT32                                     *Completion OPTIONAL,
+  IN CONST UINT32                                     *TargetBootChain OPTIONAL
   );
 
 /**

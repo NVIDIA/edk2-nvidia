@@ -201,6 +201,11 @@
 
   Silicon/NVIDIA/Library/WildcardStringLib/UnitTest/WildcardStringLibGoogleTest.inf
 
+  Silicon/NVIDIA/Library/FwPackageLib/UnitTest/FwPackageLibGoogleTest.inf {
+    <LibraryClasses>
+      FwPackageLib|Silicon/NVIDIA/Library/FwPackageLib/FwPackageLib.inf
+  }
+
   Silicon/NVIDIA/Drivers/CapsuleAttemptRecordDxe/UnitTest/CapsuleAttemptRecordDxeInternalGoogleTest.inf
 
   #

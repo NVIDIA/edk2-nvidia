@@ -1017,14 +1017,99 @@ CapsuleAttemptRecordBuildPayload (
          (FdtSetPropString (Payload, Node, "nvidia,failed-image", Diagnostics->FailedImage) != 0)) ||
         ((Diagnostics->PlatformSpec != NULL) &&
          (FdtSetPropString (Payload, Node, "nvidia,platform-spec", Diagnostics->PlatformSpec) != 0)) ||
-        ((Diagnostics->TnSpec != NULL) &&
-         (FdtSetPropString (Payload, Node, "nvidia,tnspec", Diagnostics->TnSpec) != 0)) ||
+        ((Diagnostics->PlatformCompatTnSpec != NULL) &&
+         (FdtSetPropString (
+            Payload,
+            Node,
+            "nvidia,platform-compatible-tnspec",
+            Diagnostics->PlatformCompatTnSpec
+            ) != 0)) ||
         (Diagnostics->CompletionValid &&
          (FdtSetPropU32 (Payload, Node, "nvidia,completion-percent", Diagnostics->Completion) != 0)) ||
         (Diagnostics->TargetBootChainValid &&
          (FdtSetPropU32 (Payload, Node, "nvidia,target-boot-chain", Diagnostics->TargetBootChain) != 0)))
     {
       return EFI_BUFFER_TOO_SMALL;
+    }
+
+    if (Diagnostics->PackageMatchInfo != NULL) {
+      CONST CHAR8                                      *MatchResult;
+      CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  *MatchInfo;
+      CHAR8                                            PackageTnSpecs[
+                                                                      CAPSULE_ATTEMPT_RECORD_MAX_PACKAGE_TNSPECS *
+                                                                      CAPSULE_ATTEMPT_RECORD_PACKAGE_TNSPEC_SIZE
+      ];
+      UINTN  PackageTnSpecsSize;
+
+      MatchInfo = Diagnostics->PackageMatchInfo;
+      switch (MatchInfo->Result) {
+        case CapsuleAttemptRecordPackageMatchNameNotFound:
+          MatchResult = "name-not-found";
+          break;
+        case CapsuleAttemptRecordPackageMatchUpdateModeMismatch:
+          MatchResult = "update-mode-mismatch";
+          break;
+        case CapsuleAttemptRecordPackageMatchTnSpecMismatch:
+          MatchResult = "tnspec-mismatch";
+          break;
+        case CapsuleAttemptRecordPackageMatchTnSpecInvalid:
+          MatchResult = "tnspec-invalid";
+          break;
+        default:
+          return EFI_INVALID_PARAMETER;
+      }
+
+      if ((FdtSetPropString (Payload, Node, "nvidia,package-match-result", MatchResult) != 0) ||
+          (FdtSetPropU32 (
+             Payload,
+             Node,
+             "nvidia,package-name-match-count",
+             MatchInfo->NameMatchCount
+             ) != 0) ||
+          (FdtSetPropU32 (
+             Payload,
+             Node,
+             "nvidia,package-mode-match-count",
+             MatchInfo->ModeMatchCount
+             ) != 0) ||
+          (FdtSetPropU32 (
+             Payload,
+             Node,
+             "nvidia,package-tnspec-count",
+             MatchInfo->TnSpecCandidateCount
+             ) != 0))
+      {
+        return EFI_BUFFER_TOO_SMALL;
+      }
+
+      PackageTnSpecsSize = 0;
+      for (Index = 0; Index < MatchInfo->StoredTnSpecCount; Index++) {
+        UINTN  TnSpecSize;
+
+        TnSpecSize = AsciiStrSize (MatchInfo->TnSpecs[Index]);
+        CopyMem (&PackageTnSpecs[PackageTnSpecsSize], MatchInfo->TnSpecs[Index], TnSpecSize);
+        PackageTnSpecsSize += TnSpecSize;
+      }
+
+      if (((PackageTnSpecsSize > 0) &&
+           (FdtSetProp (
+              Payload,
+              Node,
+              "nvidia,package-tnspecs",
+              PackageTnSpecs,
+              (UINT32)PackageTnSpecsSize
+              ) != 0)) ||
+          (MatchInfo->TnSpecsTruncated &&
+           (FdtSetProp (
+              Payload,
+              Node,
+              "nvidia,package-tnspecs-truncated",
+              NULL,
+              0
+              ) != 0)))
+      {
+        return EFI_BUFFER_TOO_SMALL;
+      }
     }
   }
 

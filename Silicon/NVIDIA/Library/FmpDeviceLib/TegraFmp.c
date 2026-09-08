@@ -76,6 +76,9 @@ enum {
   LAS_ERROR_SET_INACTIVE_BOOT_CHAIN_BAD_FAILED,
   LAS_ERROR_SET_INACTIVE_BOOT_CHAIN_GOOD_FAILED,
   LAS_ERROR_UPDATE_BCT_BACKUP_PARTITION_FAILED,
+  LAS_ERROR_IMAGE_UPDATE_MODE_MISMATCH,
+  LAS_ERROR_IMAGE_TNSPEC_MISMATCH,
+  LAS_ERROR_IMAGE_TNSPEC_INVALID,
 };
 
 // special images that are not processed in the main loop
@@ -135,22 +138,63 @@ STATIC EFI_HANDLE                                     mImageHandle          = NU
 STATIC
 VOID
 RecordFmpDiagnostic (
-  IN BOOLEAN       CheckImage,
-  IN CONST CHAR16  *FailedImage OPTIONAL,
-  IN EFI_STATUS    RawStatus,
-  IN UINT32        NvidiaStatus,
-  IN CONST VOID    *FmpImage OPTIONAL,
-  IN UINTN         FmpImageSize,
-  IN CONST UINT32  *TargetBootChain OPTIONAL
+  IN BOOLEAN                            CheckImage,
+  IN CONST CHAR16                       *FailedImage OPTIONAL,
+  IN EFI_STATUS                         RawStatus,
+  IN UINT32                             NvidiaStatus,
+  IN CONST FW_PACKAGE_IMAGE_MATCH_INFO  *PackageMatchInfo OPTIONAL,
+  IN CONST VOID                         *FmpImage OPTIONAL,
+  IN UINTN                              FmpImageSize,
+  IN CONST UINT32                       *TargetBootChain OPTIONAL
   )
 {
-  EFI_STATUS    Status;
-  UINT8         FmpImageDigest[CAPSULE_ATTEMPT_RECORD_SHA256_DIGEST_SIZE];
-  CONST UINT8   *FmpImageDigestPointer;
-  CONST UINT32  *CompletionPointer;
+  EFI_STATUS                                       Status;
+  UINT8                                            FmpImageDigest[CAPSULE_ATTEMPT_RECORD_SHA256_DIGEST_SIZE];
+  CONST UINT8                                      *FmpImageDigestPointer;
+  CONST UINT32                                     *CompletionPointer;
+  CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO        RecordMatchInfo;
+  CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  *RecordMatchInfoPointer;
+  UINT32                                           Index;
 
-  FmpImageDigestPointer = NULL;
-  CompletionPointer     = CheckImage ? NULL : &mLastDisplayedCompletion;
+  FmpImageDigestPointer  = NULL;
+  CompletionPointer      = CheckImage ? NULL : &mLastDisplayedCompletion;
+  RecordMatchInfoPointer = NULL;
+  if (PackageMatchInfo != NULL) {
+    ZeroMem (&RecordMatchInfo, sizeof (RecordMatchInfo));
+    switch (PackageMatchInfo->Result) {
+      case FwPackageImageMatchNameNotFound:
+        RecordMatchInfo.Result = CapsuleAttemptRecordPackageMatchNameNotFound;
+        break;
+      case FwPackageImageMatchUpdateModeMismatch:
+        RecordMatchInfo.Result = CapsuleAttemptRecordPackageMatchUpdateModeMismatch;
+        break;
+      case FwPackageImageMatchTnSpecMismatch:
+        RecordMatchInfo.Result = CapsuleAttemptRecordPackageMatchTnSpecMismatch;
+        break;
+      case FwPackageImageMatchTnSpecInvalid:
+        RecordMatchInfo.Result = CapsuleAttemptRecordPackageMatchTnSpecInvalid;
+        break;
+      default:
+        ASSERT (FALSE);
+        return;
+    }
+
+    RecordMatchInfo.NameMatchCount       = PackageMatchInfo->NameMatchCount;
+    RecordMatchInfo.ModeMatchCount       = PackageMatchInfo->ModeMatchCount;
+    RecordMatchInfo.TnSpecCandidateCount = PackageMatchInfo->TnSpecCandidateCount;
+    RecordMatchInfo.StoredTnSpecCount    = PackageMatchInfo->StoredTnSpecCount;
+    RecordMatchInfo.TnSpecsTruncated     = PackageMatchInfo->TnSpecsTruncated;
+    for (Index = 0; Index < PackageMatchInfo->StoredTnSpecCount; Index++) {
+      AsciiStrCpyS (
+        RecordMatchInfo.TnSpecs[Index],
+        sizeof (RecordMatchInfo.TnSpecs[Index]),
+        PackageMatchInfo->TnSpecs[Index]
+        );
+    }
+
+    RecordMatchInfoPointer = &RecordMatchInfo;
+  }
+
   if (CheckImage &&
       CapsuleAttemptRecordCalculateFmpImageDigest (
         FmpImage,
@@ -168,6 +212,7 @@ RecordFmpDiagnostic (
              NvidiaStatus,
              mPlatformSpec,
              mPlatformCompatSpec,
+             RecordMatchInfoPointer,
              FmpImageDigestPointer,
              CompletionPointer,
              TargetBootChain
@@ -575,10 +620,11 @@ GetPackageImageName (
 STATIC
 EFI_STATUS
 EFIAPI
-GetPackageImageIndex (
-  IN  CONST FW_PACKAGE_HEADER  *Header,
-  IN  CONST CHAR16             *Name,
-  OUT UINTN                    *ImageIndex
+GetPackageImageIndexWithMatchInfo (
+  IN  CONST FW_PACKAGE_HEADER      *Header,
+  IN  CONST CHAR16                 *Name,
+  OUT UINTN                        *ImageIndex,
+  OUT FW_PACKAGE_IMAGE_MATCH_INFO  *MatchInfo OPTIONAL
   )
 {
   EFI_STATUS    Status;
@@ -591,10 +637,23 @@ GetPackageImageIndex (
                    mIsProductionFused,
                    mPlatformCompatSpec,
                    mPlatformSpec,
-                   ImageIndex
+                   ImageIndex,
+                   MatchInfo
                    );
 
   return Status;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+GetPackageImageIndex (
+  IN  CONST FW_PACKAGE_HEADER  *Header,
+  IN  CONST CHAR16             *Name,
+  OUT UINTN                    *ImageIndex
+  )
+{
+  return GetPackageImageIndexWithMatchInfo (Header, Name, ImageIndex, NULL);
 }
 
 STATIC
@@ -1600,18 +1659,20 @@ FmpTegraCheckImage (
   OUT UINT32      *LastAttemptStatus
   )
 {
-  CONST FW_PACKAGE_HEADER      *Header;
-  CONST CHAR16                 *ImageName;
-  EFI_STATUS                   Status;
-  EFI_STATUS                   ReturnStatus;
-  UINTN                        Index;
-  UINTN                        ImageCount;
-  NVIDIA_FW_IMAGE_PROTOCOL     **FwImageProtocolArray;
-  CONST FW_PACKAGE_IMAGE_INFO  *PkgImageInfo;
-  BOOLEAN                      Canceled;
-  NVIDIA_FW_IMAGE_PROTOCOL     *FwImageProtocol;
-  UINTN                        GptImageIndex;
-  BOOLEAN                      MinimalUpdate;
+  CONST FW_PACKAGE_HEADER            *Header;
+  CONST CHAR16                       *ImageName;
+  EFI_STATUS                         Status;
+  EFI_STATUS                         ReturnStatus;
+  UINTN                              Index;
+  UINTN                              ImageCount;
+  NVIDIA_FW_IMAGE_PROTOCOL           **FwImageProtocolArray;
+  CONST FW_PACKAGE_IMAGE_INFO        *PkgImageInfo;
+  FW_PACKAGE_IMAGE_MATCH_INFO        MatchInfo;
+  CONST FW_PACKAGE_IMAGE_MATCH_INFO  *FailedMatchInfo;
+  BOOLEAN                            Canceled;
+  NVIDIA_FW_IMAGE_PROTOCOL           *FwImageProtocol;
+  UINTN                              GptImageIndex;
+  BOOLEAN                            MinimalUpdate;
 
   DEBUG ((
     DEBUG_INFO,
@@ -1628,6 +1689,7 @@ FmpTegraCheckImage (
   *ImageUpdatable = IMAGE_UPDATABLE_INVALID;
   ImageName       = NULL;
   ReturnStatus    = EFI_ABORTED;
+  FailedMatchInfo = NULL;
 
   if (Image == NULL) {
     *LastAttemptStatus = LAS_ERROR_BAD_IMAGE_POINTER;
@@ -1732,17 +1794,34 @@ FmpTegraCheckImage (
     FwImageProtocol = FwImageProtocolArray[Index];
     ImageName       = FwImageProtocol->ImageName;
 
-    Status = GetPackageImageIndex (
+    Status = GetPackageImageIndexWithMatchInfo (
                Header,
                ImageName,
-               &PkgImageIndex
+               &PkgImageIndex,
+               &MatchInfo
                );
     if (EFI_ERROR (Status)) {
       DEBUG ((DEBUG_INFO, "%a: No image for partition %s: %r\n", __FUNCTION__, ImageName, Status));
 
       if (!MinimalUpdate && NameIsInList (ImageName, mFwImagesRequired)) {
-        DEBUG ((DEBUG_ERROR, "%a: Missing required image for partition %s: %r\n", __FUNCTION__, ImageName, Status));
-        *LastAttemptStatus = LAS_ERROR_IMAGE_NOT_IN_PACKAGE;
+        DEBUG ((DEBUG_ERROR, "%a: Missing required image for partition %s (%u): %r\n", __FUNCTION__, ImageName, MatchInfo.Result, Status));
+        switch (MatchInfo.Result) {
+          case FwPackageImageMatchUpdateModeMismatch:
+            *LastAttemptStatus = LAS_ERROR_IMAGE_UPDATE_MODE_MISMATCH;
+            break;
+          case FwPackageImageMatchTnSpecMismatch:
+            *LastAttemptStatus = LAS_ERROR_IMAGE_TNSPEC_MISMATCH;
+            break;
+          case FwPackageImageMatchTnSpecInvalid:
+            *LastAttemptStatus = LAS_ERROR_IMAGE_TNSPEC_INVALID;
+            break;
+          case FwPackageImageMatchNameNotFound:
+          default:
+            *LastAttemptStatus = LAS_ERROR_IMAGE_NOT_IN_PACKAGE;
+            break;
+        }
+
+        FailedMatchInfo = &MatchInfo;
         goto Error;
       }
 
@@ -1815,6 +1894,7 @@ FmpTegraCheckImage (
     NULL,
     EFI_SUCCESS,
     *LastAttemptStatus,
+    NULL,
     Image,
     ImageSize,
     NULL
@@ -1828,6 +1908,7 @@ Error:
     ImageName,
     Status,
     *LastAttemptStatus,
+    FailedMatchInfo,
     Image,
     ImageSize,
     NULL
@@ -2050,6 +2131,7 @@ Done:
     NULL,
     EFI_SUCCESS,
     *LastAttemptStatus,
+    NULL,
     Image,
     ImageSize,
     TargetBootChainValid ? &TargetBootChain : NULL
@@ -2064,6 +2146,7 @@ Error:
     FailedImage,
     Status,
     *LastAttemptStatus,
+    NULL,
     Image,
     ImageSize,
     TargetBootChainValid ? &TargetBootChain : NULL

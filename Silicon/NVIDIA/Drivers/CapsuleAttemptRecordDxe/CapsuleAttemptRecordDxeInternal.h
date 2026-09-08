@@ -126,17 +126,18 @@ typedef enum {
 } CAPSULE_ATTEMPT_RECORD_PRODUCER;
 
 typedef struct {
-  CAPSULE_ATTEMPT_RECORD_PRODUCER    Producer;
-  CONST CHAR8                        *FailedImage;
-  EFI_STATUS                         RawStatus;
-  UINT32                             NvidiaStatus;
-  CONST CHAR8                        *PlatformSpec;
-  CONST CHAR8                        *TnSpec;
-  CONST UINT8                        *FmpImageDigest;
-  UINT32                             Completion;
-  BOOLEAN                            CompletionValid;
-  UINT32                             TargetBootChain;
-  BOOLEAN                            TargetBootChainValid;
+  CAPSULE_ATTEMPT_RECORD_PRODUCER                    Producer;
+  CONST CHAR8                                        *FailedImage;
+  EFI_STATUS                                         RawStatus;
+  UINT32                                             NvidiaStatus;
+  CONST CHAR8                                        *PlatformSpec;
+  CONST CHAR8                                        *PlatformCompatTnSpec;
+  CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO    *PackageMatchInfo;
+  CONST UINT8                                        *FmpImageDigest;
+  UINT32                                             Completion;
+  BOOLEAN                                            CompletionValid;
+  UINT32                                             TargetBootChain;
+  BOOLEAN                                            TargetBootChainValid;
 } CAPSULE_ATTEMPT_RECORD_DIAGNOSTICS;
 
 EFI_STATUS

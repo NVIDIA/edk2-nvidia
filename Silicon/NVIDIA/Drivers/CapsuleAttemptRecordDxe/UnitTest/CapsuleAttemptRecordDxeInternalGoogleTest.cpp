@@ -614,22 +614,24 @@ TEST_F (CapsuleAttemptRecordDxeInternalTest, RejectsUnrepresentableTimeZoneBound
 }
 
 TEST_F (CapsuleAttemptRecordDxeInternalTest, BuildsFmpDiagnosticsAndPlatformIdentity) {
-  UINT8                               Payload[4096];
-  UINT32                              PayloadLength;
-  CAPSULE_ATTEMPT_RECORD_LIFECYCLE    Lifecycle;
-  CAPSULE_ATTEMPT_RECORD_DIAGNOSTICS  Diagnostics;
-  CONST CHAR8                         *Value;
-  CONST VOID                          *StatusValue;
-  CONST VOID                          *DigestValue;
-  CONST VOID                          *CompletionValue;
-  CONST VOID                          *BootChainValue;
-  UINT64                              RawStatus;
-  UINT32                              Completion;
-  UINT32                              BootChain;
-  UINT8                               Digest[CAPSULE_ATTEMPT_RECORD_SHA256_DIGEST_SIZE];
-  INT32                               Node;
-  INT32                               Length;
-  UINTN                               Index;
+  UINT8                                      Payload[4096];
+  UINT32                                     PayloadLength;
+  CAPSULE_ATTEMPT_RECORD_LIFECYCLE           Lifecycle;
+  CAPSULE_ATTEMPT_RECORD_DIAGNOSTICS         Diagnostics;
+  CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  PackageMatchInfo;
+  CONST CHAR8                                *Value;
+  CONST VOID                                 *StatusValue;
+  CONST VOID                                 *DigestValue;
+  CONST VOID                                 *CompletionValue;
+  CONST VOID                                 *BootChainValue;
+  CONST VOID                                 *CountValue;
+  UINT64                                     RawStatus;
+  UINT32                                     Completion;
+  UINT32                                     BootChain;
+  UINT8                                      Digest[CAPSULE_ATTEMPT_RECORD_SHA256_DIGEST_SIZE];
+  INT32                                      Node;
+  INT32                                      Length;
+  UINTN                                      Index;
 
   ZeroMem (&Lifecycle, sizeof (Lifecycle));
   Lifecycle.AttemptId            = 7;
@@ -644,11 +646,28 @@ TEST_F (CapsuleAttemptRecordDxeInternalTest, BuildsFmpDiagnosticsAndPlatformIden
   Diagnostics.RawStatus            = EFI_DEVICE_ERROR;
   Diagnostics.NvidiaStatus         = 0x100c;
   Diagnostics.PlatformSpec         = "3701-0000-0000-A.0-1-2-jetson-agx-orin-devkit-";
-  Diagnostics.TnSpec               = "3701-300-0000--1--jetson-agx-orin-devkit-";
+  Diagnostics.PlatformCompatTnSpec = "3701-300-0000--1--jetson-agx-orin-devkit-";
   Diagnostics.Completion           = 47;
   Diagnostics.CompletionValid      = TRUE;
   Diagnostics.TargetBootChain      = 1;
   Diagnostics.TargetBootChainValid = TRUE;
+  ZeroMem (&PackageMatchInfo, sizeof (PackageMatchInfo));
+  PackageMatchInfo.Result               = CapsuleAttemptRecordPackageMatchTnSpecMismatch;
+  PackageMatchInfo.NameMatchCount       = 3;
+  PackageMatchInfo.ModeMatchCount       = 2;
+  PackageMatchInfo.TnSpecCandidateCount = 2;
+  PackageMatchInfo.StoredTnSpecCount    = 2;
+  AsciiStrCpyS (
+    PackageMatchInfo.TnSpecs[0],
+    sizeof (PackageMatchInfo.TnSpecs[0]),
+    "3767-0000-0-0-android"
+    );
+  AsciiStrCpyS (
+    PackageMatchInfo.TnSpecs[1],
+    sizeof (PackageMatchInfo.TnSpecs[1]),
+    "3767-0000-0-1-android"
+    );
+  Diagnostics.PackageMatchInfo = &PackageMatchInfo;
   for (Index = 0; Index < sizeof (Digest); Index++) {
     Digest[Index] = (UINT8)Index;
   }
@@ -675,9 +694,25 @@ TEST_F (CapsuleAttemptRecordDxeInternalTest, BuildsFmpDiagnosticsAndPlatformIden
   Value = (CONST CHAR8 *)FdtGetProp (Payload, Node, "nvidia,platform-spec", &Length);
   ASSERT_NE (nullptr, Value);
   EXPECT_STREQ (Diagnostics.PlatformSpec, Value);
-  Value = (CONST CHAR8 *)FdtGetProp (Payload, Node, "nvidia,tnspec", &Length);
+  Value = (CONST CHAR8 *)FdtGetProp (Payload, Node, "nvidia,platform-compatible-tnspec", &Length);
   ASSERT_NE (nullptr, Value);
-  EXPECT_STREQ (Diagnostics.TnSpec, Value);
+  EXPECT_STREQ (Diagnostics.PlatformCompatTnSpec, Value);
+  Value = (CONST CHAR8 *)FdtGetProp (Payload, Node, "nvidia,package-match-result", &Length);
+  ASSERT_NE (nullptr, Value);
+  EXPECT_STREQ ("tnspec-mismatch", Value);
+  Value = (CONST CHAR8 *)FdtGetProp (Payload, Node, "nvidia,package-tnspecs", &Length);
+  ASSERT_NE (nullptr, Value);
+  EXPECT_EQ (
+    (INT32)(AsciiStrSize (PackageMatchInfo.TnSpecs[0]) + AsciiStrSize (PackageMatchInfo.TnSpecs[1])),
+    Length
+    );
+  EXPECT_STREQ (PackageMatchInfo.TnSpecs[0], Value);
+  EXPECT_STREQ (PackageMatchInfo.TnSpecs[1], Value + AsciiStrSize (Value));
+  CountValue = FdtGetProp (Payload, Node, "nvidia,package-tnspec-count", &Length);
+  ASSERT_NE (nullptr, CountValue);
+  ASSERT_EQ ((INT32)sizeof (UINT32), Length);
+  CopyMem (&Completion, CountValue, sizeof (Completion));
+  EXPECT_EQ (PackageMatchInfo.TnSpecCandidateCount, Fdt32ToCpu (Completion));
   StatusValue = FdtGetProp (Payload, Node, "nvidia,efi-status", &Length);
   ASSERT_NE (nullptr, StatusValue);
   ASSERT_EQ ((INT32)sizeof (RawStatus), Length);

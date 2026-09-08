@@ -83,8 +83,12 @@ attempt ID.
 This operation records information from the actual Tegra FMP validation and
 application paths. Its `CheckImage` argument distinguishes the producer. Each
 request identifies the failed image when known, the raw `EFI_STATUS`, the
-detailed NVIDIA last-attempt status, `TegraPlatformSpec`, and the compatible
-TnSpec. A SetImage completion update also includes the target boot chain after
+detailed NVIDIA last-attempt status, `TegraPlatformSpec`, and
+`TegraPlatformCompatSpec`. A CheckImage failure during BUP image selection also
+records whether no name matched, the update mode was incompatible, TnSpec
+matching failed, or a candidate TnSpec was malformed. For a TnSpec failure, it
+records up to three TnSpecs from same-name, fuse-compatible BUP entries. A
+SetImage completion update also includes the target boot chain after
 the FMP update path has selected one; CheckImage updates do not include a
 target chain. The driver commits a replacement `in-progress` record
 immediately, using the active
@@ -249,7 +253,14 @@ The current payload is a standalone DTB with this schema:
         nvidia,efi-status = /bits/ 64 <...>;
         nvidia,nvidia-status = <...>;
         nvidia,platform-spec = "...";
-        nvidia,tnspec = "...";
+        nvidia,platform-compatible-tnspec = "...";
+        nvidia,package-match-result = "tnspec-mismatch";
+        nvidia,package-name-match-count = <3>;
+        nvidia,package-mode-match-count = <2>;
+        nvidia,package-tnspec-count = <2>;
+        nvidia,package-tnspecs = "...", "...";
+        // Present only when more than three relevant candidates exist.
+        nvidia,package-tnspecs-truncated;
         nvidia,completion-percent = <47>;
         nvidia,target-boot-chain = <1>;
     };
@@ -328,10 +339,20 @@ driver retains the first digest for the active attempt and includes it in the
 existing diagnostic record replacement and subsequent completed record;
 calculating the digest does not add another persistent-record update.
 
-`nvidia,platform-spec` contains `TegraPlatformSpec`, and `nvidia,tnspec`
-contains `TegraPlatformCompatSpec`, the compatible TnSpec used for capsule
-image selection. Either property is omitted if its source value is not
-available.
+`nvidia,platform-spec` contains `TegraPlatformSpec`, and
+`nvidia,platform-compatible-tnspec` contains `TegraPlatformCompatSpec`. Either
+property is omitted if its source value is not available.
+
+For a failed required-image lookup, `nvidia,package-match-result` is
+`name-not-found`, `update-mode-mismatch`, `tnspec-mismatch`, or
+`tnspec-invalid`. The name and mode counts describe how many BUP entries passed
+each filter. `nvidia,package-tnspec-count` is the total number of same-name,
+fuse-compatible candidates rejected by TnSpec matching.
+`nvidia,package-tnspecs` is a DT string list containing the first three such
+`FW_PACKAGE_IMAGE_INFO.TnSpec` values in package order. If additional values
+were omitted, `nvidia,package-tnspecs-truncated` is present. The list is omitted
+for name and update-mode failures and is not intended to describe unrelated BUP
+images.
 
 The firmware-class GUID is stored as a lowercase canonical string. Firmware
 version is always copied from the descriptor. Lowest-supported firmware version

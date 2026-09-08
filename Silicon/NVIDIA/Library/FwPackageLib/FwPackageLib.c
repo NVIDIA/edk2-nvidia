@@ -2,13 +2,14 @@
 
   FwPackageLib - Firmware update package support library
 
-  Copyright (c) 2021-2023 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
 **/
 
 #include <Library/BaseLib.h>
+#include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/FwPackageLib.h>
 #include <Library/PrintLib.h>
@@ -205,7 +206,8 @@ FwPackageGetImageIndex (
   IN  BOOLEAN IsProductionFused,
   IN  CONST CHAR8 *CompatSpec, OPTIONAL
   IN  CONST CHAR8 *FullSpec, OPTIONAL
-  OUT UINTN       *ImageIndex
+  OUT UINTN       *ImageIndex,
+  OUT FW_PACKAGE_IMAGE_MATCH_INFO  *MatchInfo OPTIONAL
   )
 {
   UINTN                        Index;
@@ -214,6 +216,11 @@ FwPackageGetImageIndex (
   EFI_STATUS                   Status;
   CONST FW_PACKAGE_IMAGE_INFO  *FoundImageInfo;
 
+  if (MatchInfo != NULL) {
+    ZeroMem (MatchInfo, sizeof (*MatchInfo));
+    MatchInfo->Result = FwPackageImageMatchNameNotFound;
+  }
+
   Found = FALSE;
   AsciiSPrintUnicodeFormat (AsciiName, sizeof (AsciiName), Name);
   for (Index = 0; Index < Header->ImageCount; Index++) {
@@ -221,6 +228,13 @@ FwPackageGetImageIndex (
 
     ImageInfo = FwPackageImageInfoPtr (Header, Index);
     if (AsciiStrnCmp (AsciiName, ImageInfo->Name, sizeof (AsciiName)) == 0) {
+      if (MatchInfo != NULL) {
+        MatchInfo->NameMatchCount++;
+        if (MatchInfo->ModeMatchCount == 0) {
+          MatchInfo->Result = FwPackageImageMatchUpdateModeMismatch;
+        }
+      }
+
       if (!FwPackageUpdateModeIsOk (ImageInfo, IsProductionFused)) {
         DEBUG ((
           DEBUG_INFO,
@@ -232,6 +246,10 @@ FwPackageGetImageIndex (
         continue;
       }
 
+      if (MatchInfo != NULL) {
+        MatchInfo->ModeMatchCount++;
+      }
+
       if (AsciiStrLen (ImageInfo->TnSpec) > 0) {
         if (FullSpec != NULL) {
           Status = FwPackageCheckTnSpec (FullSpec, ImageInfo->TnSpec);
@@ -240,6 +258,10 @@ FwPackageGetImageIndex (
             Found          = TRUE;
             *ImageIndex    = Index;
             FoundImageInfo = ImageInfo;
+            if (MatchInfo != NULL) {
+              MatchInfo->Result = FwPackageImageMatchSuccess;
+            }
+
             break;
           }
         }
@@ -248,6 +270,26 @@ FwPackageGetImageIndex (
           Status = FwPackageCheckTnSpec (CompatSpec, ImageInfo->TnSpec);
           DEBUG ((DEBUG_INFO, "%a:  %a / %a: %r\n", __FUNCTION__, CompatSpec, ImageInfo->TnSpec, Status));
           if (EFI_ERROR (Status)) {
+            if (MatchInfo != NULL) {
+              MatchInfo->TnSpecCandidateCount++;
+              if (MatchInfo->StoredTnSpecCount < FW_PACKAGE_MAX_DIAGNOSTIC_TNSPECS) {
+                AsciiStrCpyS (
+                  MatchInfo->TnSpecs[MatchInfo->StoredTnSpecCount],
+                  sizeof (MatchInfo->TnSpecs[MatchInfo->StoredTnSpecCount]),
+                  ImageInfo->TnSpec
+                  );
+                MatchInfo->StoredTnSpecCount++;
+              } else {
+                MatchInfo->TnSpecsTruncated = TRUE;
+              }
+
+              if (Status == EFI_NOT_FOUND) {
+                MatchInfo->Result = FwPackageImageMatchTnSpecMismatch;
+              } else if (MatchInfo->Result != FwPackageImageMatchTnSpecMismatch) {
+                MatchInfo->Result = FwPackageImageMatchTnSpecInvalid;
+              }
+            }
+
             continue;
           }
         }
@@ -257,6 +299,9 @@ FwPackageGetImageIndex (
         *ImageIndex    = Index;
         Found          = TRUE;
         FoundImageInfo = ImageInfo;
+        if (MatchInfo != NULL) {
+          MatchInfo->Result = FwPackageImageMatchSuccess;
+        }
       } else {
         DEBUG ((
           DEBUG_WARN,

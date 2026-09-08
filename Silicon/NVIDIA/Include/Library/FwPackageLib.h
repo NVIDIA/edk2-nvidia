@@ -2,7 +2,7 @@
 
   FwPackageLib - Firmware update package support library
 
-  Copyright (c) 2021-2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-FileCopyrightText: Copyright (c) 2021-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
 
@@ -58,6 +58,8 @@ typedef struct {
 #define FW_PACKAGE_TNSPEC_LENGTH       128
 #define FW_PACKAGE_IMAGE_INFO_VERSION  0
 
+#define FW_PACKAGE_MAX_DIAGNOSTIC_TNSPECS  3
+
 typedef struct {
   CHAR8     Name[FW_PACKAGE_NAME_LENGTH];
   UINT32    Offset;                             // from beginning of package header
@@ -66,6 +68,24 @@ typedef struct {
   UINT32    UpdateMode;
   CHAR8     TnSpec[FW_PACKAGE_TNSPEC_LENGTH];
 } FW_PACKAGE_IMAGE_INFO;
+
+typedef enum {
+  FwPackageImageMatchSuccess = 0,
+  FwPackageImageMatchNameNotFound,
+  FwPackageImageMatchUpdateModeMismatch,
+  FwPackageImageMatchTnSpecMismatch,
+  FwPackageImageMatchTnSpecInvalid
+} FW_PACKAGE_IMAGE_MATCH_RESULT;
+
+typedef struct {
+  FW_PACKAGE_IMAGE_MATCH_RESULT    Result;
+  UINT32                           NameMatchCount;
+  UINT32                           ModeMatchCount;
+  UINT32                           TnSpecCandidateCount;
+  UINT32                           StoredTnSpecCount;
+  BOOLEAN                          TnSpecsTruncated;
+  CHAR8                            TnSpecs[FW_PACKAGE_MAX_DIAGNOSTIC_TNSPECS][FW_PACKAGE_TNSPEC_LENGTH];
+} FW_PACKAGE_IMAGE_MATCH_INFO;
 
 /**
   Copy and convert ASCII image name from FW_PACKAGE_IMAGE_INFO into Unicode buffer.
@@ -99,6 +119,7 @@ FwPackageCopyImageName (
   @param[in]    CompatSpec              Pointer to platform Compat TnSpec OPTIONAL
   @param[in]    FullSpec                Pointer to platform Full TnSpec OPTIONAL
   @param[out]   ImageIndex              Index of image in the FW_PACKAGE_IMAGE_INFO array
+  @param[out]   MatchInfo               Package selection diagnostics OPTIONAL
 
   @retval       EFI_SUCCESS             Image name found, ImageIndex valid
   @retval       EFI_NOT_FOUND           Image name not found, ImageIndex not valid
@@ -112,7 +133,8 @@ FwPackageGetImageIndex (
   IN  BOOLEAN IsProductionFused,
   IN  CONST CHAR8 *CompatSpec, OPTIONAL
   IN  CONST CHAR8 *FullSpec, OPTIONAL
-  OUT UINTN       *ImageIndex
+  OUT UINTN       *ImageIndex,
+  OUT FW_PACKAGE_IMAGE_MATCH_INFO  *MatchInfo OPTIONAL
   );
 
 /**

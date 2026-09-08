@@ -11,6 +11,7 @@
 
 extern "C" {
   #include <Uefi.h>
+  #include <Library/BaseLib.h>
   #include <Library/BaseMemoryLib.h>
   #include <Library/BootChainInfoLib.h>
   #include "../CapsuleAttemptRecordDxeState.h"
@@ -132,6 +133,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, UpdateWithoutAttemptIsRejected) {
       "tnspec",
       nullptr,
       nullptr,
+      nullptr,
       nullptr
       )
     );
@@ -165,6 +167,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, UpdateReplacesCachedDiagnostics) {
       "platform-1",
       "tnspec-1",
       nullptr,
+      nullptr,
       &Completion,
       nullptr
       )
@@ -182,6 +185,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, UpdateReplacesCachedDiagnostics) {
       "platform-2",
       "tnspec-2",
       nullptr,
+      nullptr,
       &Completion,
       &TargetBootChain
       )
@@ -194,7 +198,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, UpdateReplacesCachedDiagnostics) {
   EXPECT_EQ (EFI_DEVICE_ERROR, Diagnostics->RawStatus);
   EXPECT_EQ (2U, Diagnostics->NvidiaStatus);
   EXPECT_STREQ ("platform-2", Diagnostics->PlatformSpec);
-  EXPECT_STREQ ("tnspec-2", Diagnostics->TnSpec);
+  EXPECT_STREQ ("tnspec-2", Diagnostics->PlatformCompatTnSpec);
   EXPECT_EQ (75U, Diagnostics->Completion);
   EXPECT_TRUE (Diagnostics->CompletionValid);
   EXPECT_EQ (TargetBootChain, Diagnostics->TargetBootChain);
@@ -227,6 +231,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, RejectsInvalidTargetBootChain) {
       nullptr,
       nullptr,
       nullptr,
+      nullptr,
       &TargetBootChain
       )
     );
@@ -244,10 +249,60 @@ TEST (CapsuleAttemptRecordDxeStateTest, RejectsInvalidTargetBootChain) {
       nullptr,
       nullptr,
       nullptr,
+      nullptr,
       &TargetBootChain
       )
     );
   EXPECT_EQ (nullptr, CapsuleAttemptRecordStateGetDiagnostics (&State));
+}
+
+TEST (CapsuleAttemptRecordDxeStateTest, CopiesPackageMatchDiagnostics) {
+  CAPSULE_ATTEMPT_RECORD_PROTOCOL_STATE      State     = { };
+  CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  MatchInfo = { };
+  CONST CAPSULE_ATTEMPT_RECORD_DIAGNOSTICS   *Diagnostics;
+
+  CapsuleAttemptRecordStateBegin (
+    &State,
+    CapsuleAttemptRecordSourceAndroidFastboot,
+    42,
+    nullptr,
+    nullptr,
+    100
+    );
+  MatchInfo.Result               = CapsuleAttemptRecordPackageMatchTnSpecMismatch;
+  MatchInfo.NameMatchCount       = 2;
+  MatchInfo.ModeMatchCount       = 2;
+  MatchInfo.TnSpecCandidateCount = 1;
+  MatchInfo.StoredTnSpecCount    = 1;
+  AsciiStrCpyS (MatchInfo.TnSpecs[0], sizeof (MatchInfo.TnSpecs[0]), "3767-0-0");
+
+  ASSERT_EQ (
+    EFI_SUCCESS,
+    CapsuleAttemptRecordStateUpdateDiagnostics (
+      &State,
+      TRUE,
+      mFirstFailedImage,
+      EFI_NOT_FOUND,
+      1,
+      "platform",
+      "platform-compatible",
+      &MatchInfo,
+      nullptr,
+      nullptr,
+      nullptr
+      )
+    );
+
+  ZeroMem (&MatchInfo, sizeof (MatchInfo));
+  Diagnostics = CapsuleAttemptRecordStateGetDiagnostics (&State);
+  ASSERT_NE (nullptr, Diagnostics);
+  ASSERT_NE (nullptr, Diagnostics->PackageMatchInfo);
+  EXPECT_EQ (
+    CapsuleAttemptRecordPackageMatchTnSpecMismatch,
+    Diagnostics->PackageMatchInfo->Result
+    );
+  EXPECT_EQ (2U, Diagnostics->PackageMatchInfo->NameMatchCount);
+  EXPECT_STREQ ("3767-0-0", Diagnostics->PackageMatchInfo->TnSpecs[0]);
 }
 
 TEST (CapsuleAttemptRecordDxeStateTest, InvalidUpdatePreservesCachedDiagnostics) {
@@ -275,6 +330,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, InvalidUpdatePreservesCachedDiagnostics)
       "tnspec",
       nullptr,
       nullptr,
+      nullptr,
       nullptr
       )
     );
@@ -288,6 +344,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, InvalidUpdatePreservesCachedDiagnostics)
       mSecondFailedImage,
       EFI_DEVICE_ERROR,
       2,
+      nullptr,
       nullptr,
       nullptr,
       nullptr,
@@ -323,6 +380,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, BeginClearsCachedDiagnostics) {
       nullptr,
       EFI_ABORTED,
       1,
+      nullptr,
       nullptr,
       nullptr,
       nullptr,
@@ -367,6 +425,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, ConsumeClearsCachedDiagnostics) {
       nullptr,
       nullptr,
       nullptr,
+      nullptr,
       nullptr
       )
     );
@@ -403,6 +462,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, RetainsFirstFmpImageDigest) {
       0,
       nullptr,
       nullptr,
+      nullptr,
       FirstDigest,
       nullptr,
       nullptr
@@ -416,6 +476,7 @@ TEST (CapsuleAttemptRecordDxeStateTest, RetainsFirstFmpImageDigest) {
       nullptr,
       EFI_SUCCESS,
       0,
+      nullptr,
       nullptr,
       nullptr,
       SecondDigest,

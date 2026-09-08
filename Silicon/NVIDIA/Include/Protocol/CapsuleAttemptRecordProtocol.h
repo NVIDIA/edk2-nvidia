@@ -16,9 +16,11 @@
   { 0xada0d916, 0xc07e, 0x489f,                     \
     { 0x93, 0x33, 0x7f, 0x44, 0x8e, 0x82, 0x2c, 0x17 } }
 
-#define NVIDIA_CAPSULE_ATTEMPT_RECORD_PROTOCOL_REVISION  0x00060000
+#define NVIDIA_CAPSULE_ATTEMPT_RECORD_PROTOCOL_REVISION  0x00070000
 
-#define CAPSULE_ATTEMPT_RECORD_SHA256_DIGEST_SIZE  32U
+#define CAPSULE_ATTEMPT_RECORD_SHA256_DIGEST_SIZE   32U
+#define CAPSULE_ATTEMPT_RECORD_MAX_PACKAGE_TNSPECS  3U
+#define CAPSULE_ATTEMPT_RECORD_PACKAGE_TNSPEC_SIZE  128U
 
 typedef enum {
   CapsuleAttemptRecordSourceUnknown = 0,
@@ -27,6 +29,24 @@ typedef enum {
   CapsuleAttemptRecordSourceSavedCapsule,
   CapsuleAttemptRecordSourceMax
 } CAPSULE_ATTEMPT_RECORD_SOURCE;
+
+typedef enum {
+  CapsuleAttemptRecordPackageMatchNameNotFound = 0,
+  CapsuleAttemptRecordPackageMatchUpdateModeMismatch,
+  CapsuleAttemptRecordPackageMatchTnSpecMismatch,
+  CapsuleAttemptRecordPackageMatchTnSpecInvalid,
+  CapsuleAttemptRecordPackageMatchMax
+} CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_RESULT;
+
+typedef struct {
+  CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_RESULT    Result;
+  UINT32                                         NameMatchCount;
+  UINT32                                         ModeMatchCount;
+  UINT32                                         TnSpecCandidateCount;
+  UINT32                                         StoredTnSpecCount;
+  BOOLEAN                                        TnSpecsTruncated;
+  CHAR8                                          TnSpecs[CAPSULE_ATTEMPT_RECORD_MAX_PACKAGE_TNSPECS][CAPSULE_ATTEMPT_RECORD_PACKAGE_TNSPEC_SIZE];
+} CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO;
 
 typedef struct _NVIDIA_CAPSULE_ATTEMPT_RECORD_PROTOCOL
   NVIDIA_CAPSULE_ATTEMPT_RECORD_PROTOCOL;
@@ -123,7 +143,8 @@ EFI_STATUS
   @param[in] RawStatus       Raw status returned by the failing operation.
   @param[in] NvidiaStatus    Detailed NVIDIA last-attempt status.
   @param[in] PlatformSpec    Tegra platform specification, or NULL.
-  @param[in] TnSpec          Tegra compatible TnSpec, or NULL.
+  @param[in] PlatformCompatTnSpec  Tegra platform compatible TnSpec, or NULL.
+  @param[in] PackageMatchInfo      BUP package-selection diagnostics, or NULL.
   @param[in] FmpImageDigest  SHA-256 digest of the FMP image, or NULL.
   @param[in] Completion      Current SetImage completion percentage, or NULL
                              for a producer that does not report completion.
@@ -147,7 +168,8 @@ EFI_STATUS
   IN EFI_STATUS                              RawStatus,
   IN UINT32                                  NvidiaStatus,
   IN CONST CHAR8                             *PlatformSpec OPTIONAL,
-  IN CONST CHAR8                             *TnSpec OPTIONAL,
+  IN CONST CHAR8                             *PlatformCompatTnSpec OPTIONAL,
+  IN CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  *PackageMatchInfo OPTIONAL,
   IN CONST UINT8                             *FmpImageDigest OPTIONAL,
   IN CONST UINT32                            *Completion OPTIONAL,
   IN CONST UINT32                            *TargetBootChain OPTIONAL

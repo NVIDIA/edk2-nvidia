@@ -127,15 +127,16 @@ CapsuleAttemptRecordFinalize (
 EFI_STATUS
 EFIAPI
 CapsuleAttemptRecordUpdateFmpDiagnostics (
-  IN BOOLEAN       CheckImage,
-  IN CONST CHAR16  *FailedImage OPTIONAL,
-  IN EFI_STATUS    RawStatus,
-  IN UINT32        NvidiaStatus,
-  IN CONST CHAR8   *PlatformSpec OPTIONAL,
-  IN CONST CHAR8   *TnSpec OPTIONAL,
-  IN CONST UINT8   *FmpImageDigest OPTIONAL,
-  IN CONST UINT32  *Completion OPTIONAL,
-  IN CONST UINT32  *TargetBootChain OPTIONAL
+  IN BOOLEAN                                          CheckImage,
+  IN CONST CHAR16                                     *FailedImage OPTIONAL,
+  IN EFI_STATUS                                       RawStatus,
+  IN UINT32                                           NvidiaStatus,
+  IN CONST CHAR8                                      *PlatformSpec OPTIONAL,
+  IN CONST CHAR8                                      *PlatformCompatTnSpec OPTIONAL,
+  IN CONST CAPSULE_ATTEMPT_RECORD_PACKAGE_MATCH_INFO  *PackageMatchInfo OPTIONAL,
+  IN CONST UINT8                                      *FmpImageDigest OPTIONAL,
+  IN CONST UINT32                                     *Completion OPTIONAL,
+  IN CONST UINT32                                     *TargetBootChain OPTIONAL
   )
 {
   EFI_STATUS                              Status;
@@ -163,7 +164,8 @@ CapsuleAttemptRecordUpdateFmpDiagnostics (
                      RawStatus,
                      NvidiaStatus,
                      PlatformSpec,
-                     TnSpec,
+                     PlatformCompatTnSpec,
+                     PackageMatchInfo,
                      FmpImageDigest,
                      Completion,
                      TargetBootChain
