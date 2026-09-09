@@ -1020,15 +1020,16 @@ DelegatedEventLoop (
   IN ARM_SVC_ARGS                       *EventCompleteSvcArgs
   )
 {
-  EFI_STATUS    Status;
-  UINT64        Uuid[2];
-  VOID          *CommData;
-  FFA_MSG_INFO  FfaMsgInfo;
-  EFI_GUID      ServiceGuid;
-  SERVICE_TYPE  ServiceType;
-  UINTN         CommBufferAddr;
+  EFI_STATUS              Status;
+  UINT64                  Uuid[2];
+  VOID                    *CommData;
+  ARM_MM_HANDLER_CONTEXT  MmHandlerContext;
+  EFI_GUID                ServiceGuid;
+  SERVICE_TYPE            ServiceType;
+  UINTN                   CommBufferAddr;
 
   CommData = NULL;
+  ZeroMem (&MmHandlerContext, sizeof (MmHandlerContext));
 
   while (TRUE) {
     // Exit to SPMC.
@@ -1049,6 +1050,8 @@ DelegatedEventLoop (
       continue;
     }
 
+    MmHandlerContext.CommProtocol = CommProtocol;
+
     if (CommProtocol == CommProtocolFfa) {
       /*
        * Register Convention for FF-A
@@ -1062,13 +1065,13 @@ DelegatedEventLoop (
        *
        *   See Arm Firmware Framework for Arm A-Profile for detail.
        */
-      FfaMsgInfo.SourcePartId = GET_SOURCE_PARTITION_ID (EventCompleteSvcArgs->Arg1);
-      FfaMsgInfo.DestPartId   = GET_DEST_PARTITION_ID (EventCompleteSvcArgs->Arg1);
-      CommData                = &FfaMsgInfo;
+      MmHandlerContext.CtxData.FfaMsgInfo.SourcePartId = GET_SOURCE_PARTITION_ID (EventCompleteSvcArgs->Arg1);
+      MmHandlerContext.CtxData.FfaMsgInfo.DestPartId   = GET_DEST_PARTITION_ID (EventCompleteSvcArgs->Arg1);
+      CommData                                         = &MmHandlerContext.CtxData.FfaMsgInfo;
 
       if (EventCompleteSvcArgs->Arg0 == ARM_FID_FFA_MSG_SEND_DIRECT_REQ) {
-        FfaMsgInfo.DirectMsgVersion = DirectMsgV1;
-        ServiceType                 = ServiceTypeMmCommunication;
+        MmHandlerContext.CtxData.FfaMsgInfo.DirectMsgVersion = DirectMsgV1;
+        ServiceType                                          = ServiceTypeMmCommunication;
         //
         // TPM CRB over FF-A does not use communication buffer, treat it as ServiceTypeMisc instead
         //
@@ -1077,9 +1080,9 @@ DelegatedEventLoop (
           CopyGuid (&ServiceGuid, &gTpm2ServiceFfaGuid);
         }
       } else if (EventCompleteSvcArgs->Arg0 == ARM_FID_FFA_MSG_SEND_DIRECT_REQ2) {
-        FfaMsgInfo.DirectMsgVersion = DirectMsgV2;
-        Uuid[0]                     = EventCompleteSvcArgs->Arg2;
-        Uuid[1]                     = EventCompleteSvcArgs->Arg3;
+        MmHandlerContext.CtxData.FfaMsgInfo.DirectMsgVersion = DirectMsgV2;
+        Uuid[0]                                              = EventCompleteSvcArgs->Arg2;
+        Uuid[1]                                              = EventCompleteSvcArgs->Arg3;
         ConvertUuidToGuid ((GUID *)Uuid, &ServiceGuid);
         ServiceType = GetServiceType (&ServiceGuid);
       } else {
@@ -1092,10 +1095,10 @@ DelegatedEventLoop (
         goto ExitHandler;
       }
 
-      FfaMsgInfo.ServiceType = ServiceType;
+      MmHandlerContext.CtxData.FfaMsgInfo.ServiceType = ServiceType;
 
       if (ServiceType == ServiceTypeMmCommunication) {
-        if (FfaMsgInfo.DirectMsgVersion == DirectMsgV1) {
+        if (MmHandlerContext.CtxData.FfaMsgInfo.DirectMsgVersion == DirectMsgV1) {
           CommBufferAddr = EventCompleteSvcArgs->Arg3;
         } else {
           CommBufferAddr = EventCompleteSvcArgs->Arg4;
@@ -1136,8 +1139,26 @@ DelegatedEventLoop (
         goto ExitHandler;
       }
 
-      CommBufferAddr = EventCompleteSvcArgs->Arg1;
-      ServiceType    = ServiceTypeMmCommunication;
+      if (mSCommBuffer == NULL) {
+        Status = EFI_NOT_READY;
+        DEBUG ((DEBUG_ERROR, "Error: Secure Communication Buffer not initialized...\n"));
+        goto ExitHandler;
+      }
+
+      CommBufferAddr                                   = EventCompleteSvcArgs->Arg1;
+      ServiceType                                      = ServiceTypeMmCommunication;
+      MmHandlerContext.CtxData.SpmMmInfo.ServiceType   = ServiceTypeMmCommunication;
+      MmHandlerContext.CtxData.SpmMmInfo.SecureRequest =
+        (CommBufferAddr >= mSCommBuffer->PhysicalStart) &&
+        (CommBufferAddr < (mSCommBuffer->PhysicalStart + mSCommBuffer->PhysicalSize));
+    } else {
+      Status = EFI_UNSUPPORTED;
+      DEBUG ((
+        DEBUG_ERROR,
+        "Error: Unknown Communication ABI Protocol(%d)...\n",
+        CommProtocol
+        ));
+      goto ExitHandler;
     }
 
     if (ServiceType == ServiceTypeMmCommunication) {
@@ -1152,7 +1173,7 @@ DelegatedEventLoop (
       }
     }
 
-    Status = CpuDriverEntryPoint ((UINTN)ServiceType, CommBufferAddr);
+    Status = CpuDriverEntryPoint (&MmHandlerContext, CommBufferAddr);
     if (EFI_ERROR (Status)) {
       DEBUG ((
         DEBUG_ERROR,
