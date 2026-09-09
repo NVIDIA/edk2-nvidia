@@ -20,6 +20,8 @@
 #include <Library/AndroidBcbLib.h>
 #include <Library/BootConfigProtocolLib.h>
 #include <Library/PcdLib.h>
+#include <Library/HobLib.h>
+#include <Library/PlatformResourceLib.h>
 #include <Library/TegraPlatformInfoLib.h>
 #include <Protocol/BootConfigUpdateProtocol.h>
 #include <Protocol/Eeprom.h>
@@ -33,6 +35,7 @@
 #define MAX_SLOT_SUFFIX_LEN          3
 #define MAX_BOOT_CHAIN_INFO_MAPPING  2
 #define MAX_BOOTLOADER_VERSION_LEN   128
+#define MAX_DDR_SIZE_LEN             16
 
 #define T23X_FUSE_SECURITY_MODE_OFFSET                 0x1a0
 #define T23X_FUSE_SECURITY_MODE_BIT                    BIT0
@@ -653,6 +656,65 @@ BootConfigAddBootloaderVersion (
   return Status;
 }
 
+/**
+ * Adds androidboot.ddr_size from PhysicalDramSize, rounded up to whole GiB
+ * and reported in MB.
+ *
+ * @retval EFI_SUCCESS The ddr_size was added, or DRAM size is unavailable.
+ * @retval Other       The operation failed with an error status.
+ */
+STATIC
+EFI_STATUS
+EFIAPI
+BootConfigAddDdrSize (
+  VOID
+  )
+{
+  EFI_STATUS                         Status;
+  NVIDIA_BOOTCONFIG_UPDATE_PROTOCOL  *BootConfigProtocol;
+  VOID                               *Hob;
+  UINT64                             DramSize;
+  CHAR8                              DdrSize[MAX_DDR_SIZE_LEN];
+
+  Hob = GetFirstGuidHob (&gNVIDIAPlatformResourceDataGuid);
+  if ((Hob == NULL) ||
+      (GET_GUID_HOB_DATA_SIZE (Hob) != sizeof (TEGRA_PLATFORM_RESOURCE_INFO)))
+  {
+    DEBUG ((DEBUG_WARN, "%a: No platform resource info; skipping androidboot.ddr_size\n", __FUNCTION__));
+    return EFI_SUCCESS;
+  }
+
+  DramSize = ((TEGRA_PLATFORM_RESOURCE_INFO *)GET_GUID_HOB_DATA (Hob))->PhysicalDramSize;
+  if (DramSize == 0) {
+    DEBUG ((DEBUG_WARN, "%a: PhysicalDramSize is 0; skipping androidboot.ddr_size\n", __FUNCTION__));
+    return EFI_SUCCESS;
+  }
+
+  // Round PhysicalDramSize up to a whole GiB, then express it in MB.
+  AsciiSPrint (
+    DdrSize,
+    sizeof (DdrSize),
+    "%luMB",
+    ((DramSize + SIZE_1GB - 1) / SIZE_1GB) * (SIZE_1GB / SIZE_1MB)
+    );
+
+  Status = GetBootConfigUpdateProtocol (&BootConfigProtocol);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to get bootconfig update protocol\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  Status = BootConfigProtocol->UpdateBootConfigs (BootConfigProtocol, "ddr_size", DdrSize);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to add androidboot.ddr_size to bootconfig\n", __FUNCTION__, Status));
+    return Status;
+  }
+
+  DEBUG ((DEBUG_INFO, "%a: androidboot.ddr_size=%a (PhysicalDramSize 0x%lx)\n", __FUNCTION__, DdrSize, DramSize));
+
+  return EFI_SUCCESS;
+}
+
 #if FixedPcdGetBool (PcdBootConfigEnableSecurityModeFuse)
 
 STATIC
@@ -803,6 +865,11 @@ BootConfigPrepareBootTimeArgs (
   Status = BootConfigAddBootloaderVersion ();
   if (EFI_ERROR (Status)) {
     return Status;
+  }
+
+  Status = BootConfigAddDdrSize ();
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: Got %r trying to add androidboot.ddr_size\n", __FUNCTION__, Status));
   }
 
   Status = BootConfigAddSecurityMode ();

@@ -25,6 +25,7 @@
   BootChainInfoLib
   AndroidBcbLib
   PcdLib
+  HobLib
 #
 # DxeServicesTableLib (gDS) is only valid in DXE-phase and later modules.
 # BootConfigProtocolLib stays MODULE_TYPE = BASE (it is linked into BASE
@@ -57,6 +58,7 @@
   gNVIDIATokenSpaceGuid.PcdBootReasonPmcRstStatusAddress
 
 [Guids]
+  gNVIDIAPlatformResourceDataGuid             ## SOMETIMES_CONSUMES
 
 [Protocols]
   gNVIDIABootConfigUpdateProtocol             ## SOMETIMES_PRODUCES
