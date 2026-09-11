@@ -812,7 +812,11 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   gEfiMdePkgTokenSpaceGuid.PcdMaximumLinkedListLength|1000000
   gEfiMdePkgTokenSpaceGuid.PcdSpinLockTimeout|10000000
   gEfiMdePkgTokenSpaceGuid.PcdDebugClearMemoryValue|0xAF
+!ifdef CONFIG_BUILD_ANDROID
+  gEfiMdePkgTokenSpaceGuid.PcdPerformanceLibraryPropertyMask|0
+!else
   gEfiMdePkgTokenSpaceGuid.PcdPerformanceLibraryPropertyMask|1
+!endif
   gEfiMdePkgTokenSpaceGuid.PcdPostCodePropertyMask|0
   gEfiMdePkgTokenSpaceGuid.PcdUefiLibMaxPrintBufferSize|320
 
