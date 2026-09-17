@@ -170,7 +170,7 @@ PreIsoLogInit (
   );
 
 /**
-  Write a formatted message to both the console (ErrorPrint) and the
+  Write a formatted message to both the console (Print) and the
   PreIsoInstaller log file.  If the log file has not been initialized,
   writes to the console only.
 

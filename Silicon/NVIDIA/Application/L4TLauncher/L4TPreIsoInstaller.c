@@ -141,7 +141,7 @@ PreIsoLogPrint (
   UnicodeVSPrint (Buffer, sizeof (Buffer), Fmt, Args);
   VA_END (Args);
 
-  ErrorPrint (L"%s", Buffer);
+  Print (L"%s", Buffer);
 
   if (mLogFileHandle != NULL) {
     UnicodeStrToAsciiStrS (Buffer, AsciiBuffer, sizeof (AsciiBuffer));
@@ -2898,7 +2898,7 @@ HandleInstallerBootMedia (
     return EFI_SUCCESS;
   }
 
-  ErrorPrint (L"Installation medium detected, running PreIsoInstaller logic\r\n");
+  Print (L"Installation medium detected, running PreIsoInstaller logic\r\n");
 
   BootChain = 0;
   DataSize  = sizeof (BootChain);
@@ -2925,7 +2925,7 @@ HandleInstallerBootMedia (
   Status = RunPreIsoInstaller (ImageHandle, DeviceHandle, BootChain);
 
   if (Status == EFI_NOT_READY) {
-    ErrorPrint (L"%a: PreIsoInstaller: No update needed\r\n", __FUNCTION__);
+    Print (L"%a: PreIsoInstaller: No update needed\r\n", __FUNCTION__);
   } else if (Status == EFI_ABORTED) {
     return EFI_ABORTED;
   } else if (EFI_ERROR (Status)) {
@@ -2934,11 +2934,11 @@ HandleInstallerBootMedia (
   }
 
   if (!mIsIsoInstallation) {
-    ErrorPrint (L"%a: Continuing normal L4TLauncher boot\r\n", __FUNCTION__);
+    Print (L"%a: Continuing normal L4TLauncher boot\r\n", __FUNCTION__);
     return EFI_SUCCESS;
   }
 
-  ErrorPrint (L"%a: Loading shim bootloader\r\n", __FUNCTION__);
+  Print (L"%a: Loading shim bootloader\r\n", __FUNCTION__);
   Status = LoadAndStartShim (ImageHandle, DeviceHandle);
   if (EFI_ERROR (Status)) {
     ErrorPrint (L"%a: Shim failed to load or start: %r\r\n", __FUNCTION__, Status);

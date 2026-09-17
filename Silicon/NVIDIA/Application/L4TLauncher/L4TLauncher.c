@@ -2827,7 +2827,7 @@ L4TLauncher (
   Status = gBS->LocateProtocol (&gNVIDIAL4TLauncherSupportProtocol, NULL, (VOID **)&gL4TSupportProtocol);
   if (EFI_ERROR (Status)) {
     if (IsInstallerIdFileValid (LoadedImage->DeviceHandle)) {
-      ErrorPrint (L"%a: L4T Support protocol not found, but device is valid installer media, using fallback\r\n", __FUNCTION__);
+      Print (L"%a: L4T Support protocol not found, but device is valid installer media, using fallback\r\n", __FUNCTION__);
       gL4TSupportProtocol = &mFallbackL4TSupport;
     } else {
       ErrorPrint (L"%a: Unable to locate L4T Support protocol: %r\r\n", __FUNCTION__, Status);

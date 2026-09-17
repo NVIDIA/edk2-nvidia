@@ -256,10 +256,11 @@ The log file is opened by `PreIsoLogInit` at the start of
 `RunPreIsoInstaller`. Detection-phase messages from
 `IsInstallerIdFileValid` (called before `RunPreIsoInstaller`) go through
 `PreIsoLogWrite`, which is a no-op until `PreIsoLogInit` opens the log file.
-As a result, detection-phase `PreIsoLogWrite` calls are silently dropped.
-Log writes are buffered; `PreIsoLogClose` flushes before closing the file
-handle. When capsule update is staged, `PerformCapsuleUpdate` also flushes
-cached log data before resetting the system.
+Detection-phase `PreIsoLogWrite` calls are silently dropped; direct
+`Print()` and `ErrorPrint()` output still reaches the console. Log writes
+are buffered; `PreIsoLogClose` flushes before closing the file handle.
+When capsule update is staged, `PerformCapsuleUpdate` also flushes cached
+log data before resetting the system.
 
 ## Files
 
