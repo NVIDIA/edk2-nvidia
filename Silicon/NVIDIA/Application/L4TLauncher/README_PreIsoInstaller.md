@@ -166,7 +166,11 @@ resolved as follows:
 | 3834 | 0 | jetson-agx-thor-t4000 | 000 |
 | 3834 | 8 | jetson-agx-thor-devkit | 401 for EB9+, TS5+, RC2+, or numeric FAB > 400; otherwise 000 |
 | 3834 | other | jetson-agx-thor-devkit | 000 |
-| other | any | jetson-unknown | 000 |
+| other | any | unsupported | unsupported |
+
+Unsupported board IDs, or unavailable root DTB `compatible` data while
+resolving platform identity, stop the capsule update. PreIsoInstaller returns
+an error and L4TLauncher blocks installer boot.
 
 ### DT compatible variant board names
 
@@ -217,10 +221,10 @@ BoardName is used only for variant checks such as NanoE8GB and Super:
 | 3767            | any        | otherwise                                      | TEGRA_BL_3767.Cap                |
 | 3834            | any        | `igx-thor-devkit` or `igx-thor-devkit-mini`    | TEGRA_BL_3834_igx.Cap            |
 | 3834            | any        | otherwise                                      | TEGRA_BL_3834_agx.Cap            |
-| other           | any        | any                                            | TEGRA_BL_3701_agx.Cap (default)  |
+| other           | any        | any                                            | unsupported                       |
 
-If the cached `TegraPlatformCompatSpec` fields are unavailable or cannot be
-parsed, capsule selection falls back to `TEGRA_BL_3701_agx.Cap`.
+For an unsupported parsed board ID, `SelectCapsuleFile()` returns
+`EFI_UNSUPPORTED` and L4TLauncher blocks installer boot.
 
 BoardName matching is done against the parsed BoardName field, not the full
 CompatSpec string. `jetson-orin-nanoe8gb-devkit` identifies NanoE8GB, and

@@ -1433,8 +1433,10 @@ GetOrinNanoCapsuleFileName (
   @param[out] CapsuleDest     Buffer to store destination capsule path.
   @param[in]  BufferSize      Size of the buffers.
 
-  @retval EFI_SUCCESS         Capsule paths set successfully.
-  @retval EFI_INVALID_PARAMETER Invalid parameters.
+  @retval EFI_SUCCESS            Capsule paths set successfully.
+  @retval EFI_INVALID_PARAMETER  Invalid parameters.
+  @retval EFI_BUFFER_TOO_SMALL   The capsule path buffers are too small.
+  @retval EFI_UNSUPPORTED        The board ID is unsupported.
 
 **/
 STATIC
@@ -1477,9 +1479,8 @@ SelectCapsuleFile (
       break;
 
     default:
-      PreIsoLogPrint (L"%a: Unknown board ID %d, using default capsule\r\n", __FUNCTION__, BoardId);
-      CapsuleFileName = CAPSULE_DEFAULT_NAME;
-      break;
+      PreIsoLogPrint (L"%a: Unknown board ID %d, cannot select capsule\r\n", __FUNCTION__, BoardId);
+      return EFI_UNSUPPORTED;
   }
 
   PreIsoLogWrite (L"%a: Selected capsule: %s\r\n", __FUNCTION__, CapsuleFileName);
@@ -1702,9 +1703,13 @@ ReadPlatformCompatible (
   @param[out] BoardName   Pointer to receive the board name string.
   @param[out] CompatFab   Pointer to receive the compatible FAB string.
 
+  @retval EFI_SUCCESS      Board name and compatible FAB were resolved.
+  @retval EFI_NOT_FOUND    Platform compatible data is unavailable.
+  @retval EFI_UNSUPPORTED  The board ID is unsupported.
+
 **/
 STATIC
-VOID
+EFI_STATUS
 EFIAPI
 ResolveCompatSpecParams (
   IN  UINT32       BoardId,
@@ -1716,7 +1721,7 @@ ResolveCompatSpecParams (
 {
   CONST CHAR8  *Compatible;
   UINTN        CompatibleLen;
-  BOOLEAN      IsNanoE8GBConf;
+  BOOLEAN      IsOrinNanoE8GBConf;
   BOOLEAN      IsSuperConf;
   BOOLEAN      IsIgxThorDevkit;
   BOOLEAN      IsIgxThorDevkitMini;
@@ -1732,16 +1737,22 @@ ResolveCompatSpecParams (
                           (FabStr[2] - '0'));
   }
 
-  IsNanoE8GBConf      = FALSE;
+  IsOrinNanoE8GBConf  = FALSE;
   IsSuperConf         = FALSE;
   IsIgxThorDevkit     = FALSE;
   IsIgxThorDevkitMini = FALSE;
-  if (ReadPlatformCompatible (&Compatible, &CompatibleLen)) {
-    IsNanoE8GBConf      = AsciiBufferContainsString (Compatible, CompatibleLen, "nanoe8gb");
-    IsSuperConf         = AsciiBufferContainsString (Compatible, CompatibleLen, "super");
-    IsIgxThorDevkit     = AsciiBufferContainsString (Compatible, CompatibleLen, "p3740-0002+p3834-0008");
-    IsIgxThorDevkitMini = AsciiBufferContainsString (Compatible, CompatibleLen, "p4071-0008+p3834-0008");
+  if (!ReadPlatformCompatible (&Compatible, &CompatibleLen)) {
+    PreIsoLogPrint (
+      L"%a: Platform compatible data unavailable, aborting capsule update\r\n",
+      __FUNCTION__
+      );
+    return EFI_NOT_FOUND;
   }
+
+  IsOrinNanoE8GBConf  = AsciiBufferContainsString (Compatible, CompatibleLen, "nanoe8gb");
+  IsSuperConf         = AsciiBufferContainsString (Compatible, CompatibleLen, "super");
+  IsIgxThorDevkit     = AsciiBufferContainsString (Compatible, CompatibleLen, "p3740-0002+p3834-0008");
+  IsIgxThorDevkitMini = AsciiBufferContainsString (Compatible, CompatibleLen, "p4071-0008+p3834-0008");
 
   switch (BoardId) {
     case BOARD_ID_AGX_ORIN:
@@ -1773,7 +1784,7 @@ ResolveCompatSpecParams (
 
     case BOARD_ID_ORIN_NANO:
       *CompatFab = COMPAT_FAB_000;
-      if (IsNanoE8GBConf) {
+      if (IsOrinNanoE8GBConf) {
         if (IsSuperConf) {
           *BoardName = BOARD_NAME_ORIN_NANOE8GB_DEVKIT_SUPER;
         } else {
@@ -1816,10 +1827,11 @@ ResolveCompatSpecParams (
       break;
 
     default:
-      *CompatFab = COMPAT_FAB_000;
-      *BoardName = "jetson-unknown";
-      break;
+      PreIsoLogPrint (L"%a: Unsupported board ID: %u\r\n", __FUNCTION__, BoardId);
+      return EFI_UNSUPPORTED;
   }
+
+  return EFI_SUCCESS;
 }
 
 /**
@@ -1852,6 +1864,7 @@ GeneratePlatformSpecString (
   CONST CHAR8               *BoardName;
   CONST CHAR8               *Unused;
   UINTN                     SpecLen;
+  EFI_STATUS                Status;
 
   if ((BoardInfo == NULL) || (SpecString == NULL)) {
     return EFI_INVALID_PARAMETER;
@@ -1914,7 +1927,10 @@ GeneratePlatformSpecString (
                (SkuStr[3] - '0');
   }
 
-  ResolveCompatSpecParams (BoardId, BoardSku, FabStr, &BoardName, &Unused);
+  Status = ResolveCompatSpecParams (BoardId, BoardSku, FabStr, &BoardName, &Unused);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
 
   SpecLen = AsciiSPrint (
               SpecString,
@@ -1962,6 +1978,7 @@ GeneratePlatformCompatSpecString (
   UINTN        SpecLen;
   UINTN        CompatFabLen;
   UINTN        BoardNameLen;
+  EFI_STATUS   Status;
 
   if (CompatSpecString == NULL) {
     return EFI_INVALID_PARAMETER;
@@ -1988,13 +2005,16 @@ GeneratePlatformCompatSpecString (
     BoardName = BOARD_NAME_ORIN_NANO_DEVKIT_SUPER;
   }
 
-  ResolveCompatSpecParams (
-    BoardId,
-    BoardSku,
-    BoardFab,
-    &UnusedBoardName,
-    &CompatFab
-    );
+  Status = ResolveCompatSpecParams (
+             BoardId,
+             BoardSku,
+             BoardFab,
+             &UnusedBoardName,
+             &CompatFab
+             );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
 
   SpecLen = AsciiSPrint (
               CompatSpecString,
@@ -2858,8 +2878,7 @@ RunPreIsoInstaller (
   Status = PerformCapsuleUpdate (DeviceHandle, CapsuleSourcePath, CapsuleDestPath);
   if (EFI_ERROR (Status)) {
     PreIsoLogPrint (L"%a: Capsule update failed: %r\r\n", __FUNCTION__, Status);
-    PreIsoLogPrint (L"%a: Continuing with normal boot...\r\n", __FUNCTION__);
-    Status = EFI_NOT_READY;
+    Status = EFI_ABORTED;
   }
 
 Done:
@@ -2926,8 +2945,6 @@ HandleInstallerBootMedia (
 
   if (Status == EFI_NOT_READY) {
     Print (L"%a: PreIsoInstaller: No update needed\r\n", __FUNCTION__);
-  } else if (Status == EFI_ABORTED) {
-    return EFI_ABORTED;
   } else if (EFI_ERROR (Status)) {
     ErrorPrint (L"%a: PreIsoInstaller failed: %r\r\n", __FUNCTION__, Status);
     return EFI_ABORTED;

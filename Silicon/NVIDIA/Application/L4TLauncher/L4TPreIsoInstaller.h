@@ -12,9 +12,8 @@
 #include <Uefi.h>
 #include <Protocol/L4TLauncherSupportProtocol.h>
 
-#define CAPSULE_SOURCE_DIR    L"EFI\\"
-#define CAPSULE_DEST_DIR      L"EFI\\UpdateCapsule\\"
-#define CAPSULE_DEFAULT_NAME  L"TEGRA_BL_3701_agx.Cap"
+#define CAPSULE_SOURCE_DIR  L"EFI\\"
+#define CAPSULE_DEST_DIR    L"EFI\\UpdateCapsule\\"
 
 #define CAPSULE_3701_AGX             L"TEGRA_BL_3701_agx.Cap"
 #define CAPSULE_3701_AGX_SUPER       L"TEGRA_BL_3701_agx_super.Cap"
