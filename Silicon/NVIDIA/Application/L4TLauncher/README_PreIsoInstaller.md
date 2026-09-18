@@ -236,12 +236,22 @@ directory is created if needed.
 ## Boot-Loop Guard
 
 A `PreIsoCapsuleStaged` NVRAM variable (UINT8) tracks how many times a
-capsule has been staged. Normal A/B slot updates require 2 staging cycles.
-If the counter reaches 5 without the firmware version being bumped (indicating
-the capsule is failing to apply), the update is aborted with `EFI_ABORTED`,
-the `OsIndications` capsule delivery flag is cleared, and the staged counter
-is deleted. `L4TLauncher` prints `PreIsoInstaller blocked boot, halting`
+capsule has been staged. A non-existing variable is treated as zero. Normal A/B
+slot updates require 2 staging cycles. If the counter reaches
+`MAX_PREISO_CAPSULE_STAGED_TIMES` (5 by default) without the firmware version
+being bumped (indicating the capsule is failing to apply), the update is
+aborted with `EFI_ABORTED` and the `OsIndications` capsule delivery flag is
+cleared. PreIsoInstaller attempts to delete the staged counter. A deletion failure
+is logged, and the current installation attempt still aborts. If the counter
+remains at the limit, subsequent attempts that require a firmware update also
+abort until it is cleared. `L4TLauncher` prints `PreIsoInstaller blocked boot, halting`
 and halts the system (`CpuDeadLoop`) on `EFI_ABORTED`.
+
+If the variable cannot be read for any reason other than not existing, the
+counter is considered out of control and the installer flow stops: no flow that
+depends on it (including capsule staging) is allowed to proceed. The error is
+reported as `EFI_ABORTED`, so `L4TLauncher` halts as described above. To
+recover, clear the `PreIsoCapsuleStaged` variable.
 
 Failed staging attempts (e.g., `PerformCapsuleUpdate` errors) still count
 toward the limit — the counter is not decremented on failure. This ensures

@@ -45,6 +45,7 @@
 #define TEGRA_PLATFORM_SPEC_VARIABLE_NAME         L"TegraPlatformSpec"
 #define TEGRA_PLATFORM_COMPAT_SPEC_VARIABLE_NAME  L"TegraPlatformCompatSpec"
 #define PREISO_CAPSULE_STAGED_VARIABLE_NAME       L"PreIsoCapsuleStaged"
+#define MAX_PREISO_CAPSULE_STAGED_TIMES           5
 
 #define MAX_SPEC_STRING_LEN  256
 

@@ -566,6 +566,97 @@ SetCapsuleStatusVariable (
 }
 
 /**
+  Get the capsule staged flag from its UEFI variable.
+
+  @param[out] StagedFlag  The staged flag.
+
+  @retval EFI_SUCCESS            The flag was read or initialized.
+  @retval EFI_INVALID_PARAMETER  StagedFlag is NULL.
+  @retval Other                  Error occurred reading the variable.
+
+**/
+STATIC
+EFI_STATUS
+GetStagedFlag (
+  OUT UINT8  *StagedFlag
+  )
+{
+  EFI_STATUS  Status;
+  UINTN       DataSize;
+
+  if (StagedFlag == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  DataSize = sizeof (*StagedFlag);
+  Status   = gRT->GetVariable (
+                    PREISO_CAPSULE_STAGED_VARIABLE_NAME,
+                    &gNVIDIAPublicVariableGuid,
+                    NULL,
+                    &DataSize,
+                    StagedFlag
+                    );
+  if (Status == EFI_NOT_FOUND) {
+    *StagedFlag = 0;
+    return EFI_SUCCESS;
+  }
+
+  return Status;
+}
+
+/**
+  Increment and persist the capsule staged flag.
+
+  @param[in,out] StagedFlag  The staged flag to increment and persist.
+
+  @retval EFI_SUCCESS            The flag was updated.
+  @retval EFI_INVALID_PARAMETER  StagedFlag is NULL.
+  @retval Other                  Error occurred updating the variable.
+
+**/
+STATIC
+EFI_STATUS
+UpdateStagedFlag (
+  IN OUT UINT8  *StagedFlag
+  )
+{
+  if (StagedFlag == NULL) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  (*StagedFlag)++;
+  return gRT->SetVariable (
+                PREISO_CAPSULE_STAGED_VARIABLE_NAME,
+                &gNVIDIAPublicVariableGuid,
+                EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
+                sizeof (*StagedFlag),
+                StagedFlag
+                );
+}
+
+/**
+  Clear the capsule staged flag variable.
+
+  @retval EFI_SUCCESS  The flag was cleared.
+  @retval Other        Error occurred clearing the variable.
+
+**/
+STATIC
+EFI_STATUS
+ClearStagedFlag (
+  VOID
+  )
+{
+  return gRT->SetVariable (
+                PREISO_CAPSULE_STAGED_VARIABLE_NAME,
+                &gNVIDIAPublicVariableGuid,
+                0,
+                0,
+                NULL
+                );
+}
+
+/**
   Create directory path, creating intermediate components as needed.
 
   Walks each path component separated by '\\' and creates it if it does
@@ -2722,7 +2813,6 @@ RunPreIsoInstaller (
   CHAR16                   CapsuleSourcePath[MAX_CAPSULE_PATH_CHARS];
   CHAR16                   CapsuleDestPath[MAX_CAPSULE_PATH_CHARS];
   UINT8                    StagedFlag;
-  UINTN                    DataSize;
 
   PreIsoLogInit (DeviceHandle);
   PreIsoLogWrite (L"%a: === NVIDIA Capsule Update Check ===\r\n", __FUNCTION__);
@@ -2779,13 +2869,7 @@ RunPreIsoInstaller (
                          );
 
   if (!NeedsCapsuleUpdate) {
-    Status = gRT->SetVariable (
-                    PREISO_CAPSULE_STAGED_VARIABLE_NAME,
-                    &gNVIDIAPublicVariableGuid,
-                    0,
-                    0,
-                    NULL
-                    );
+    Status = ClearStagedFlag ();
     if (EFI_ERROR (Status) && (Status != EFI_NOT_FOUND)) {
       PreIsoLogPrint (L"%a: Failed to clear staged flag: %r\r\n", __FUNCTION__, Status);
     }
@@ -2795,34 +2879,26 @@ RunPreIsoInstaller (
   }
 
   // Guard against boot loop: capsule updates normally trigger twice (once per
-  // A/B slot). Allow up to 5 staging attempts; abort after that to break a
-  // loop where capsule processing fails to bump the firmware version.
-  StagedFlag = 0;
-  DataSize   = sizeof (StagedFlag);
-  Status     = gRT->GetVariable (
-                      PREISO_CAPSULE_STAGED_VARIABLE_NAME,
-                      &gNVIDIAPublicVariableGuid,
-                      NULL,
-                      &DataSize,
-                      &StagedFlag
-                      );
+  // A/B slot). Allow up to MAX_PREISO_CAPSULE_STAGED_TIMES staging attempts;
+  // abort after that to break a loop where capsule processing fails to bump
+  // the firmware version.
+  Status = GetStagedFlag (&StagedFlag);
   if (EFI_ERROR (Status)) {
-    StagedFlag = 0;
+    PreIsoLogPrint (L"%a: Failed to read capsule staged variable: %r\r\n", __FUNCTION__, Status);
+    goto Done;
   }
 
-  if (StagedFlag >= 5) {
+  if (StagedFlag >= MAX_PREISO_CAPSULE_STAGED_TIMES) {
     PreIsoLogPrint (
       L"%a: Capsule staged %d times but version not bumped, aborting to prevent boot loop\r\n",
       __FUNCTION__,
       StagedFlag
       );
-    gRT->SetVariable (
-           PREISO_CAPSULE_STAGED_VARIABLE_NAME,
-           &gNVIDIAPublicVariableGuid,
-           0,
-           0,
-           NULL
-           );
+    Status = ClearStagedFlag ();
+    if (EFI_ERROR (Status) && (Status != EFI_NOT_FOUND)) {
+      PreIsoLogPrint (L"%a: Failed to clear staged flag on abort: %r\r\n", __FUNCTION__, Status);
+    }
+
     Status = SetCapsuleStatusVariable (FALSE);
     if (EFI_ERROR (Status)) {
       PreIsoLogPrint (L"%a: Failed to clear OsIndications on abort: %r\r\n", __FUNCTION__, Status);
@@ -2862,14 +2938,7 @@ RunPreIsoInstaller (
 
   // Increment the staging counter after user accepts but before the actual
   // capsule staging.
-  StagedFlag++;
-  Status = gRT->SetVariable (
-                  PREISO_CAPSULE_STAGED_VARIABLE_NAME,
-                  &gNVIDIAPublicVariableGuid,
-                  EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS,
-                  sizeof (StagedFlag),
-                  &StagedFlag
-                  );
+  Status = UpdateStagedFlag (&StagedFlag);
   if (EFI_ERROR (Status)) {
     PreIsoLogPrint (L"%a: Failed to set capsule staged variable: %r\r\n", __FUNCTION__, Status);
     goto Done;
