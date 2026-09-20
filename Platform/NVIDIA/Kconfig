@@ -652,6 +652,8 @@ menu "Hardware support"
 
       config USE_NO_LOGO_SCALING
       bool
+      config USE_25_PERCENT_LOGO_SCALING
+      bool
       config USE_40_PERCENT_LOGO_SCALING
       bool
       config USE_FULL_SCREEN_LOGO_SCALING
@@ -661,6 +663,8 @@ menu "Hardware support"
       bool
       config USE_MULTIPLE_GRAY_LOGOS
       bool
+      config USE_SINGLE_BLACK_HORIZONTAL_LOGO
+      bool
 
       config LOGO_SCALED_SCREEN_RATIO
       int "Logo Screen Ratio"
@@ -668,6 +672,7 @@ menu "Hardware support"
       range 0 1000
       default 1000 if USE_FULL_SCREEN_LOGO_SCALING
       default 400 if USE_40_PERCENT_LOGO_SCALING
+      default 250 if USE_25_PERCENT_LOGO_SCALING
       default 0 if USE_NO_LOGO_SCALING
       default 400
       help
@@ -681,6 +686,7 @@ menu "Hardware support"
       range 0 1000
       default 500 if USE_FULL_SCREEN_LOGO_SCALING
       default 382 if USE_40_PERCENT_LOGO_SCALING
+      default 500 if USE_25_PERCENT_LOGO_SCALING
       default 500 if USE_NO_LOGO_SCALING
       default 382
       help
@@ -691,6 +697,7 @@ menu "Hardware support"
       config LOGO_IMPLEMENTER
       string "Logo Implementer"
       depends on LOGO
+      default "Silicon/NVIDIA/Drivers/Logo/LogoSingleBlack.inf" if USE_SINGLE_BLACK_HORIZONTAL_LOGO
       default "Silicon/NVIDIA/Drivers/Logo/LogoMultipleGray.inf" if USE_MULTIPLE_GRAY_LOGOS
       default "Silicon/NVIDIA/Drivers/Logo/LogoSingleBlack.inf" if USE_SINGLE_BLACK_LOGO
       help

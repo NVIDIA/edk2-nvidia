@@ -1,6 +1,11 @@
 ## @file
 #  Platform Logo Resources
 #
+#  PcdLogoUseHorizontalImage selects which image is displayed; both are
+#  embedded. The horizontal image has a 768:270 aspect so that with a 250 logo
+#  screen ratio it renders at 40% screen width x 25% screen height. 1536x540 is
+#  the exact target size at 3840x2160 and divides evenly down to the lower modes.
+#
 #  SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -21,6 +26,7 @@
 
 [Sources]
   nvidiablack-1036x864.bmp
+  nvidiablack-1536x540_horizontal.bmp
   LogoSingleBlack.idf
   LogoSingleBlack.c
   Logo.c
@@ -54,6 +60,9 @@
 [Pcd]
   gNVIDIATokenSpaceGuid.PcdLogoScreenRatio
   gNVIDIATokenSpaceGuid.PcdLogoCenterY
+
+[FixedPcd]
+  gNVIDIATokenSpaceGuid.PcdLogoUseHorizontalImage
 
 [Depex]
   gEfiHiiDatabaseProtocolGuid AND

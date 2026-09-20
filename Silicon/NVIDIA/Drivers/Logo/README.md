@@ -57,10 +57,10 @@ This directory contains the NVIDIA UEFI Logo DXE driver and associated resources
   };
   UINTN  mLogoImageIdCount = sizeof (mLogoImageId) / sizeof (mLogoImageId[0]);
   ```
-- For a single logo, `LogoSingleBlack.c`:
+- For a single logo, `LogoSingleBlack.c` embeds both the standard and horizontal images and exposes only one, chosen at build time by `PcdLogoUseHorizontalImage` (set by `USE_SINGLE_BLACK_HORIZONTAL_LOGO`):
   ```c
   EFI_IMAGE_ID  mLogoImageId[] = {
-    IMAGE_TOKEN (IMG_LOGO)
+    FixedPcdGetBool (PcdLogoUseHorizontalImage) ? IMAGE_TOKEN (IMG_LOGO_HORIZONTAL) : IMAGE_TOKEN (IMG_LOGO)
   };
   UINTN  mLogoImageIdCount = sizeof (mLogoImageId) / sizeof (mLogoImageId[0]);
   ```

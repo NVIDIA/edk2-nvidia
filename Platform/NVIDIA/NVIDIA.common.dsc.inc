@@ -1001,6 +1001,9 @@ CONFIG_FMP_CERTIFICATES_DTB_MAX_SIZE=0
   #
   gNVIDIATokenSpaceGuid.PcdLogoScreenRatio|$(CONFIG_LOGO_SCALED_SCREEN_RATIO)
   gNVIDIATokenSpaceGuid.PcdLogoCenterY|$(CONFIG_LOGO_SCALED_CENTER_Y)
+!ifdef CONFIG_USE_SINGLE_BLACK_HORIZONTAL_LOGO
+  gNVIDIATokenSpaceGuid.PcdLogoUseHorizontalImage|TRUE
+!endif
 !ifdef CONFIG_DISPLAY_BOOT_INFO
   gNVIDIATokenSpaceGuid.PcdDisplayBootInfo|TRUE
 !else

@@ -575,6 +575,8 @@
   gNVIDIATokenSpaceGuid.PcdLogoScreenRatio|400|UINT16|0x00000165
   #Center of Logo Y Position in 1000ths
   gNVIDIATokenSpaceGuid.PcdLogoCenterY|382|UINT16|0x00000166
+  #Use the horizontal image in the single black logo driver
+  gNVIDIATokenSpaceGuid.PcdLogoUseHorizontalImage|FALSE|BOOLEAN|0x0000016C
   #Display boot information text
   gNVIDIATokenSpaceGuid.PcdDisplayBootInfo|TRUE|BOOLEAN|0x00000170
 
