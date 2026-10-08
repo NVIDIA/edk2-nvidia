@@ -292,31 +292,47 @@ AndroidBootOnConnectCompleteHandler (
   }
 
   if (Private->RecoveryMode) {
-    RecoveryPartitonFound = FALSE;
+    // Dedicated recovery/SOS images stay bootable. Do not slot-filter them.
     for (Count = 0;
          Count < sizeof (pRecoveryKernelPartitionDtbMapping) / sizeof (pRecoveryKernelPartitionDtbMapping[0]);
          Count++)
     {
       if (StrCmp (Private->PartitionName, pRecoveryKernelPartitionDtbMapping[Count][0]) == 0) {
+        return;
+      }
+    }
+
+    // This instance is an A/B boot/kernel partition, not recovery/SOS.
+    // Keep only the active slot: its vendor_boot supplies the recovery
+    // ramdisk. Keeping every boot_* image lets boot order load the inactive
+    // slot's older kernel against the new modules.
+    RecoveryPartitonFound = FALSE;
+    for (Count = 0;
+         Count < sizeof (pKernelPartitionDtbMapping) / sizeof (pKernelPartitionDtbMapping[0]);
+         Count++)
+    {
+      if (StrCmp (Private->PartitionName, pKernelPartitionDtbMapping[Count][0]) == 0) {
         RecoveryPartitonFound = TRUE;
         break;
       }
     }
 
-    // Fallback to normal boot partition name list
     if (!RecoveryPartitonFound) {
-      for (Count = 0;
-           Count < sizeof (pKernelPartitionDtbMapping) / sizeof (pKernelPartitionDtbMapping[0]);
-           Count++)
-      {
-        if (StrCmp (Private->PartitionName, pKernelPartitionDtbMapping[Count][0]) == 0) {
-          RecoveryPartitonFound = TRUE;
-          break;
-        }
-      }
+      AndroidBootUninstallProtocols (Private);
+      return;
     }
 
-    if (!RecoveryPartitonFound) {
+    KernelName = PcdGetBool (PcdBootAndroidImage) ? L"boot" : L"kernel";
+    Status     = GetActivePartitionName (KernelName, PartitionName);
+    if (EFI_ERROR (Status)) {
+      DEBUG ((DEBUG_ERROR, "%a: couldn't get active name: %r\n", __FUNCTION__, Status));
+      return;
+    }
+
+    DEBUG ((DEBUG_INFO, "%a: active=%s, partition=%s\n", __FUNCTION__, PartitionName, Private->PartitionName));
+
+    if (StrCmp (Private->PartitionName, PartitionName) != 0) {
+      DEBUG ((DEBUG_INFO, "%a: uninstalling name=%s\n", __FUNCTION__, Private->PartitionName));
       AndroidBootUninstallProtocols (Private);
     }
   } else {
