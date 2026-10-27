@@ -24,6 +24,9 @@
 #include <Protocol/ServiceBinding.h>
 
 #include <Guid/Fdt.h>
+#include <Guid/FdtHob.h>
+#include <Guid/HobList.h>
+#include <Pi/PiMultiPhase.h>
 #include <Guid/SystemResourceTable.h>
 #include <Protocol/Eeprom.h>
 
@@ -1528,13 +1531,98 @@ AsciiBufferContainsString (
 }
 
 /**
-  Read the root compatible property from the installed DTB.
+  Locate the prepared UEFI DTB recorded in the FDT HOB.
+
+  The HOB list is optional for this application. Read it directly instead of
+  linking HobLib, whose DXE constructor requires the HOB configuration table.
+
+  @return The UEFI DTB pointer, or NULL if its HOB is unavailable or malformed.
+
+**/
+STATIC
+CONST VOID *
+GetUefiDtbFromHob (
+  VOID
+  )
+{
+  EFI_STATUS                  Status;
+  VOID                        *HobList;
+  EFI_HOB_HANDOFF_INFO_TABLE  *Handoff;
+  EFI_HOB_GENERIC_HEADER      *Hob;
+  EFI_HOB_GUID_TYPE           *GuidHob;
+  EFI_PHYSICAL_ADDRESS        FdtAddress;
+
+  HobList = NULL;
+  Status  = EfiGetSystemConfigurationTable (&gEfiHobListGuid, &HobList);
+  if (EFI_ERROR (Status) || (HobList == NULL)) {
+    PreIsoLogWrite (L"%a: HOB configuration table unavailable: %r\r\n", __FUNCTION__, Status);
+    return NULL;
+  }
+
+  Handoff = HobList;
+  if ((Handoff->Header.HobType != EFI_HOB_TYPE_HANDOFF) ||
+      (Handoff->Header.HobLength != sizeof (*Handoff)))
+  {
+    PreIsoLogPrint (
+      L"%a: Invalid HOB handoff information: HobList=%p, Type=0x%x, Length=%u\r\n",
+      __FUNCTION__,
+      HobList,
+      Handoff->Header.HobType,
+      Handoff->Header.HobLength
+      );
+    return NULL;
+  }
+
+  // DXE can relocate the HOB list without rebasing EfiEndOfHobList.
+  // Follow the entry lengths and end marker, as the DXE HobLib does.
+  Hob = HobList;
+  while (Hob->HobType != EFI_HOB_TYPE_END_OF_HOB_LIST) {
+    if ((Hob->HobLength < sizeof (*Hob)) ||
+        ((Hob->HobLength & 7) != 0) ||
+        ((UINTN)Hob > MAX_UINTN - Hob->HobLength))
+    {
+      PreIsoLogPrint (L"%a: Invalid HOB length\r\n", __FUNCTION__);
+      return NULL;
+    }
+
+    if ((Hob->HobType == EFI_HOB_TYPE_GUID_EXTENSION) &&
+        (Hob->HobLength >= sizeof (*GuidHob)))
+    {
+      GuidHob = (EFI_HOB_GUID_TYPE *)Hob;
+      if (CompareGuid (&GuidHob->Name, &gFdtHobGuid)) {
+        if (Hob->HobLength != sizeof (*GuidHob) + sizeof (FdtAddress)) {
+          PreIsoLogPrint (L"%a: Invalid FDT HOB payload size\r\n", __FUNCTION__);
+          return NULL;
+        }
+
+        CopyMem (&FdtAddress, GuidHob + 1, sizeof (FdtAddress));
+        if ((FdtAddress == 0) || (FdtAddress > MAX_UINTN)) {
+          PreIsoLogPrint (L"%a: Invalid FDT HOB address\r\n", __FUNCTION__);
+          return NULL;
+        }
+
+        return (CONST VOID *)(UINTN)FdtAddress;
+      }
+    }
+
+    Hob = (EFI_HOB_GENERIC_HEADER *)((UINT8 *)Hob + Hob->HobLength);
+  }
+
+  PreIsoLogWrite (L"%a: FDT HOB not found\r\n", __FUNCTION__);
+  return NULL;
+}
+
+/**
+  Read root compatible from the configuration-table FDT, then the UEFI DTB.
+
+  Fall back to the prepared UEFI DTB recorded in the FDT HOB when the
+  configuration-table FDT or its compatible property is unavailable or invalid.
 
   @param[out] Compatible     Pointer to receive the compatible property.
   @param[out] CompatibleLen  Pointer to receive the property size in bytes.
 
   @retval TRUE   Compatible property was read.
-  @retval FALSE  Compatible property is unavailable.
+  @retval FALSE  Neither source provides a valid compatible property.
 
 **/
 STATIC
@@ -1545,10 +1633,13 @@ ReadPlatformCompatible (
   OUT UINTN        *CompatibleLen
   )
 {
-  EFI_STATUS  Status;
-  VOID        *FdtBase;
-  CONST VOID  *CompatibleProp;
-  INT32       PropLen;
+  EFI_STATUS    Status;
+  VOID          *FdtBase;
+  CONST VOID    *CompatibleProp;
+  CONST CHAR16  *SourceName;
+  UINTN         SourceIndex;
+  INT32         FdtStatus;
+  INT32         PropLen;
 
   if ((Compatible == NULL) || (CompatibleLen == NULL)) {
     return FALSE;
@@ -1557,25 +1648,49 @@ ReadPlatformCompatible (
   *Compatible    = NULL;
   *CompatibleLen = 0;
 
-  Status = EfiGetSystemConfigurationTable (&gFdtTableGuid, &FdtBase);
-  if (EFI_ERROR (Status) || (FdtBase == NULL)) {
-    return FALSE;
+  for (SourceIndex = 0; SourceIndex < 2; SourceIndex++) {
+    FdtBase = NULL;
+    if (SourceIndex == 0) {
+      SourceName = L"FDT configuration table";
+      Status     = EfiGetSystemConfigurationTable (&gFdtTableGuid, &FdtBase);
+      if (EFI_ERROR (Status)) {
+        PreIsoLogWrite (L"%a: FDT configuration table unavailable: %r\r\n", __FUNCTION__, Status);
+        continue;
+      }
+    } else {
+      SourceName = L"UEFI DTB (FDT HOB)";
+      FdtBase    = (VOID *)GetUefiDtbFromHob ();
+    }
+
+    if (FdtBase == NULL) {
+      PreIsoLogWrite (L"%a: %s unavailable\r\n", __FUNCTION__, SourceName);
+      continue;
+    }
+
+    FdtStatus = FdtCheckHeader (FdtBase);
+    if (FdtStatus != 0) {
+      PreIsoLogWrite (L"%a: %s header invalid: FdtBase=%p, FdtStatus=%d\r\n", __FUNCTION__, SourceName, FdtBase, FdtStatus);
+      continue;
+    }
+
+    PropLen        = 0;
+    CompatibleProp = FdtGetProp (FdtBase, 0, "compatible", &PropLen);
+    if ((CompatibleProp == NULL) || (PropLen <= 1) ||
+        (((CONST CHAR8 *)CompatibleProp)[0] == '\0') ||
+        (((CONST CHAR8 *)CompatibleProp)[PropLen - 1] != '\0'))
+    {
+      PreIsoLogWrite (L"%a: %s compatible property invalid: Length=%d\r\n", __FUNCTION__, SourceName, PropLen);
+      continue;
+    }
+
+    *Compatible    = CompatibleProp;
+    *CompatibleLen = (UINTN)PropLen;
+    PreIsoLogWrite (L"%a: Using %s at %p\r\n", __FUNCTION__, SourceName, FdtBase);
+    return TRUE;
   }
 
-  if (FdtCheckHeader (FdtBase) != 0) {
-    return FALSE;
-  }
-
-  PropLen        = 0;
-  CompatibleProp = FdtGetProp (FdtBase, 0, "compatible", &PropLen);
-  if ((CompatibleProp == NULL) || (PropLen <= 0)) {
-    return FALSE;
-  }
-
-  *Compatible    = CompatibleProp;
-  *CompatibleLen = (UINTN)PropLen;
-
-  return TRUE;
+  PreIsoLogPrint (L"%a: Platform compatible unavailable from both FDT sources\r\n", __FUNCTION__);
+  return FALSE;
 }
 
 /**

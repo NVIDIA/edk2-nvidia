@@ -51,6 +51,8 @@
 [Guids]
   gNVIDIAPublicVariableGuid
   gFdtTableGuid
+  gFdtHobGuid
+  gEfiHobListGuid
   gEfiSecureBootEnableDisableGuid
   gNVIDIATokenSpaceGuid
   gEfiSystemResourceTableGuid
