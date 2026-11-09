@@ -228,7 +228,11 @@ class NVIDIAPlatformBuilder(UefiBuilder):
         if self.config_out.is_file ():
             print(kconf.load_config(self.config_out, replace=False))
 
-        kconf.write_config(os.devnull)
+        # We want the side effects, not the output, so write it to /dev/null.
+        # Use save_old=False because kconfiglib otherwise renames the target
+        # aside before writing and renaming /dev/null is not something we want
+        # to do.
+        kconf.write_config(os.devnull, save_old=False)
 
         # Keep the config values
         self.kconf_syms.update(kconf.syms)
