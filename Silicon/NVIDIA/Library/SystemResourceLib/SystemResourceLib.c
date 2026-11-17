@@ -241,6 +241,7 @@ InstallSystemResources (
   AlignCarveoutRegions64KiB (PlatformInfo->CarveoutRegions, PlatformInfo->CarveoutRegionsCount);
   AlignCarveoutRegions64KiB (PlatformInfo->UsableCarveoutRegions, PlatformInfo->UsableCarveoutRegionsCount);
   AlignCarveoutRegions64KiB (PlatformInfo->ReclaimableCarveoutRegions, PlatformInfo->ReclaimableCarveoutRegionsCount);
+  AlignCarveoutRegions64KiB (PlatformInfo->NoCpuAccessCarveoutRegions, PlatformInfo->NoCpuAccessCarveoutRegionsCount);
 
   FinalDramRegionsCount = 0;
   Status                = InstallDramWithCarveouts (
@@ -253,6 +254,8 @@ InstallSystemResources (
                             PlatformInfo->UsableCarveoutRegionsCount,
                             PlatformInfo->ReclaimableCarveoutRegions,
                             PlatformInfo->ReclaimableCarveoutRegionsCount,
+                            PlatformInfo->NoCpuAccessCarveoutRegions,
+                            PlatformInfo->NoCpuAccessCarveoutRegionsCount,
                             &FinalDramRegionsCount,
                             MaxRegionStart,
                             MaxRegionSize

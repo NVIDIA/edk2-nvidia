@@ -35,6 +35,10 @@ typedef struct {
   @param  UsableCarveoutRegions       Regions firmware may access, but the OS
                                       must not allocate.
   @param  UsableCarveoutRegionsCount  Number of regions in UsableCarveoutRegions.
+  @param  NoCpuAccessCarveoutRegions  Regions the OS must see as reserved, but
+                                      the CPU must not access.
+  @param  NoCpuAccessCarveoutRegionsCount  Number of regions in
+                                      NoCpuAccessCarveoutRegions.
   @param  FinalRegionsCount           Number of regions installed into HOB list.
   @param  MaxRegionStart              Base address of largest region in DRAM usable by UEFI
   @param  MaxRegionSize               Size of largest region region in DRAM usable by UEFI
@@ -54,6 +58,8 @@ InstallDramWithCarveouts (
   IN  UINTN                     UsableCarveoutRegionsCount,
   IN  NVDA_MEMORY_REGION        *ReclaimableCarveoutRegions,
   IN  UINTN                     ReclaimableCarveoutRegionsCount,
+  IN  NVDA_MEMORY_REGION        *NoCpuAccessCarveoutRegions,
+  IN  UINTN                     NoCpuAccessCarveoutRegionsCount,
   OUT UINTN                     *FinalRegionsCount,
   OUT EFI_PHYSICAL_ADDRESS      *MaxRegionStart,
   OUT UINTN                     *MaxRegionSize

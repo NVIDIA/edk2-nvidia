@@ -162,6 +162,10 @@ T234BuildDramRegions (
    @param[in,out] RegionCount         Number of regions in the list.
    @param[in]     UsableRegions       The list of usable memory regions.
    @param[in,out] UsableRegionCount   Number of usable regions in the list.
+   @param[in]     NoCpuAccessRegions      The list of reserved regions the CPU
+                                          must not access.
+   @param[in,out] NoCpuAccessRegionCount  Number of no-CPU-access regions in
+                                          the list.
    @param[in]     BlanketDramEnabled  DRAM encryption enabled?
    @param[in]     Carveouts           Bootloader carveouts.
    @param[in]     CarveoutCount       Number of bootloader carveouts.
@@ -175,6 +179,8 @@ T234AddBootloaderCarveouts (
   IN OUT UINTN                       *CONST  UsableRegionCount,
   IN     NVDA_MEMORY_REGION          *CONST  ReclaimableRegions,
   IN OUT UINTN                       *CONST  ReclaimableRegionCount,
+  IN     NVDA_MEMORY_REGION          *CONST  NoCpuAccessRegions,
+  IN OUT UINTN                       *CONST  NoCpuAccessRegionCount,
   IN     CONST BOOLEAN                       BlanketDramEnabled,
   IN     CONST TEGRABL_CARVEOUT_INFO *CONST  Carveouts,
   IN     CONST UINTN                         CarveoutCount
@@ -206,12 +212,13 @@ T234AddBootloaderCarveouts (
 
     switch (Index) {
       case CARVEOUT_CCPLEX_INTERWORLD_SHMEM:
-      case CARVEOUT_XUSB:
       case CARVEOUT_RCM_BLOB:
       case CARVEOUT_OS:
       case CARVEOUT_GR:
       case CARVEOUT_PROFILING:
-        // Leave in memory map but marked as used
+        // Leave in memory map but marked as used. PrePi maps these carveouts
+        // as normal cacheable memory, which the CPU may access speculatively,
+        // so only list carveouts that the memory controller lets the CPU use.
         if (  (  (Index == CARVEOUT_CCPLEX_INTERWORLD_SHMEM)
               && FixedPcdGetBool (PcdExposeCcplexInterworldShmem)
               && !BlanketDramEnabled)
@@ -226,6 +233,14 @@ T234AddBootloaderCarveouts (
         BuildMemoryAllocationHob (Base, EFI_PAGES_TO_SIZE (Pages), MemoryType);
         PlatformResourceAddMemoryRegion (UsableRegions, UsableRegionCount, Base, Size);
 
+        break;
+
+      case CARVEOUT_XUSB:
+        // The memory controller rejects CPU accesses to this carveout. Leave
+        // it in the memory map as reserved, but never map it as normal memory.
+        Pages = EFI_SIZE_TO_PAGES (Size);
+        BuildMemoryAllocationHob (Base, EFI_PAGES_TO_SIZE (Pages), EfiReservedMemoryType);
+        PlatformResourceAddMemoryRegion (NoCpuAccessRegions, NoCpuAccessRegionCount, Base, Size);
         break;
 
       case CARVEOUT_UEFI:
@@ -274,6 +289,9 @@ T234AddBootloaderCarveouts (
    @param[out] UsableCarveoutRegionCount  Number of usable carveout regions in the list.
    @param[out] ReclaimableCarveoutRegions      The list of OS-reclaimable carveout regions.
    @param[out] ReclaimableCarveoutRegionCount  Number of OS-reclaimable carveout regions.
+   @param[out] NoCpuAccessCarveoutRegions      The list of reserved carveout regions
+                                               the CPU must not access.
+   @param[out] NoCpuAccessCarveoutRegionCount  Number of no-CPU-access carveout regions.
 
    @retval EFI_SUCCESS    The list was built successfully.
    @retval !=EFI_SUCCESS  Errors occurred.
@@ -287,7 +305,9 @@ T234BuildCarveoutRegions (
   OUT NVDA_MEMORY_REGION      **CONST  UsableCarveoutRegions,
   OUT UINTN                    *CONST  UsableCarveoutRegionCount,
   OUT NVDA_MEMORY_REGION      **CONST  ReclaimableCarveoutRegions,
-  OUT UINTN                    *CONST  ReclaimableCarveoutRegionCount
+  OUT UINTN                    *CONST  ReclaimableCarveoutRegionCount,
+  OUT NVDA_MEMORY_REGION      **CONST  NoCpuAccessCarveoutRegions,
+  OUT UINTN                    *CONST  NoCpuAccessCarveoutRegionCount
   )
 {
   NVDA_MEMORY_REGION  *Regions;
@@ -296,13 +316,16 @@ T234BuildCarveoutRegions (
   UINTN               UsableRegionCount, UsableRegionCountMax;
   NVDA_MEMORY_REGION  *ReclaimableRegions;
   UINTN               ReclaimableRegionCount, ReclaimableRegionCountMax;
+  NVDA_MEMORY_REGION  *NoCpuAccessRegions;
+  UINTN               NoCpuAccessRegionCount, NoCpuAccessRegionCountMax;
 
   CONST BOOLEAN  BlanketDramEnabled =
     CPUBL_PARAMS (CpuBootloaderParams, FeatureFlagData.EnableBlanketNsdramCarveout);
   CONST BOOLEAN  DramPageRetirementEnabled =
     CPUBL_PARAMS (CpuBootloaderParams, FeatureFlagData.EnableDramPageRetirement);
 
-  RegionCountMax = UsableRegionCountMax = ReclaimableRegionCountMax = CARVEOUT_OEM_COUNT;
+  RegionCountMax            = UsableRegionCountMax = ReclaimableRegionCountMax = CARVEOUT_OEM_COUNT;
+  NoCpuAccessRegionCountMax = CARVEOUT_OEM_COUNT;
   if (DramPageRetirementEnabled) {
     RegionCountMax += NUM_DRAM_BAD_PAGES;
   }
@@ -339,7 +362,21 @@ T234BuildCarveoutRegions (
     (UINT64)ReclaimableRegionCountMax
     );
 
-  RegionCount = UsableRegionCount = ReclaimableRegionCount = 0;
+  NoCpuAccessRegions = (NVDA_MEMORY_REGION *)AllocatePool (NoCpuAccessRegionCountMax * sizeof (*NoCpuAccessRegions));
+  NV_ASSERT_RETURN (
+    NoCpuAccessRegions != NULL,
+    { FreePool (Regions);
+      FreePool (UsableRegions);
+      FreePool (ReclaimableRegions);
+      return EFI_DEVICE_ERROR;
+    },
+    "%a: Failed to allocate %lu no-CPU-access carveout regions\r\n",
+    __FUNCTION__,
+    (UINT64)NoCpuAccessRegionCountMax
+    );
+
+  RegionCount            = UsableRegionCount = ReclaimableRegionCount = 0;
+  NoCpuAccessRegionCount = 0;
 
   T234AddBootloaderCarveouts (
     Regions,
@@ -348,6 +385,8 @@ T234BuildCarveoutRegions (
     &UsableRegionCount,
     ReclaimableRegions,
     &ReclaimableRegionCount,
+    NoCpuAccessRegions,
+    &NoCpuAccessRegionCount,
     BlanketDramEnabled,
     CPUBL_PARAMS (CpuBootloaderParams, CarveoutInfo),
     CARVEOUT_OEM_COUNT
@@ -369,6 +408,8 @@ T234BuildCarveoutRegions (
   *UsableCarveoutRegionCount      = UsableRegionCount;
   *ReclaimableCarveoutRegions     = ReclaimableRegions;
   *ReclaimableCarveoutRegionCount = ReclaimableRegionCount;
+  *NoCpuAccessCarveoutRegions     = NoCpuAccessRegions;
+  *NoCpuAccessCarveoutRegionCount = NoCpuAccessRegionCount;
   return EFI_SUCCESS;
 }
 
@@ -396,6 +437,8 @@ T234GetResourceConfig (
   UINTN               DramRegionCount, CarveoutRegionCount, UsableCarveoutRegionCount;
   NVDA_MEMORY_REGION  *ReclaimableCarveoutRegions;
   UINTN               ReclaimableCarveoutRegionCount;
+  NVDA_MEMORY_REGION  *NoCpuAccessCarveoutRegions;
+  UINTN               NoCpuAccessCarveoutRegionCount;
 
   TEGRA_CPUBL_PARAMS *CONST  CpuBootloaderParams =
     (TEGRA_CPUBL_PARAMS *)(VOID *)CpuBootloaderAddress;
@@ -416,7 +459,9 @@ T234GetResourceConfig (
              &UsableCarveoutRegions,
              &UsableCarveoutRegionCount,
              &ReclaimableCarveoutRegions,
-             &ReclaimableCarveoutRegionCount
+             &ReclaimableCarveoutRegionCount,
+             &NoCpuAccessCarveoutRegions,
+             &NoCpuAccessCarveoutRegionCount
              );
   if (EFI_ERROR (Status)) {
     FreePool (DramRegions);
@@ -433,6 +478,8 @@ T234GetResourceConfig (
   PlatformInfo->UsableCarveoutRegionsCount      = UsableCarveoutRegionCount;
   PlatformInfo->ReclaimableCarveoutRegions      = ReclaimableCarveoutRegions;
   PlatformInfo->ReclaimableCarveoutRegionsCount = ReclaimableCarveoutRegionCount;
+  PlatformInfo->NoCpuAccessCarveoutRegions      = NoCpuAccessCarveoutRegions;
+  PlatformInfo->NoCpuAccessCarveoutRegionsCount = NoCpuAccessCarveoutRegionCount;
 
   return EFI_SUCCESS;
 }

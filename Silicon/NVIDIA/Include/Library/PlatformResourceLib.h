@@ -74,6 +74,14 @@ typedef struct {
   //
   NVDA_MEMORY_REGION    *ReclaimableCarveoutRegions;
   UINTN                 ReclaimableCarveoutRegionsCount;
+  //
+  // Carveouts published to the OS as reserved regions that the CPU must not
+  // access, because the memory controller rejects CPU accesses to them. They
+  // are installed without cacheable attributes, so PrePi maps them as device
+  // memory, which the CPU never accesses speculatively.
+  //
+  NVDA_MEMORY_REGION    *NoCpuAccessCarveoutRegions;
+  UINTN                 NoCpuAccessCarveoutRegionsCount;
   UINTN                 DtbLoadAddress;
   NVDA_MEMORY_REGION    RamOopsRegion;
   NVDA_MEMORY_REGION    *BpmpIpcRegions;

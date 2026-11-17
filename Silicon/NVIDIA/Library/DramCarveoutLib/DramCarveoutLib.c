@@ -300,6 +300,10 @@ MarkUsedMemoryTested (
   @param  UsableCarveoutRegions       Regions firmware may access, but the OS
                                       must not allocate.
   @param  UsableCarveoutRegionsCount  Number of regions in UsableCarveoutRegions.
+  @param  NoCpuAccessCarveoutRegions  Regions the OS must see as reserved, but
+                                      the CPU must not access.
+  @param  NoCpuAccessCarveoutRegionsCount  Number of regions in
+                                      NoCpuAccessCarveoutRegions.
   @param  FinalRegionsCount           Number of regions installed into HOB list.
   @param  MaxRegionStart              Base address of largest region in DRAM usable by UEFI
   @param  MaxRegionSize               Size of largest region region in DRAM usable by UEFI
@@ -319,6 +323,8 @@ InstallDramWithCarveouts (
   IN  UINTN                     UsableCarveoutRegionsCount,
   IN  NVDA_MEMORY_REGION        *ReclaimableCarveoutRegions,
   IN  UINTN                     ReclaimableCarveoutRegionsCount,
+  IN  NVDA_MEMORY_REGION        *NoCpuAccessCarveoutRegions,
+  IN  UINTN                     NoCpuAccessCarveoutRegionsCount,
   OUT UINTN                     *FinalRegionsCount,
   OUT EFI_PHYSICAL_ADDRESS      *MaxRegionStart,
   OUT UINTN                     *MaxRegionSize
@@ -332,10 +338,12 @@ InstallDramWithCarveouts (
   UINTN                        CarveoutIndex            = 0;
   UINTN                        UsableCarveoutIndex      = 0;
   UINTN                        ReclaimableCarveoutIndex = 0;
+  UINTN                        NoCpuAccessCarveoutIndex = 0;
   UINTN                        InstalledRegions         = 0;
   UINTN                        ReservedRegions          = 0;
   EFI_RESOURCE_ATTRIBUTE_TYPE  ResourceAttributes;
   EFI_RESOURCE_ATTRIBUTE_TYPE  ReservedResourceAttributes;
+  EFI_RESOURCE_ATTRIBUTE_TYPE  NoCpuAccessResourceAttributes;
   EFI_PHYSICAL_ADDRESS         CarveoutStart;
   EFI_PHYSICAL_ADDRESS         CarveoutEnd;
   EFI_PHYSICAL_ADDRESS         DramEnd;
@@ -345,26 +353,30 @@ InstallDramWithCarveouts (
   UINTN                        ListIndex;
 
   //
-  // Usable and reclaimable carveouts each emit one resource descriptor, so both
-  // must be counted against the region budget reserved for later UEFI-added
-  // regions (MAX_USABLE_REGIONS).
+  // Usable, reclaimable and no-CPU-access carveouts each emit one resource
+  // descriptor, so all of them must be counted against the region budget
+  // reserved for later UEFI-added regions (MAX_USABLE_REGIONS).
   //
   if ((UsableCarveoutRegionsCount >= MAX_USABLE_REGIONS) ||
       (ReclaimableCarveoutRegionsCount >= MAX_USABLE_REGIONS) ||
-      ((UsableCarveoutRegionsCount + ReclaimableCarveoutRegionsCount + 1) >= MAX_USABLE_REGIONS))
+      (NoCpuAccessCarveoutRegionsCount >= MAX_USABLE_REGIONS) ||
+      ((UsableCarveoutRegionsCount + ReclaimableCarveoutRegionsCount +
+        NoCpuAccessCarveoutRegionsCount + 1) >= MAX_USABLE_REGIONS))
   {
     DEBUG ((
       DEBUG_ERROR,
-      "%a: too many usable/reclaimable carveouts: %lu + %lu\n",
+      "%a: too many usable/reclaimable/no-CPU-access carveouts: %lu + %lu + %lu\n",
       __FUNCTION__,
       UsableCarveoutRegionsCount,
-      ReclaimableCarveoutRegionsCount
+      ReclaimableCarveoutRegionsCount,
+      NoCpuAccessCarveoutRegionsCount
       ));
     return EFI_DEVICE_ERROR;
   }
 
   MaxGeneralRegions = MAX_USABLE_REGIONS - UsableCarveoutRegionsCount -
-                      ReclaimableCarveoutRegionsCount - 1;
+                      ReclaimableCarveoutRegionsCount -
+                      NoCpuAccessCarveoutRegionsCount - 1;
   UefiMemoryBase = InputDramRegions[UefiDramRegionIndex].MemoryBaseAddress;
   UefiMemoryEnd  = UefiMemoryBase +
                    InputDramRegions[UefiDramRegionIndex].MemoryLength;
@@ -601,6 +613,40 @@ InstallDramWithCarveouts (
       ReclaimableCarveoutRegions[ReclaimableCarveoutIndex].MemoryBaseAddress,
       RoundedLength,
       EfiBootServicesData
+      );
+    ReservedRegions++;
+  }
+
+  //
+  // Publish no-CPU-access carveouts as reserved, but without cacheable
+  // attributes. PrePi then maps them as device memory, which the CPU never
+  // accesses speculatively, and GCD rejects later requests to make them
+  // cacheable.
+  //
+  NoCpuAccessResourceAttributes = ReservedResourceAttributes &
+                                  ~(EFI_RESOURCE_ATTRIBUTE_WRITE_COMBINEABLE |
+                                    EFI_RESOURCE_ATTRIBUTE_WRITE_THROUGH_CACHEABLE |
+                                    EFI_RESOURCE_ATTRIBUTE_WRITE_BACK_CACHEABLE);
+  for (NoCpuAccessCarveoutIndex = 0;
+       NoCpuAccessCarveoutIndex < NoCpuAccessCarveoutRegionsCount;
+       NoCpuAccessCarveoutIndex++)
+  {
+    if (NoCpuAccessCarveoutRegions[NoCpuAccessCarveoutIndex].MemoryLength == 0) {
+      continue;
+    }
+
+    DEBUG ((
+      DEBUG_ERROR,
+      "%a: Reserved no-CPU-access carveout: Base: 0x%016lx, Size: 0x%016lx\n",
+      __FUNCTION__,
+      NoCpuAccessCarveoutRegions[NoCpuAccessCarveoutIndex].MemoryBaseAddress,
+      NoCpuAccessCarveoutRegions[NoCpuAccessCarveoutIndex].MemoryLength
+      ));
+    BuildResourceDescriptorHob (
+      EFI_RESOURCE_MEMORY_RESERVED,
+      NoCpuAccessResourceAttributes,
+      NoCpuAccessCarveoutRegions[NoCpuAccessCarveoutIndex].MemoryBaseAddress,
+      NoCpuAccessCarveoutRegions[NoCpuAccessCarveoutIndex].MemoryLength
       );
     ReservedRegions++;
   }
