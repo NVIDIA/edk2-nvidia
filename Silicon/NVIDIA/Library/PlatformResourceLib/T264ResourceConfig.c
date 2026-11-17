@@ -373,6 +373,10 @@ T264BuildDramRegions (
   @param[in,out] RegionCount         Number of regions in the list.
   @param[in]     UsableRegions       The list of usable memory regions.
   @param[in,out] UsableRegionCount   Number of usable regions in the list.
+  @param[in]     NoCpuAccessRegions      The list of reserved regions the CPU
+                                         must not access.
+  @param[in,out] NoCpuAccessRegionCount  Number of no-CPU-access regions in
+                                         the list.
   @param[in]     Carveouts           Bootloader carveouts.
   @param[in]     CarveoutCount       Number of bootloader carveouts.
 
@@ -386,6 +390,8 @@ T264AddBootloaderCarveouts (
   IN OUT UINTN                       *CONST  RegionCount,
   IN     NVDA_MEMORY_REGION          *CONST  UsableRegions,
   IN OUT UINTN                       *CONST  UsableRegionCount,
+  IN     NVDA_MEMORY_REGION          *CONST  NoCpuAccessRegions,
+  IN OUT UINTN                       *CONST  NoCpuAccessRegionCount,
   IN     CONST TEGRABL_CARVEOUT_INFO *CONST  Carveouts,
   IN     CONST UINTN                         CarveoutCount
   )
@@ -412,8 +418,9 @@ T264AddBootloaderCarveouts (
       case CARVEOUT_OS:
       case CARVEOUT_GR:
       case CARVEOUT_PROFILING:
-      case CARVEOUT_XUSB:
-        // Leave in memory map but marked as used
+        // Leave in memory map but marked as used. PrePi maps these carveouts
+        // as normal cacheable memory, which the CPU may access speculatively,
+        // so only list carveouts that the memory controller lets the CPU use.
         if ((Index == CARVEOUT_RCM_BLOB)) {
           MemoryType = EfiBootServicesData;
         } else {
@@ -423,6 +430,14 @@ T264AddBootloaderCarveouts (
         Pages = EFI_SIZE_TO_PAGES (Size);
         BuildMemoryAllocationHob (Base, EFI_PAGES_TO_SIZE (Pages), MemoryType);
         PlatformResourceAddMemoryRegion (UsableRegions, UsableRegionCount, Base, Size);
+        break;
+
+      case CARVEOUT_XUSB:
+        // The memory controller rejects CPU accesses to this carveout. Leave
+        // it in the memory map as reserved, but never map it as normal memory.
+        Pages = EFI_SIZE_TO_PAGES (Size);
+        BuildMemoryAllocationHob (Base, EFI_PAGES_TO_SIZE (Pages), EfiReservedMemoryType);
+        PlatformResourceAddMemoryRegion (NoCpuAccessRegions, NoCpuAccessRegionCount, Base, Size);
         break;
 
       case CARVEOUT_UEFI:
@@ -458,6 +473,9 @@ T264AddBootloaderCarveouts (
   @param[out] CarveoutRegionCount        Number of carveout regions in the list.
   @param[out] UsableCarveoutRegions      The list of usable carveout regions.
   @param[out] UsableCarveoutRegionCount  Number of usable carveout regions in the list.
+  @param[out] NoCpuAccessCarveoutRegions      The list of reserved carveout regions
+                                              the CPU must not access.
+  @param[out] NoCpuAccessCarveoutRegionCount  Number of no-CPU-access carveout regions.
 
   @retval EFI_SUCCESS    The list was built successfully.
   @retval !=EFI_SUCCESS  Errors occurred.
@@ -471,18 +489,22 @@ T264BuildCarveoutRegions (
   OUT NVDA_MEMORY_REGION      **CONST  CarveoutRegions,
   OUT UINTN                    *CONST  CarveoutRegionCount,
   OUT NVDA_MEMORY_REGION      **CONST  UsableCarveoutRegions,
-  OUT UINTN                    *CONST  UsableCarveoutRegionCount
+  OUT UINTN                    *CONST  UsableCarveoutRegionCount,
+  OUT NVDA_MEMORY_REGION      **CONST  NoCpuAccessCarveoutRegions,
+  OUT UINTN                    *CONST  NoCpuAccessCarveoutRegionCount
   )
 {
   NVDA_MEMORY_REGION  *Regions;
   UINTN               RegionCount, RegionCountMax;
   NVDA_MEMORY_REGION  *UsableRegions;
   UINTN               UsableRegionCount, UsableRegionCountMax;
+  NVDA_MEMORY_REGION  *NoCpuAccessRegions;
+  UINTN               NoCpuAccessRegionCount, NoCpuAccessRegionCountMax;
   UINTN               Socket;
   CONST BOOLEAN       DramPageRetirementEnabled =
     CpuBootloaderParams->FeatureFlag.EnableDramPageRetirement;
 
-  RegionCountMax = UsableRegionCountMax = CARVEOUT_OEM_COUNT * TEGRABL_MAX_SOCKETS;
+  RegionCountMax = UsableRegionCountMax = NoCpuAccessRegionCountMax = CARVEOUT_OEM_COUNT * TEGRABL_MAX_SOCKETS;
   if (DramPageRetirementEnabled) {
     RegionCountMax += TEGRABL_NUM_DRAM_BAD_PAGES;
   }
@@ -493,7 +515,10 @@ T264BuildCarveoutRegions (
   UsableRegions = (NVDA_MEMORY_REGION *)AllocatePool (UsableRegionCountMax * sizeof (*UsableRegions));
   NV_ASSERT_RETURN (UsableRegions != NULL, return EFI_DEVICE_ERROR, "%a: Failed to allocate %lu usable carveout regions\n", __FUNCTION__, UsableRegionCountMax);
 
-  RegionCount = UsableRegionCount = 0;
+  NoCpuAccessRegions = (NVDA_MEMORY_REGION *)AllocatePool (NoCpuAccessRegionCountMax * sizeof (*NoCpuAccessRegions));
+  NV_ASSERT_RETURN (NoCpuAccessRegions != NULL, return EFI_DEVICE_ERROR, "%a: Failed to allocate %lu no-CPU-access carveout regions\n", __FUNCTION__, NoCpuAccessRegionCountMax);
+
+  RegionCount = UsableRegionCount = NoCpuAccessRegionCount = 0;
   for (Socket = 0; Socket < TEGRABL_MAX_SOCKETS; Socket++) {
     if (!(CpuBootloaderParams->SocketMask & (1UL << Socket))) {
       continue;
@@ -505,6 +530,8 @@ T264BuildCarveoutRegions (
       &RegionCount,
       UsableRegions,
       &UsableRegionCount,
+      NoCpuAccessRegions,
+      &NoCpuAccessRegionCount,
       CpuBootloaderParams->CarveoutInfo[Socket],
       CARVEOUT_OEM_COUNT
       );
@@ -524,6 +551,9 @@ T264BuildCarveoutRegions (
   *CarveoutRegionCount       = RegionCount;
   *UsableCarveoutRegions     = UsableRegions;
   *UsableCarveoutRegionCount = UsableRegionCount;
+
+  *NoCpuAccessCarveoutRegions     = NoCpuAccessRegions;
+  *NoCpuAccessCarveoutRegionCount = NoCpuAccessRegionCount;
 
   return EFI_SUCCESS;
 }
@@ -561,6 +591,8 @@ T264GetResourceConfig (
   NVDA_MEMORY_REGION         *BpmpIpcRegions;
   NVDA_MEMORY_REGION         *DramRegions, *CarveoutRegions, *UsableCarveoutRegions;
   UINTN                      DramRegionCount, CarveoutRegionCount, UsableCarveoutRegionCount;
+  NVDA_MEMORY_REGION         *NoCpuAccessCarveoutRegions;
+  UINTN                      NoCpuAccessCarveoutRegionCount;
   TEGRA_CPUBL_PARAMS *CONST  CpuBootloaderParams =
     (TEGRA_CPUBL_PARAMS *)(VOID *)CpuBootloaderAddress;
 
@@ -578,7 +610,9 @@ T264GetResourceConfig (
              &CarveoutRegions,
              &CarveoutRegionCount,
              &UsableCarveoutRegions,
-             &UsableCarveoutRegionCount
+             &UsableCarveoutRegionCount,
+             &NoCpuAccessCarveoutRegions,
+             &NoCpuAccessCarveoutRegionCount
              );
   if (EFI_ERROR (Status)) {
     return Status;
@@ -592,6 +626,9 @@ T264GetResourceConfig (
   ResourceInfo->CarveoutRegionsCount       = CarveoutRegionCount;
   ResourceInfo->UsableCarveoutRegions      = UsableCarveoutRegions;
   ResourceInfo->UsableCarveoutRegionsCount = UsableCarveoutRegionCount;
+
+  ResourceInfo->NoCpuAccessCarveoutRegions      = NoCpuAccessCarveoutRegions;
+  ResourceInfo->NoCpuAccessCarveoutRegionsCount = NoCpuAccessCarveoutRegionCount;
 
   BpmpIpcRegions               = (NVDA_MEMORY_REGION *)AllocateZeroPool (sizeof (NVDA_MEMORY_REGION) * TEGRABL_MAX_SOCKETS);
   ResourceInfo->BpmpIpcRegions = BpmpIpcRegions;
