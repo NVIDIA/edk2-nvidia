@@ -556,7 +556,8 @@ DeviceDiscoveryNotify (
       InterruptMap = AllocateZeroPool (PCIE_NUMBER_OF_INTERRUPT_MAP * sizeof (NVIDIA_DEVICE_TREE_INTERRUPT_MAP_DATA));
       if (InterruptMap == NULL) {
         DEBUG ((DEBUG_ERROR, "%a: Unable to allocate space for %d interrupt maps\n", __FUNCTION__, PCIE_NUMBER_OF_INTERRUPT_MAP));
-        return EFI_OUT_OF_RESOURCES;
+        Status = EFI_OUT_OF_RESOURCES;
+        break;
       }
 
       NumberOfInterruptMaps = PCIE_NUMBER_OF_INTERRUPT_MAP;
@@ -667,6 +668,8 @@ DeviceDiscoveryNotify (
         DEBUG ((DEBUG_ERROR, "%a: Unable to install PCI controller init complete protocol (%r)\r\n", __FUNCTION__, Status));
       }
 
+      break;
+
     default:
       Status = EFI_SUCCESS;
       break;
@@ -674,6 +677,10 @@ DeviceDiscoveryNotify (
 
   if (EFI_ERROR (Status)) {
     if (RootBridge != NULL) {
+      if (RootBridge->DevicePath != NULL) {
+        FreePool (RootBridge->DevicePath);
+      }
+
       FreePool (RootBridge);
     }
 
