@@ -1698,6 +1698,13 @@ ExtLinuxBoot (
 LoadKernel:
   // Load and start the kernel
   if (BootOption->LinuxPath != NULL) {
+    KernelDevicePath = FileDevicePath (DeviceHandle, BootOption->LinuxPath);
+    if (KernelDevicePath == NULL) {
+      ErrorPrint (L"%a: Failed to create device path\r\n", __FUNCTION__);
+      Status = EFI_OUT_OF_RESOURCES;
+      goto Exit;
+    }
+
     if (EncryptionInfo.ImageEncrypted) {
       Status = OpenAndDecryptFileToBuffer (
                  DeviceHandle,
@@ -1710,19 +1717,12 @@ LoadKernel:
         goto Exit;
       }
 
-      Status = gBS->LoadImage (TRUE, ImageHandle, NULL, KernelBase, KernelSize, &KernelHandle);
+      Status = gBS->LoadImage (TRUE, ImageHandle, KernelDevicePath, KernelBase, KernelSize, &KernelHandle);
       if (EFI_ERROR (Status)) {
         ErrorPrint (L"%a: Unable to load image: %s %r\r\n", __FUNCTION__, BootOption->LinuxPath, Status);
         goto Exit;
       }
     } else {
-      KernelDevicePath = FileDevicePath (DeviceHandle, BootOption->LinuxPath);
-      if (KernelDevicePath == NULL) {
-        ErrorPrint (L"%a: Failed to create device path\r\n", __FUNCTION__);
-        Status = EFI_OUT_OF_RESOURCES;
-        goto Exit;
-      }
-
       Status = gBS->LoadImage (FALSE, ImageHandle, KernelDevicePath, NULL, 0, &KernelHandle);
       if (EFI_ERROR (Status)) {
         ErrorPrint (L"%a: Unable to load image: %s %r\r\n", __FUNCTION__, BootOption->LinuxPath, Status);
