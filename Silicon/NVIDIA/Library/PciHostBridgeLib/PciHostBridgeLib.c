@@ -1,7 +1,7 @@
 /** @file
 *  PCI Host Bridge Library instance for NVIDIA platforms
 *
-*  SPDX-FileCopyrightText: Copyright (c) 2018-2024 NVIDIA CORPORATION. All rights reserved.
+*  SPDX-FileCopyrightText: Copyright (c) 2018-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 *  Copyright (c) 2017, ARM Limited. All rights reserved.
 *
 *  SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -37,6 +37,7 @@ STATIC CONST CHAR16  mPciHostBridgeLibAcpiAddressSpaceTypeStr[][4] = {
   @return >0                          Buffer1 is greater than Buffer2.
 **/
 INTN
+EFIAPI
 RootBridgeCompare (
   IN CONST VOID  *Buffer1,
   IN CONST VOID  *Buffer2
