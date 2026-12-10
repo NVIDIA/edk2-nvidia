@@ -32,6 +32,7 @@
   MemoryAllocationLib
   PcdLib
   PrintLib
+  SortLib
   UnitTestLib
 
 [Pcd]
