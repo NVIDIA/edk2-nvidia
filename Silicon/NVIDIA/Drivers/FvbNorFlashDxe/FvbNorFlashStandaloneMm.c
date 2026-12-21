@@ -898,21 +898,6 @@ MmFvbSmmVarReady (
   EFI_SMM_VARIABLE_PROTOCOL  *SmmVariable;
   UINT32                     VarIntCheckFail;
 
-  Status = gMmst->MmLocateProtocol (
-                    &gNVIDIAVarIntGuid,
-                    NULL,
-                    (VOID **)&VarInt
-                    );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((
-      DEBUG_ERROR,
-      "%a: Failed to get VarInt Proto%r\n",
-      __FUNCTION__,
-      Status
-      ));
-    return Status;
-  }
-
   Status          = VarInt->Validate (VarInt);
   VarIntCheckFail = 0;
   if (EFI_ERROR (Status)) {
@@ -1708,6 +1693,23 @@ FVBNORInitialize (
         ));
       // If enabled VarStore Integrity feature is a must have.
       ASSERT (FALSE);
+      goto Exit;
+    }
+
+    // FTW recovery may call FvbWrite before the variable protocol is ready.
+    Status = gMmst->MmLocateProtocol (
+                      &gNVIDIAVarIntGuid,
+                      NULL,
+                      (VOID **)&VarInt
+                      );
+    if (EFI_ERROR (Status)) {
+      DEBUG ((
+        DEBUG_ERROR,
+        "%a: Failed to get VarInt Proto%r\n",
+        __FUNCTION__,
+        Status
+        ));
+      ASSERT_EFI_ERROR (Status);
       goto Exit;
     }
 
