@@ -145,7 +145,7 @@ PhySoftReset (
   IN PHY_DRIVER  *PhyDriver
   )
 {
-  UINT32      TimeOut;
+  UINT64      TimeoutNS;
   UINT32      Data32;
   EFI_STATUS  Status;
 
@@ -156,9 +156,12 @@ PhySoftReset (
   // PHY Basic Control Register reset
   PhyWrite (PhyDriver, PAGE_PHY, REG_PHY_CONTROL, REG_PHY_CONTROL_RESET);
 
+  TimeoutNS = GetTimeInNanoSecond (GetPerformanceCounter ()) + (PHY_TIMEOUT * 1000);
+
   // Wait for completion
-  TimeOut = 0;
   do {
+    DeviceDiscoveryThreadMicroSecondDelay (1);
+
     // Read PHY_BASIC_CTRL register from PHY
     Status = PhyRead (PhyDriver, PAGE_PHY, REG_PHY_CONTROL, &Data32);
     if (Status == EFI_INVALID_PARAMETER) {
@@ -169,11 +172,9 @@ PhySoftReset (
     if ((Data32 & REG_PHY_CONTROL_RESET) == 0) {
       break;
     }
+  } while (TimeoutNS > GetTimeInNanoSecond (GetPerformanceCounter ()));
 
-    DeviceDiscoveryThreadMicroSecondDelay (1);
-  } while (TimeOut++ < PHY_TIMEOUT);
-
-  if (TimeOut >= PHY_TIMEOUT) {
+  if ((Data32 & REG_PHY_CONTROL_RESET) != 0) {
     DEBUG ((DEBUG_INFO, "SNP:PHY: ERROR! PhySoftReset timeout\n"));
     return EFI_TIMEOUT;
   }
