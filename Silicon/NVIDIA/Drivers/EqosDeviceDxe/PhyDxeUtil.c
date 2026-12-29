@@ -154,14 +154,17 @@ PhySoftReset (
   DEBUG ((DEBUG_INFO, "SNP:PHY: %a ()\r\n", __FUNCTION__));
 
   // PHY Basic Control Register reset
-  PhyWrite (PhyDriver, PAGE_PHY, REG_PHY_CONTROL, REG_PHY_CONTROL_RESET);
+  Status = PhyWrite (PhyDriver, PAGE_PHY, REG_PHY_CONTROL, REG_PHY_CONTROL_RESET);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
 
   // Wait for completion
   TimeOut = 0;
   do {
     // Read PHY_BASIC_CTRL register from PHY
     Status = PhyRead (PhyDriver, PAGE_PHY, REG_PHY_CONTROL, &Data32);
-    if (Status == EFI_INVALID_PARAMETER) {
+    if (EFI_ERROR (Status)) {
       return Status;
     }
 
